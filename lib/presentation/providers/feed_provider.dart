@@ -83,6 +83,70 @@ class FeedProvider extends ChangeNotifier {
     }
   }
 
+  /// The search tab has its own slot. Searching must never replace the Quran
+  /// rows on Home, so it does not touch [_items].
+  List<YtdlpVideo> _searchItems = const <YtdlpVideo>[];
+  bool _searchLoading = false;
+  String? _searchError;
+  String _searchQuery = '';
+
+  List<YtdlpVideo> get searchItems => _searchItems;
+  bool get searchLoading => _searchLoading;
+  String? get searchError => _searchError;
+  String get searchQuery => _searchQuery;
+
+  /// Two passes: four rows first so the list is on screen quickly, then the
+  /// rest. Both passes go through the same de-duplication and filter.
+  Future<void> searchRemote(String query) async {
+    final String trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    _searchQuery = trimmed;
+    _searchLoading = true;
+    _searchError = null;
+    _searchItems = const <YtdlpVideo>[];
+    notifyListeners();
+    final Set<String> seen = <String>{};
+    void take(List<YtdlpVideo> raw) {
+      for (final YtdlpVideo v in raw) {
+        final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
+        if (!seen.add(key)) {
+          continue;
+        }
+        if (!ContentFilter.instance.allowsResult(
+          webpageUrl: v.webpageUrl,
+          title: v.title,
+          uploader: v.uploader,
+          description: v.description,
+          ageLimit: v.ageLimit,
+          query: trimmed,
+        )) {
+          continue;
+        }
+        _searchItems = <YtdlpVideo>[..._searchItems, v];
+      }
+    }
+
+    try {
+      await ContentFilter.instance.load();
+      final Stopwatch watch = Stopwatch()..start();
+      take(await _service.search(trimmed, limit: 4));
+      // ignore: avoid_print
+      print('JOETUBE_PERF search_first_ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
+      _searchLoading = false;
+      notifyListeners();
+      take(await _service.search(trimmed, limit: 12));
+      // ignore: avoid_print
+      print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
+    } catch (error) {
+      _searchError = error.toString();
+    } finally {
+      _searchLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> _run(String query, {required bool home}) async {
     final String trimmed = query.trim();
     if (trimmed.isEmpty) {
@@ -98,36 +162,68 @@ class FeedProvider extends ChangeNotifier {
     if (cached.isNotEmpty && _query == trimmed) {
       _items = cached;
       notifyListeners();
+    } else if (_query == trimmed) {
+      // A new query with nothing cached starts empty, not with the rows of the
+      // query the user searched before.
+      _items = const <YtdlpVideo>[];
     }
     notifyListeners();
+    // Rows already on screen (from the cache) count as seen, so the fresh
+    // results add to them instead of repeating them.
+    final Set<String> seen = <String>{
+      for (final YtdlpVideo v in _items) v.id.isNotEmpty ? v.id : v.webpageUrl,
+    };
+    // Fail closed: only results the filter can positively vouch for survive.
+    // On the home surface the title also has to be Arabic, so no foreign
+    // material can leak into the Quran rows. One row per video id: the search
+    // endpoint can return the same video more than once, and three copies of
+    // one result reads like a bug.
+    int accept(List<YtdlpVideo> raw) {
+      int added = 0;
+      for (final YtdlpVideo v in raw) {
+        final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
+        if (!seen.add(key)) {
+          continue;
+        }
+        if (!ContentFilter.instance.allowsResult(
+          webpageUrl: v.webpageUrl,
+          title: v.title,
+          uploader: v.uploader,
+          description: v.description,
+          ageLimit: v.ageLimit,
+          query: trimmed,
+          requireArabic: home,
+        )) {
+          continue;
+        }
+        _items = <YtdlpVideo>[..._items, v];
+        added++;
+      }
+      return added;
+    }
+
     try {
       await ContentFilter.instance.load();
       final Stopwatch watch = Stopwatch()..start();
-      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
-      watch.stop();
-      // ignore: avoid_print
-      print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${results.length}');
-      // Fail closed: only results the filter can positively vouch for survive.
-      // On the home surface the title also has to be Arabic, so no foreign
-      // material can leak into the Quran rows.
-      // One row per video id: the search endpoint can return the same video
-      // more than once, and three copies of one result reads like a bug.
-      final Set<String> seen = <String>{};
-      final List<YtdlpVideo> unique = results.where((YtdlpVideo v) {
-        final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
-        return seen.add(key);
-      }).toList(growable: false);
-      _items = unique
-          .where((YtdlpVideo v) => ContentFilter.instance.allowsResult(
-                webpageUrl: v.webpageUrl,
-                title: v.title,
-                uploader: v.uploader,
-                description: v.description,
-                ageLimit: v.ageLimit,
-                query: trimmed,
-                requireArabic: home,
-              ))
-          .toList(growable: false);
+      if (home) {
+        final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
+        accept(results);
+        // ignore: avoid_print
+        print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${results.length}');
+      } else {
+        // Two passes: the first few results are on screen while the rest are
+        // still coming, instead of one blank screen until every row arrives.
+        final List<YtdlpVideo> first = await _service.search(trimmed, limit: 4);
+        accept(first);
+        // ignore: avoid_print
+        print('JOETUBE_PERF search_first_ms=${watch.elapsedMilliseconds} raw=${first.length}');
+        _loading = false;
+        notifyListeners();
+        final List<YtdlpVideo> rest = await _service.search(trimmed, limit: 12);
+        accept(rest);
+        // ignore: avoid_print
+        print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${rest.length}');
+      }
       await _writeCache(trimmed, _items);
     } catch (error) {
       _error = error.toString();

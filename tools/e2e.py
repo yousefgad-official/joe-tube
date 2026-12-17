@@ -123,6 +123,60 @@ def open_direct_link(url):
     return True
 
 
+def open_search(query):
+    """Reaches the search tab in whatever layout is on screen and types a query."""
+    rows = nodes('search_nav')
+    hit = [r for r in rows
+           if (r['desc'] or '').startswith('بحث') or (r['text'] or '') == 'بحث']
+    if not hit:
+        drawer = [r for r in rows if 'قائمة التنقل' in (r['desc'] or '')]
+        if drawer:
+            tap(drawer[0]['bounds'])
+            time.sleep(3)
+            rows = nodes('search_nav2')
+            hit = [r for r in rows
+                   if (r['desc'] or '').startswith('بحث') or (r['text'] or '') == 'بحث']
+    if not hit:
+        print('[search] no search destination in this layout')
+        return False
+    tap(hit[0]['bounds'])
+    time.sleep(4)
+    rows = nodes('search_screen')
+    field = [r for r in rows if 'EditText' in r['class']]
+    if not field:
+        print('[search] no text field on the search screen')
+        return False
+    tap(field[0]['bounds'])
+    time.sleep(1)
+    adb('shell', 'input', 'text', query.replace(' ', '%s'))
+    adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+    return True
+
+
+def search_first_rows(timeout=90):
+    """Waits for the search list and returns how long the first four rows took."""
+    started = time.time()
+    while time.time() - started < timeout:
+        time.sleep(2)
+        adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+        adb('pull', '/sdcard/ui.xml', os.path.join(OUT, 'search_poll.xml'))
+        try:
+            tree = ET.parse(os.path.join(OUT, 'search_poll.xml'))
+        except Exception:
+            continue
+        descs = [(n.get('content-desc') or '') for n in tree.iter('node')]
+        rows = [d for d in descs if d and len(d) > 24]
+        if len(rows) >= 4:
+            elapsed = time.time() - started
+            titles = [d.split('\n')[0] for d in rows]
+            dup = sorted({t for t in titles if titles.count(t) > 1})
+            print('[search] first four rows after %.1fs, %d rows' % (elapsed, len(rows)))
+            print('[search] duplicates: %r' % dup)
+            return elapsed, titles
+    print('[search] no rows within %ds' % timeout)
+    return None, []
+
+
 def main():
     try:
         sys.stdout.reconfigure(line_buffering=True)
@@ -145,6 +199,17 @@ def main():
     time.sleep(100)
     shot('01_home')
     nodes('01_home')
+    print('[step] search: typing a query and timing the first rows')
+    if open_search('quran'):
+        elapsed, titles = search_first_rows()
+        shot('01d_search')
+        nodes('01d_search')
+        if elapsed is not None:
+            with open(os.path.join(OUT, 'search.txt'), 'w') as handle:
+                handle.write('first_four_seconds=%.1f\n' % elapsed)
+                handle.write('\n'.join(titles))
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        time.sleep(3)
     print('[step] opening Settings and scrolling to the credit line')
     # The bottom bar is right-to-left, so Settings is the leftmost item.
     adb('shell', 'input', 'tap', '32', '600')
@@ -302,6 +367,28 @@ def main():
     with open(os.path.join(OUT, 'public-after-fb.txt'), 'w') as handle:
         handle.write(fb_listing)
     logcat('logcat-fb.txt')
+
+    # Layout on tablet sizes: only the emulator resolution changes, the app is
+    # the same build. Portrait and landscape both have to stay usable.
+    for label, size, density in (('portrait', '800x1280', '240'), ('landscape', '1280x800', '240')):
+        print(f'[step] layout pass {label} at {size}')
+        adb('shell', 'wm', 'size', size)
+        adb('shell', 'wm', 'density', density)
+        time.sleep(4)
+        adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+        time.sleep(30)
+        shot(f'12_tablet_{label}_home')
+        nodes(f'12_tablet_{label}_home')
+        if open_search('quran'):
+            time.sleep(25)
+            shot(f'12_tablet_{label}_search')
+            nodes(f'12_tablet_{label}_search')
+            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+            time.sleep(3)
+        shot(f'12_tablet_{label}_settings_check')
+        nodes(f'12_tablet_{label}_settings_check')
+    adb('shell', 'wm', 'size', 'reset')
+    adb('shell', 'density', 'reset')
     print('[step] evidence written to ' + OUT)
     return 0
 

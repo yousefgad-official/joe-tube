@@ -18,7 +18,7 @@ import '../screens/home/home_screen.dart';
 import '../screens/stream/stream_player_screen.dart';
 import '../screens/library/library_screen.dart';
 import '../screens/reels/reels_screen.dart';
-import '../screens/player/player_screen.dart';
+import '../screens/now_playing/now_playing_screen.dart';
 import '../screens/playlists/playlists_screen.dart';
 import '../screens/search/search_screen.dart';
 import '../screens/settings/settings_screen.dart';
@@ -39,7 +39,6 @@ const List<_Destination> _destinations = <_Destination>[
   _Destination(labelKey: 'nav.search', icon: Icons.search_outlined, selectedIcon: Icons.search),
   _Destination(labelKey: 'nav.reels', icon: Icons.slideshow_outlined, selectedIcon: Icons.slideshow),
   _Destination(labelKey: 'nav.explore', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
-  _Destination(labelKey: 'nav.player', icon: Icons.play_circle_outline, selectedIcon: Icons.play_circle),
   _Destination(labelKey: 'nav.audio', icon: Icons.graphic_eq, selectedIcon: Icons.graphic_eq),
   _Destination(labelKey: 'nav.library', icon: Icons.video_library_outlined, selectedIcon: Icons.video_library),
   _Destination(labelKey: 'nav.downloads', icon: Icons.download_outlined, selectedIcon: Icons.download),
@@ -50,8 +49,8 @@ const List<_Destination> _destinations = <_Destination>[
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
 ];
 
-const int _playerIndex = 4;
-const int _downloadsIndex = 7;
+const int _downloadsIndex = 6;
+const int _settingsIndex = 11;
 
 /// Shell with a rail on wide windows and a bottom bar plus drawer on phones.
 class AppShell extends StatefulWidget {
@@ -112,34 +111,38 @@ class _AppShellState extends State<AppShell> {
   Widget _screen(int index) {
     switch (index) {
       case 1:
-        return SearchScreen(onOpenPlayer: () => _go(_playerIndex), onOpenSettings: () => _go(12));
+        return SearchScreen(onOpenVideo: _openVideo, onOpenSettings: () => _go(_settingsIndex));
       case 2:
         return ReelsScreen(onOpenVideo: _openVideo);
       case 3:
-        return ExploreScreen(
-            onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: () => _go(_playerIndex));
+        return ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: _openNowPlaying);
       case 4:
-        return PlayerScreen(onBack: () => _go(0));
+        return AudioCenterScreen(onOpenPlayer: _openNowPlaying);
       case 5:
-        return AudioCenterScreen(onOpenPlayer: () => _go(_playerIndex));
+        return LibraryScreen(onOpenPlayer: _openNowPlaying, onOpenDownloads: () => _go(_downloadsIndex));
       case 6:
-        return LibraryScreen(
-            onOpenPlayer: () => _go(_playerIndex), onOpenDownloads: () => _go(_downloadsIndex));
-      case 7:
         return const DownloadsScreen();
+      case 7:
+        return PlaylistsScreen(onOpenPlayer: _openNowPlaying);
       case 8:
-        return PlaylistsScreen(onOpenPlayer: () => _go(_playerIndex));
+        return HistoryScreen(onOpenPlayer: _openNowPlaying);
       case 9:
-        return HistoryScreen(onOpenPlayer: () => _go(_playerIndex));
+        return FavoritesScreen(onOpenPlayer: _openNowPlaying);
       case 10:
-        return FavoritesScreen(onOpenPlayer: () => _go(_playerIndex));
-      case 11:
         return const StorageScreen();
-      case 12:
+      case 11:
         return const SettingsScreen();
       default:
         return FeedScreen(onOpenVideo: _openVideo);
     }
+  }
+
+  /// The now-playing screen replaces the old player tab, which rendered a
+  /// WebView. One player surface, and it is the app's own.
+  void _openNowPlaying() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NowPlayingScreen()),
+    );
   }
 
   void _openVideo(YtdlpVideo video) {
@@ -161,7 +164,7 @@ class _AppShellState extends State<AppShell> {
     final Widget body = Column(
       children: <Widget>[
         Expanded(child: _screen(_index)),
-        if (_index != _playerIndex) MiniPlayerBar(onOpen: () => _go(_playerIndex), allowThumbnails: allowThumbnails),
+        MiniPlayerBar(onOpen: _openNowPlaying, allowThumbnails: allowThumbnails),
       ],
     );
 
@@ -254,7 +257,7 @@ class _AppShellState extends State<AppShell> {
 
   // Bottom bar: home, reels, library, downloads, settings. Everything else
   // lives in the drawer so the five that matter stay one tap away.
-  static const List<int> _primaryDestinations = <int>[0, 2, 6, 7, 12];
+  static const List<int> _primaryDestinations = <int>[0, 2, 5, 6, 11];
 
   int _primaryIndex(int index) {
     final int position = _primaryDestinations.indexOf(index);

@@ -2,18 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../../domain/entities/library_entities.dart';
-import '../../../domain/entities/media_item.dart';
+import '../../providers/feed_provider.dart';
 import '../../providers/library_provider.dart';
-import '../../providers/player_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/media_tile.dart';
 
+/// Searches YouTube through yt-dlp and shows the rows as they arrive: the first
+/// few land while the rest are still coming, so the screen is never blank for
+/// the length of a full search. Rows are de-duplicated by video id inside
+/// [FeedProvider] and filtered fail-closed by the content filter.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.onOpenPlayer, required this.onOpenSettings});
+  const SearchScreen({super.key, required this.onOpenVideo, required this.onOpenSettings});
 
-  final VoidCallback onOpenPlayer;
+  final void Function(YtdlpVideo video) onOpenVideo;
   final VoidCallback onOpenSettings;
 
   @override
@@ -22,8 +25,6 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
-  List<MediaItem> _results = <MediaItem>[];
-  bool _searching = false;
   bool _searched = false;
 
   @override
@@ -41,30 +42,38 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _run(String term) async {
+    final String trimmed = term.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    setState(() => _searched = true);
     final LibraryProvider library = context.read<LibraryProvider>();
     final SettingsProvider settings = context.read<SettingsProvider>();
-    setState(() {
-      _searching = true;
-      _searched = true;
-    });
-    await library.search(term);
-    await library.addSearchTerm(term, privateMode: settings.settings.privateMode);
+    await library.addSearchTerm(trimmed, privateMode: settings.settings.privateMode);
     if (!mounted) {
       return;
     }
-    setState(() {
-      _results = library.items;
-      _searching = false;
-    });
+    // Not awaited on purpose: the provider notifies after the first rows land
+    // and again when the rest arrive.
+    context.read<FeedProvider>().searchRemote(trimmed);
   }
+
+  static String _duration(double seconds) {
+    final int total = seconds.round();
+    final String minutes = (total ~/ 60).toString();
+    return '$minutes:${(total % 60).toString().padLeft(2, '0')}';
+  }
+
+  static bool _hasArabic(String value) => RegExp(r'[\u0600-\u06FF]').hasMatch(value);
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final LibraryProvider library = context.watch<LibraryProvider>();
+    final FeedProvider feed = context.watch<FeedProvider>();
     final SettingsProvider settings = context.watch<SettingsProvider>();
     final ThemeData theme = Theme.of(context);
-    final bool youtubeReady = settings.settings.hasYoutubeApiKey;
+    final bool allowThumbnails = settings.settings.thumbnailsAllowed;
 
     return Column(
       children: <Widget>[
@@ -84,50 +93,21 @@ class _SearchScreenState extends State<SearchScreen> {
                       icon: const Icon(Icons.clear, size: 18),
                       onPressed: () {
                         _controller.clear();
-                        setState(() {
-                          _results = <MediaItem>[];
-                          _searched = false;
-                        });
+                        setState(() => _searched = false);
                       },
                     ),
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: <Widget>[
-              Icon(Icons.storage_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(l10n.t('search.localOnly'), style: theme.textTheme.bodySmall),
-              ),
-              if (!youtubeReady)
-                TextButton(
-                  onPressed: widget.onOpenSettings,
-                  child: Text(l10n.t('search.configure')),
-                ),
-            ],
-          ),
-        ),
-        if (!youtubeReady)
+        if (feed.searchLoading) const LinearProgressIndicator(minHeight: 2),
+        if (feed.searchError != null && _searched)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(l10n.t('search.youtubeKeyMissing'), style: theme.textTheme.bodyMedium),
-                    const SizedBox(height: 4),
-                    Text(l10n.t('search.youtubeKeyBody'), style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              'مش قادر أجيب النتائج.\n${feed.searchError}',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
             ),
           ),
-        if (_searching) const LinearProgressIndicator(minHeight: 2),
         if (!_searched && library.recentSearches.isNotEmpty) ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
@@ -157,25 +137,40 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ],
         Expanded(
-          child: _searched && _results.isEmpty
+          child: _searched && feed.searchItems.isEmpty && !feed.searchLoading
               ? EmptyState(
                   icon: Icons.search_off,
                   title: l10n.t('search.noResults'),
                   body: l10n.t('search.noResultsBody'),
                 )
               : ListView.builder(
-                  itemCount: _results.length,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: feed.searchItems.length,
                   itemBuilder: (BuildContext context, int index) {
-                    final MediaItem item = _results[index];
-                    return MediaTile(
-                      item: item,
-                      showThumbnail: settings.settings.thumbnailsAllowed,
-                      isFavorite: library.isFavorite(item.id),
-                      onFavorite: () => library.toggleFavorite(item),
-                      onTap: () async {
-                        await context.read<PlayerProvider>().playItem(item, queue: _results, index: index);
-                        widget.onOpenPlayer();
-                      },
+                    final YtdlpVideo video = feed.searchItems[index];
+                    final String uploader = _hasArabic(video.uploader) ? video.uploader.trim() : '';
+                    final String meta = <String>[
+                      if (uploader.isNotEmpty) uploader,
+                      if (video.durationSeconds > 0) _duration(video.durationSeconds),
+                    ].join(' · ');
+                    return ListTile(
+                      leading: allowThumbnails && video.thumbnail.isNotEmpty
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.network(
+                                video.thumbnail,
+                                width: 96,
+                                height: 54,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const SizedBox(width: 96, height: 54),
+                              ),
+                            )
+                          : const SizedBox(width: 96, height: 54),
+                      title: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: meta.isEmpty
+                          ? null
+                          : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onTap: () => widget.onOpenVideo(video),
                     );
                   },
                 ),
