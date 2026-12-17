@@ -201,11 +201,12 @@ class YtdlpBridge(private val context: Context) :
         val request = baseRequest(url, audioOnly)
         request.addOption("-o", "$dir/%(title).80s [%(id)s].%(ext)s")
         request.addOption("--newline")
-        val response = YoutubeDL.getInstance().execute(request) { progress, etaSeconds ->
+        val response = YoutubeDL.getInstance().execute(request) { progress, etaSeconds, line ->
             val event = mapOf(
                 "url" to url,
                 "percent" to progress.toDouble(),
                 "etaSeconds" to etaSeconds.toLong(),
+                "line" to (line ?: ""),
             )
             main.post { sink?.success(event) }
         }
