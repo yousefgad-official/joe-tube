@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
@@ -18,10 +23,74 @@ class StreamPlayerScreen extends StatefulWidget {
 
 class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   late final YtdlpService _service = widget.service ?? YtdlpService();
+  static const MethodChannel _pipChannel = MethodChannel('joetube/pip');
+
   VideoPlayerController? _controller;
   String _status = 'Resolving stream…';
   String? _error;
   bool _audioOnly = false;
+  StreamSubscription<YtdlpProgress>? _progressSub;
+  double _downloadPercent = -1;
+  String? _downloadedPath;
+
+  bool get _downloading => _downloadPercent >= 0;
+
+  Future<void> _download() async {
+    if (_downloading) {
+      return;
+    }
+    setState(() {
+      _downloadPercent = 0;
+      _downloadedPath = null;
+    });
+    final Directory base = await getApplicationDocumentsDirectory();
+    final Directory target = Directory('${base.path}/JoeTube');
+    await target.create(recursive: true);
+    _progressSub = _service.progress.listen((YtdlpProgress progress) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _downloadPercent = progress.percent);
+    });
+    try {
+      final YtdlpDownloadResult result = await _service.download(
+        widget.video.webpageUrl,
+        target.path,
+        audioOnly: _audioOnly,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _downloadPercent = -1;
+        _downloadedPath = result.succeeded ? result.path : null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.succeeded
+              ? 'Saved: ${result.path}'
+              : 'Download failed: ${result.error.isEmpty ? result.output : result.error}'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _downloadPercent = -1);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Download failed: $error')));
+    } finally {
+      await _progressSub?.cancel();
+      _progressSub = null;
+    }
+  }
+
+  Future<void> _enterPip() async {
+    try {
+      await _pipChannel.invokeMethod<bool>('enter');
+    } catch (_) {
+      // PiP is unavailable on this device or OS version.
+    }
+  }
 
   @override
   void initState() {
@@ -76,6 +145,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
 
   @override
   void dispose() {
+    _progressSub?.cancel();
     _controller?.removeListener(_onTick);
     _controller?.dispose();
     super.dispose();
@@ -88,6 +158,22 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       appBar: AppBar(
         title: Text(_status, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'Download',
+            icon: _downloading
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(value: _downloadPercent / 100, strokeWidth: 2),
+                  )
+                : const Icon(Icons.download),
+            onPressed: _download,
+          ),
+          IconButton(
+            tooltip: 'Floating window',
+            icon: const Icon(Icons.picture_in_picture_alt),
+            onPressed: _enterPip,
+          ),
           IconButton(
             tooltip: _audioOnly ? 'Video' : 'Audio only',
             icon: Icon(_audioOnly ? Icons.videocam : Icons.headphones),
@@ -143,6 +229,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                     ],
                   ),
                   Text(widget.video.title, style: Theme.of(context).textTheme.titleMedium),
+                  if (_downloadedPath != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('Saved: $_downloadedPath', style: Theme.of(context).textTheme.bodySmall),
+                    ),
                   if (widget.video.uploader.isNotEmpty)
                     Text(widget.video.uploader, style: Theme.of(context).textTheme.bodySmall),
                 ],
