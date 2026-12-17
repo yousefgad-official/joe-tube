@@ -18,6 +18,9 @@ class AppTheme {
     // the WCAG contrast formula, not by eye.
     final Color accent = isDark ? AppColors.orange : AppColors.orangeDeep;
     final Color errorColor = isDark ? AppColors.danger : const Color(0xFFC62828);
+    // Small orange text needs 4.5:1: #B34700 is the deepest brand-adjacent tone
+    // that still reads as the brand orange (5.14:1 on the light background).
+    final Color accentText = isDark ? AppColors.orange : const Color(0xFFB34700);
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
       primary: AppColors.orange,
@@ -97,7 +100,7 @@ class AppTheme {
         backgroundColor: isDark ? AppColors.black : AppColors.lightSurface,
         selectedIconTheme: IconThemeData(color: accent),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w700),
+        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: accentText, fontWeight: FontWeight.w700),
         unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
         indicatorColor: AppColors.orange.withValues(alpha: 0.16),
       ),
