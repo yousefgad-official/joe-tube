@@ -204,6 +204,35 @@ def main():
         full = names[0].strip()
         adb('pull', '/sdcard/Download/JoeTube/' + full, os.path.join(OUT, 'downloaded-file.mp4'))
     adb('pull', '/sdcard/download.mp4', os.path.join(OUT, 'download-recording.mp4'))
+
+    # Second source: a public Facebook video, to prove the download path is not
+    # limited to direct files. YouTube itself is refused from these addresses.
+    fb = os.environ.get('FB_URL', 'https://www.facebook.com/watch/?v=10153231379946729')
+    print('[step] opening a Facebook video: ' + fb)
+    adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', fb,
+        '-n', f'{PKG}/com.joetube.app.MainActivity')
+    time.sleep(60)
+    shot('07_fb_player')
+    fbrows = nodes('07_fb_player')
+    fbtn = [r for r in fbrows if 'download' in (r['desc'] or '').lower()]
+    if fbtn:
+        tap(fbtn[0]['bounds'])
+        print('[step] facebook download tapped')
+    else:
+        print('[step] no download button on the facebook player')
+    for i in range(36):
+        time.sleep(10)
+        log = adb('logcat', '-d')
+        if 'RESULT download:' in log and 'facebook' in log:
+            shot(f'08_fb_done_{i:02d}')
+            break
+    shot('09_fb_final')
+    nodes('09_fb_final')
+    fb_listing = adb('shell', 'ls', '-l', '/sdcard/Download/JoeTube')
+    print('[public after fb] ' + fb_listing.strip())
+    with open(os.path.join(OUT, 'public-after-fb.txt'), 'w') as handle:
+        handle.write(fb_listing)
+    logcat('logcat-fb.txt')
     print('[step] evidence written to ' + OUT)
     return 0
 
