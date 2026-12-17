@@ -136,9 +136,10 @@ def main():
     shot('01_home')
     nodes('01_home')
     print('[step] opening Settings and scrolling to the credit line')
-    adb('shell', 'input', 'tap', '300', '600')
-    time.sleep(6)
+    adb('shell', 'input', 'tap', '292', '592')
+    time.sleep(7)
     shot('01b_settings_top')
+    nodes('01b_settings_top')
     for _ in range(10):
         adb('shell', 'input', 'swipe', '160', '520', '160', '140', '250')
         time.sleep(1)
