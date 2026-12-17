@@ -25,7 +25,7 @@ class JoeTubeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: <SingleChildWidget>[]..addAll(<SingleChildWidget>[
+      providers: <SingleChildWidget>[
         Provider<AppServices>.value(value: services),
         ChangeNotifierProvider<SettingsProvider>(
           create: (_) => SettingsProvider(services)..load(),
@@ -50,7 +50,7 @@ class JoeTubeApp extends StatelessWidget {
           ) =>
               previous ?? PlayerProvider(services, library, settings),
         ),
-      ]),
+      ],
       child: Consumer<SettingsProvider>(
         builder: (BuildContext context, SettingsProvider settings, Widget? child) {
           return MaterialApp(

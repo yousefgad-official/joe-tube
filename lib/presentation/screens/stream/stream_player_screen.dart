@@ -91,6 +91,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         return;
       }
       final String notificationState = await _notifications.permissionState();
+      if (!mounted) {
+        return;
+      }
       final bool notificationsOff = notificationState != 'granted';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -37,5 +37,6 @@ class SqliteDownloadRepository implements DownloadRepository {
   @override
   Future<int> totalDownloadedBytes() async => (await _dao).totalDownloadedBytes();
 
+  @override
   Future<int> recoverInterrupted() async => (await _dao).recoverInterrupted();
 }

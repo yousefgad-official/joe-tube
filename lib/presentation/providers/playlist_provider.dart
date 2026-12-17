@@ -11,7 +11,7 @@ class PlaylistProvider extends ChangeNotifier {
   final AppServices _services;
 
   List<Playlist> _playlists = <Playlist>[];
-  Map<String, List<MediaItem>> _itemsCache = <String, List<MediaItem>>{};
+  final Map<String, List<MediaItem>> _itemsCache = <String, List<MediaItem>>{};
   bool _loading = false;
 
   List<Playlist> get playlists => List<Playlist>.unmodifiable(_playlists);

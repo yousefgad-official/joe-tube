@@ -11,36 +11,29 @@ class AppException implements Exception {
 }
 
 class DatabaseException extends AppException {
-  const DatabaseException(String message, {String? details})
-      : super('database', message, details: details);
+  const DatabaseException(String message, {super.details}) : super('database', message);
 }
 
 class NetworkException extends AppException {
-  const NetworkException(String message, {String? details})
-      : super('network', message, details: details);
+  const NetworkException(String message, {super.details}) : super('network', message);
 }
 
 class SourceNotSupportedException extends AppException {
-  const SourceNotSupportedException(String message, {String? details})
-      : super('source_not_supported', message, details: details);
+  const SourceNotSupportedException(String message, {super.details}) : super('source_not_supported', message);
 }
 
 class DownloadNotPermittedException extends AppException {
-  const DownloadNotPermittedException(String message, {String? details})
-      : super('download_not_permitted', message, details: details);
+  const DownloadNotPermittedException(String message, {super.details}) : super('download_not_permitted', message);
 }
 
 class StorageFullException extends AppException {
-  const StorageFullException(String message, {String? details})
-      : super('storage_full', message, details: details);
+  const StorageFullException(String message, {super.details}) : super('storage_full', message);
 }
 
 class MediaValidationException extends AppException {
-  const MediaValidationException(String message, {String? details})
-      : super('media_invalid', message, details: details);
+  const MediaValidationException(String message, {super.details}) : super('media_invalid', message);
 }
 
 class PermissionDeniedException extends AppException {
-  const PermissionDeniedException(String message, {String? details})
-      : super('permission_denied', message, details: details);
+  const PermissionDeniedException(String message, {super.details}) : super('permission_denied', message);
 }

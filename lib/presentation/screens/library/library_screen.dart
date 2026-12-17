@@ -195,8 +195,7 @@ class LibraryScreen extends StatelessWidget {
                                       ),
                                     ],
                                   ),
-                                ) ??
-                                false;
+                                );
                           },
                           onDismissed: (_) async {
                             await library.deleteItem(item);

@@ -19,9 +19,7 @@ import 'settings_provider.dart';
 /// `just_audio` for audio (with background playback and lock-screen controls on
 /// Android). Queue logic lives in [PlaybackQueue] so it can be unit tested.
 class PlayerProvider extends ChangeNotifier {
-  PlayerProvider(this._services, this._library, this._settings);
-
-  final AppServices _services;
+  PlayerProvider(AppServices services, this._library, this._settings);
   final LibraryProvider _library;
   final SettingsProvider _settings;
 

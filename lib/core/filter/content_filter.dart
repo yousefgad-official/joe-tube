@@ -199,7 +199,7 @@ class ContentFilter {
     if (_arabic.hasMatch(token)) {
       return text.contains(token);
     }
-    return RegExp('(^|[^a-z0-9])' + RegExp.escape(token) + r'([^a-z0-9]|$)').hasMatch(text);
+    return RegExp('(^|[^a-z0-9])${RegExp.escape(token)}([^a-z0-9]|\$)').hasMatch(text);
   }
 
   Iterable<String> _queryTokens(String query) {
