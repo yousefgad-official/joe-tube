@@ -13,6 +13,11 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final bool isDark = brightness == Brightness.dark;
+    // The brand orange is only 2.2:1 against the light background, so the light
+    // theme accents use the deeper brand orange and a darker red. Measured with
+    // the WCAG contrast formula, not by eye.
+    final Color accent = isDark ? AppColors.orange : AppColors.orangeDeep;
+    final Color errorColor = isDark ? AppColors.danger : const Color(0xFFC62828);
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
       primary: AppColors.orange,
@@ -25,7 +30,7 @@ class AppTheme {
       onSecondaryContainer: isDark ? AppColors.white : AppColors.black,
       tertiary: AppColors.silver,
       onTertiary: AppColors.black,
-      error: AppColors.danger,
+      error: errorColor,
       onError: AppColors.white,
       surface: isDark ? AppColors.black : AppColors.lightBackground,
       onSurface: isDark ? AppColors.white : AppColors.black,
@@ -83,16 +88,16 @@ class AppTheme {
         ),
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((Set<WidgetState> states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: AppColors.orange);
+            return IconThemeData(color: accent);
           }
           return IconThemeData(color: scheme.onSurfaceVariant);
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: isDark ? AppColors.black : AppColors.lightSurface,
-        selectedIconTheme: const IconThemeData(color: AppColors.orange),
+        selectedIconTheme: IconThemeData(color: accent),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: AppColors.orange, fontWeight: FontWeight.w700),
+        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w700),
         unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
         indicatorColor: AppColors.orange.withValues(alpha: 0.16),
       ),
@@ -134,7 +139,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.orange, width: 1.4),
+          borderSide: BorderSide(color: accent, width: 1.4),
         ),
       ),
       sliderTheme: SliderThemeData(
@@ -144,7 +149,7 @@ class AppTheme {
         overlayColor: AppColors.orange.withValues(alpha: 0.16),
         trackHeight: 3,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.orange),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> s) =>
             s.contains(WidgetState.selected) ? AppColors.orange : null),
