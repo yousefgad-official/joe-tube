@@ -131,6 +131,16 @@ def main():
     adb('logcat', '-c')
     adb('shell', 'pm', 'clear', PKG)
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+    # Android 13 asks for POST_NOTIFICATIONS right after the first frame. Answer
+    # it now, or the download notification is dropped without an error.
+    time.sleep(12)
+    for row in nodes('00_permission'):
+        label = ((row['desc'] or '') + ' ' + (row['text'] or '')).lower()
+        if 'allow' in label or 'السماح' in label:
+            print('[step] granting the notification permission')
+            tap(row['bounds'])
+            time.sleep(2)
+            break
     print('[step] waiting for the Quran home to load')
     time.sleep(100)
     shot('01_home')

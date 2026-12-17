@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
+import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 
 /// Resolves a video through yt-dlp and plays the direct stream with ExoPlayer
@@ -24,10 +25,11 @@ class StreamPlayerScreen extends StatefulWidget {
 
 class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   late final YtdlpService _service = widget.service ?? YtdlpService();
+  final NotificationService _notifications = NotificationService();
   static const MethodChannel _pipChannel = MethodChannel('joetube/pip');
 
   VideoPlayerController? _controller;
-  String _status = 'Resolving stream…';
+  String _status = 'بنجهز الفيديو…';
   String? _error;
   String _errorDetails = '';
   bool _audioMissing = false;
@@ -72,14 +74,39 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             ? (result.publicPath.isNotEmpty ? 'Downloads/JoeTube/${result.path.split('/').last}' : result.path)
             : null;
       });
+      final String shown = result.publicPath.isNotEmpty
+          ? 'Downloads/JoeTube/${result.path.split('/').last}'
+          : result.path;
+      if (result.succeeded) {
+        await _notifications.downloadFinished('تم تنزيل الفيديو', path: shown);
+      } else {
+        await _notifications.downloadFailed(
+          'التحميل فشل',
+          result.error.isEmpty ? 'الفيديو مش متاح للتنزيل' : result.error,
+        );
+      }
+      if (!mounted) {
+        return;
+      }
+      final String notificationState = await _notifications.permissionState();
+      final bool notificationsOff = notificationState != 'granted';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.succeeded
-              ? 'Saved: ${result.path}'
-              : 'Download failed: ${result.error.isEmpty ? result.output : result.error}'),
+              ? (notificationsOff
+                  ? 'تم الحفظ في $shown - الإشعارات مقفولة، افتحها من الإعدادات'
+                  : 'تم الحفظ في $shown')
+              : 'التحميل فشل: ${result.error.isEmpty ? 'الفيديو مش متاح' : result.error}'),
+          action: notificationsOff
+              ? SnackBarAction(
+                  label: 'الإعدادات',
+                  onPressed: () => _notifications.openSystemSettings(),
+                )
+              : null,
         ),
       );
     } catch (error) {
+      await _notifications.downloadFailed('التحميل فشل', '$error');
       if (!mounted) {
         return;
       }
@@ -232,14 +259,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
 
   Future<void> _diagnose() async {
     setState(() {
-      _status = 'Running diagnostics, this takes a minute…';
+      _status = 'بنجمع التفاصيل… استنى دقيقة';
       _errorDetails = '';
     });
     String report;
     try {
       report = await _service.probe(widget.video.webpageUrl);
     } catch (error) {
-      report = 'diagnostics failed: $error';
+      report = 'التفاصيل مش متاحة: $error';
     }
     if (!mounted) {
       return;
@@ -248,7 +275,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       _status = widget.video.title;
       _errorDetails = report;
     });
-    await _showReport('yt-dlp diagnostics', report);
+    await _showReport('تفاصيل التشغيل', report);
   }
 
   /// Build details stay out of the visible dialog but stay in the copied text,
@@ -370,7 +397,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                     children: <Widget>[
                       if (_errorDetails.isNotEmpty)
                         OutlinedButton(
-                          onPressed: () => _showReport('yt-dlp details', _errorDetails),
+                          onPressed: () => _showReport('تفاصيل التشغيل', _errorDetails),
                           child: const Text('التفاصيل'),
                         ),
                       OutlinedButton(

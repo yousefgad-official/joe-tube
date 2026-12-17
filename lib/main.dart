@@ -47,6 +47,14 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     // ignore: avoid_print
     print('JOETUBE_PERF first_frame_ms=${boot.elapsedMilliseconds}');
+    // Android 13 and later drops every notification until POST_NOTIFICATIONS is
+    // granted, so ask once, right after the first frame instead of at the moment
+    // a download finishes (a post before the answer would be lost).
+    services.notificationService.permissionState().then((String state) {
+      if (state == 'denied') {
+        services.notificationService.requestPermission();
+      }
+    });
   });
   runApp(JoeTubeApp(services: services));
 }
