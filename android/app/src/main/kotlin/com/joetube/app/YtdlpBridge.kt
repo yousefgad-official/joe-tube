@@ -60,8 +60,23 @@ class YtdlpBridge(private val context: Context) :
             Log.i(TAG, "UPDATE bundled=${safeVersion()}")
             Log.i(TAG, "UPDATE result=${updateYtdlp()}")
             Log.i(TAG, "UPDATE now=${safeVersion()}")
+            Log.i(TAG, "FFMPEG init=${initFfmpeg()}")
         }
         ready = true
+    }
+
+    /**
+     * yt-dlp needs the ffmpeg package initialised before it can merge separate
+     * video and audio streams. Without this the packaged binary is executed
+     * directly and dies with "library libavdevice.so.61 not found".
+     */
+    private fun initFfmpeg(): String = try {
+        val clazz = Class.forName("com.yausername.ffmpeg.FFMpeg")
+        val instance = clazz.getMethod("getInstance").invoke(null)
+        clazz.getMethod("init", Context::class.java).invoke(instance, context)
+        "ok"
+    } catch (t: Throwable) {
+        "failed: ${t.javaClass.simpleName}: ${t.message}"
     }
 
     private fun safeVersion(): String = try {
