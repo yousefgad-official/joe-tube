@@ -60,6 +60,13 @@ jobs:
             adb logcat -d -v time > e2e-out/logcat-full.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
+        name: release-apk
+        with:
+          name: JoeTube-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: e2e-evidence
           path: e2e-out/
