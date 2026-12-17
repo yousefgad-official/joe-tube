@@ -123,6 +123,28 @@ def open_direct_link(url):
     return True
 
 
+def grant_notifications():
+    """Answers the Android 13+ notification permission dialog, which blocks the
+    whole screen until it is answered. Taps the Allow button, never the title."""
+    for attempt in range(4):
+        rows = nodes('perm_%02d' % attempt)
+        buttons = []
+        for row in rows:
+            label = ((row['text'] or '') + ' ' + (row['desc'] or '')).lower()
+            if 'button' not in row['class']:
+                continue
+            if 'allow' not in label or 'don' in label:
+                continue
+            buttons.append(row)
+        if not buttons:
+            print('[perm] no permission dialog on screen')
+            return True
+        print('[perm] tapping Allow')
+        tap(buttons[0]['bounds'])
+        time.sleep(2)
+    return False
+
+
 def open_search(query):
     """Reaches the search tab in whatever layout is on screen and types a query."""
     rows = nodes('search_nav')
@@ -136,6 +158,14 @@ def open_search(query):
             rows = nodes('search_nav2')
             hit = [r for r in rows
                    if (r['desc'] or '').startswith('بحث') or (r['text'] or '') == 'بحث']
+            if not hit:
+                # The drawer is longer than the screen; the search item can be
+                # below the fold.
+                adb('shell', 'input', 'swipe', '160', '520', '160', '200', '250')
+                time.sleep(2)
+                rows = nodes('search_nav3')
+                hit = [r for r in rows
+                       if (r['desc'] or '').startswith('بحث') or (r['text'] or '') == 'بحث']
     if not hit:
         print('[search] no search destination in this layout')
         return False
@@ -188,17 +218,12 @@ def main():
     # Android 13 asks for POST_NOTIFICATIONS right after the first frame. Answer
     # it now, or the download notification is dropped without an error.
     time.sleep(12)
-    for row in nodes('00_permission'):
-        label = ((row['desc'] or '') + ' ' + (row['text'] or '')).lower()
-        if 'allow' in label or 'السماح' in label:
-            print('[step] granting the notification permission')
-            tap(row['bounds'])
-            time.sleep(2)
-            break
+    grant_notifications()
     print('[step] waiting for the Quran home to load')
     time.sleep(100)
     shot('01_home')
     nodes('01_home')
+    grant_notifications()
     print('[step] search: typing a query and timing the first rows')
     if open_search('quran'):
         elapsed, titles = search_first_rows()
@@ -377,6 +402,7 @@ def main():
         time.sleep(4)
         adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
         time.sleep(30)
+        grant_notifications()
         shot(f'12_tablet_{label}_home')
         nodes(f'12_tablet_{label}_home')
         if open_search('quran'):
