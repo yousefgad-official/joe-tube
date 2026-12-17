@@ -1,0 +1,16 @@
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): yt-dlp call failed: ExceptionInInitializerError: null
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): java.lang.ExceptionInInitializerError
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at pe1.b(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:587)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at pe1.<init>(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:160)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at a8.E(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:3)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at be1.b(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:52)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at ta.e(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:241)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at ta.f(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:1)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at ce1.run(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:9)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at java.lang.Thread.run(Thread.java:1012)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): Caused by: java.lang.RuntimeException: class d4 is not a concrete class
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at st.c(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:59)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	at st.<clinit>(r8-map-id-20b19ff28985b1837ed02febe434408494d697af98bd0561aede6ae084d57e31:10)
+12-17 03:45:09.781 E/JOETUBE_YTDLP( 3747): 	... 10 more
