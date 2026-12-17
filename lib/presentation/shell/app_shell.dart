@@ -252,7 +252,9 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  static const List<int> _primaryDestinations = <int>[0, 2, 5, 6, 11];
+  // Bottom bar: home, reels, library, downloads, settings. Everything else
+  // lives in the drawer so the five that matter stay one tap away.
+  static const List<int> _primaryDestinations = <int>[0, 2, 6, 7, 12];
 
   int _primaryIndex(int index) {
     final int position = _primaryDestinations.indexOf(index);

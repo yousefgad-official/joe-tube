@@ -149,6 +149,18 @@ def main():
     adb('shell', 'input', 'tap', '288', '600')
     time.sleep(4)
 
+    # Reels tab: second from the right on the right-to-left bottom bar.
+    print('[step] opening the Reels tab')
+    adb('shell', 'input', 'tap', '224', '600')
+    time.sleep(45)
+    shot('11_reels')
+    nodes('11_reels')
+    adb('shell', 'input', 'swipe', '160', '480', '160', '140', '300')
+    time.sleep(6)
+    shot('11b_reels_next')
+    adb('shell', 'input', 'tap', '288', '600')
+    time.sleep(4)
+
     # Playback is the thing that must work on a real phone, and the runner can
     # only show us the failure path. Measure it, and keep the exact words.
     yt = os.environ.get('YT_URL', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ')
