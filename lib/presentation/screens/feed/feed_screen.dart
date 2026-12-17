@@ -201,8 +201,16 @@ class _FeedScreenState extends State<FeedScreen> {
     if (value.isEmpty) {
       return '';
     }
-    if (RegExp(r'[\u0600-\u06FF]').hasMatch(value)) {
-      return value;
+    // Names arrive as "قرآن كريم - holyquran": keep the Arabic part and drop
+    // the Latin half, so an Arabic screen stays Arabic.
+    final List<String> arabicParts = value
+        .split(RegExp(r'[-|•·–—]'))
+        .map((String part) => part.trim())
+        .where((String part) =>
+            part.isNotEmpty && RegExp(r'[\u0600-\u06FF]').hasMatch(part))
+        .toList(growable: false);
+    if (arabicParts.isNotEmpty) {
+      return arabicParts.join(' ');
     }
     final String? mapped = _sourceNames[value.toLowerCase()];
     if (mapped != null) {
