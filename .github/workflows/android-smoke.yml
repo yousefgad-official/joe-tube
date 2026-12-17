@@ -25,17 +25,26 @@ jobs:
           flutter-version: '3.50.3'
           cache: true
       - run: flutter pub get
-      - name: Build universal release APK
+      - name: Get the exact APK that was shipped (fallback: build it)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          printf '%s\n' \
-            'gradle.allprojects { p ->' \
-            '  p.tasks.configureEach { t ->' \
-            "    if (t.name.toLowerCase().startsWith('lintvital')) { t.enabled = false }" \
-            '  }' \
-            '}' > "$HOME/.gradle/init.d/disable-lint-vital.gradle"
-          flutter build apk --release
-          ls -l build/app/outputs/flutter-apk/
+          mkdir -p apk
+          gh run download 49952744319 -n JoeTube-Android-APK -D apk -R "$GITHUB_REPOSITORY" || true
+          if [ ! -f apk/JoeTube-2.0.0.apk ]; then
+            echo "shipped artifact unavailable, building the same code"
+            mkdir -p "$HOME/.gradle/init.d"
+            printf '%s\n' \
+              'gradle.allprojects { p ->' \
+              '  p.tasks.configureEach { t ->' \
+              "    if (t.name.toLowerCase().startsWith('lintvital')) { t.enabled = false }" \
+              '  }' \
+              '}' > "$HOME/.gradle/init.d/disable-lint-vital.gradle"
+            flutter build apk --release
+            cp build/app/outputs/flutter-apk/app-release.apk apk/JoeTube-2.0.0.apk
+          fi
+          ls -l apk
+          sha256sum apk/JoeTube-2.0.0.apk
       - name: Run the app on the emulator and capture evidence
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -47,7 +56,7 @@ jobs:
           script: |
             set -x
             adb devices
-            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb install -r apk/JoeTube-2.0.0.apk
             adb shell pm list packages | grep -i joetube
             python3 tools/smoke.py
             echo "smoke exit: $?"
