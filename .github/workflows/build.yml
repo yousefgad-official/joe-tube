@@ -30,7 +30,7 @@ jobs:
           flutter --version
           java -version
       - run: flutter pub get
-      - name: Analyze (a gate: any finding fails the build)
+      - name: Analyze (a gate, any finding fails the build)
         run: flutter analyze --fatal-infos
       - name: Unit and widget tests
         run: flutter test --reporter expanded

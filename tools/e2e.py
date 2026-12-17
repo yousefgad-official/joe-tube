@@ -16,7 +16,31 @@ OUT = os.environ.get('OUT', 'e2e-out')
 PKG = 'com.joetube.joetube'
 # Every file this run writes carries the commit it came from, so a screenshot can
 # never be mistaken for one from an older build.
-TAG = (os.environ.get('BUILD_TAG') or 'local')[:8]
+def _tag():
+    value = os.environ.get('BUILD_TAG') or ''
+    if not value:
+        try:
+            value = subprocess.check_output(['git', 'rev-parse', 'HEAD']).decode().strip()
+        except Exception:
+            value = 'local'
+    return value[:8]
+
+
+def _version():
+    value = os.environ.get('APP_VERSION') or ''
+    if value:
+        return value
+    try:
+        with open('pubspec.yaml', encoding='utf-8') as handle:
+            for line in handle:
+                if line.startswith('version:'):
+                    return line.split(':', 1)[1].strip()
+    except Exception:
+        pass
+    return ''
+
+
+TAG = _tag()
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -199,7 +223,12 @@ def search_first_rows(timeout=90):
         except Exception:
             continue
         descs = [(n.get('content-desc') or '') for n in tree.iter('node')]
-        rows = [d for d in descs if d and len(d) > 24]
+        # Only real result rows: the bottom bar labels are long too, and counting
+        # them made an empty search look like four results.
+        rows = [d for d in descs
+                if d and len(d) > 24
+                and 'علامة التبويب' not in d
+                and 'Tab ' not in d]
         if len(rows) >= 4:
             elapsed = time.time() - started
             titles = [d.split('\n')[0] for d in rows]
@@ -219,7 +248,7 @@ def manifest():
             digest = hashlib.sha256(handle.read()).hexdigest()
     lines = [
         'commit=' + TAG,
-        'version=' + os.environ.get('APP_VERSION', ''),
+        'version=' + _version(),
         'apk=' + apk,
         'apk_sha256=' + digest,
         'run=' + os.environ.get('GITHUB_RUN_ID', ''),
