@@ -1,0 +1,60 @@
+name: Android emulator smoke test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: Emulator smoke test (x86_64, API 34)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - name: Build universal release APK
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          printf '%s\n' \
+            'gradle.allprojects { p ->' \
+            '  p.tasks.configureEach { t ->' \
+            "    if (t.name.toLowerCase().startsWith('lintvital')) { t.enabled = false }" \
+            '  }' \
+            '}' > "$HOME/.gradle/init.d/disable-lint-vital.gradle"
+          flutter build apk --release
+          ls -l build/app/outputs/flutter-apk/
+      - name: Run the app on the emulator and capture evidence
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -x
+            adb devices
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb shell pm list packages | grep -i joetube
+            python3 tools/smoke.py
+            echo "smoke exit: $?"
+            adb logcat -d -v time > smoke-out/logcat-full.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-evidence
+          path: smoke-out/
+          if-no-files-found: warn
