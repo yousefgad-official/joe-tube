@@ -27,8 +27,6 @@ class YtdlpBridge(private val context: Context) :
         const val METHOD_CHANNEL = "joetube/ytdlp"
         const val EVENT_CHANNEL = "joetube/ytdlp/progress"
 
-        // YouTube's player rejects some clients from datacenter IPs; the default
-        // client list is the most compatible and is what Seal and dvd ship.
         const val VIDEO_SELECTOR = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b"
         const val AUDIO_SELECTOR = "ba[ext=m4a]/ba/b"
     }
@@ -39,31 +37,40 @@ class YtdlpBridge(private val context: Context) :
     private var initialized = false
 
     private fun initOnce() {
-        if (initialized) return
+        if (initialized) {
+            return
+        }
         YoutubeDL.getInstance().init(context)
         initialized = true
         Log.i(TAG, "yt-dlp initialised")
-        // The bundled yt-dlp ages quickly and YouTube rejects old builds. Update
-        // it once per process; done through reflection so a library API change
-        // cannot break the build.
-        Log.i(TAG, "UPDATE bundled version=${runCatching { versionRaw() }.getOrElse { "unknown: ${it.message}" }}")
-        val status = updateYtdlp()
-        Log.i(TAG, "UPDATE result=$status")
-        Log.i(TAG, "UPDATE version now=${runCatching { versionRaw() }.getOrElse { "unknown: ${it.message}" }}")
+        Log.i(TAG, "UPDATE bundled=${safeVersion()}")
+        Log.i(TAG, "UPDATE result=${updateYtdlp()}")
+        Log.i(TAG, "UPDATE now=${safeVersion()}")
+    }
+
+    private fun safeVersion(): String = try {
+        versionRaw()
+    } catch (t: Throwable) {
+        "unknown: ${t.message}"
     }
 
     private fun versionRaw(): String {
         val request = YoutubeDLRequest("")
+        request.addOption("--no-warnings")
         request.addOption("--version")
         return YoutubeDL.getInstance().execute(request).out?.trim() ?: ""
     }
 
-    /** UpdateChannel is a Kotlin class with object members; try the known shapes. */
+    /**
+     * UpdateChannel is a Kotlin class whose members are objects, so the exact
+     * JVM shape is not obvious from Kotlin. Try the known shapes and log each
+     * attempt; the app works with the bundled version if none of them match.
+     */
     private fun updateYtdlp(): String {
         val candidates = listOf(
-            "com.yausername.youtubedl_android.YoutubeDL$UpdateChannel" to "_STABLE",
-            "com.yausername.youtubedl_android.YoutubeDL$UpdateChannel" to "STABLE",
-            "com.yausername.youtubedl_android.YoutubeDL$UpdateChannel$STABLE" to "INSTANCE",
+            "com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel" to "_STABLE",
+            "com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel" to "STABLE",
+            "com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel\$STABLE" to "INSTANCE",
             "com.yausername.youtubedl_android.UpdateChannel" to "_STABLE",
             "com.yausername.youtubedl_android.UpdateChannel" to "STABLE",
         )
@@ -84,41 +91,7 @@ class YtdlpBridge(private val context: Context) :
         return "failed: no usable UpdateChannel member"
     }
 
-    private fun versionRaw(): String {
-        val request = YoutubeDLRequest("")
-        request.addOption("--version")
-        return YoutubeDL.getInstance().execute(request).out?.trim() ?: ""
-    }
-
-    private fun updateYtdlp(): String {
-        return try {
-            val clazz = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
-            val instance = clazz.getMethod("getInstance").invoke(null)
-            val channelClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel")
-            // Kotlin sealed class with object Stable/Nightly: the instance lives in INSTANCE.
-            val stableClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel\$Stable")
-            val stable = stableClass.getField("INSTANCE").get(null)
-            val method = clazz.getMethod("updateYoutubeDL", Context::class.java, channelClass)
-            method.invoke(instance, context, stable)?.toString() ?: "null"
-        } catch (t: Throwable) {
-            "failed: ${t.javaClass.simpleName}: ${t.message}"
-        }
-    }
-
-    private fun logResponse(label: String, response: com.yausername.youtubedl_android.YoutubeDLResponse, startedAt: Long) {
-        val ms = System.currentTimeMillis() - startedAt
-        val out = (response.out ?: "").trim()
-        val err = (response.err ?: "").trim()
-        Log.i(TAG, "RESULT $label exit=${response.exitCode} ms=$ms")
-        if (out.isNotEmpty()) {
-            Log.i(TAG, "STDOUT $label ${out.take(400).replace("\n", " | ")}")
-        }
-        if (err.isNotEmpty()) {
-            Log.i(TAG, "STDERR $label ${err.take(700).replace("\n", " | ")}")
-        }
-    }
-
-    /** Runs a few timed checks and logs everything, so a device log alone is enough evidence. */
+    /** Timed checks logged on every launch, so a device log alone is evidence. */
     fun diagnose() {
         Thread {
             try {
@@ -130,7 +103,7 @@ class YtdlpBridge(private val context: Context) :
             }
             val checks = listOf(
                 "version" to "",
-                "direct_mp4" to "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+                "direct_mp4" to "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
                 "youtube" to "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
             )
             for ((label, url) in checks) {
@@ -156,20 +129,24 @@ class YtdlpBridge(private val context: Context) :
         }.start()
     }
 
-    private fun version(): String {
-        initOnce()
-        val request = YoutubeDLRequest("")
-        request.addOption("--version")
-        val response = YoutubeDL.getInstance().execute(request)
-        return response.out?.trim() ?: ""
+    private fun logResponse(label: String, response: com.yausername.youtubedl_android.YoutubeDLResponse, startedAt: Long) {
+        val ms = System.currentTimeMillis() - startedAt
+        val out = (response.out ?: "").trim()
+        val err = (response.err ?: "").trim()
+        Log.i(TAG, "RESULT $label exit=${response.exitCode} ms=$ms")
+        if (out.isNotEmpty()) {
+            Log.i(TAG, "STDOUT $label ${out.take(400).replace("\n", " | ")}")
+        }
+        if (err.isNotEmpty()) {
+            Log.i(TAG, "STDERR $label ${err.take(700).replace("\n", " | ")}")
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "version" -> pool.execute {
                 try {
-                    val v = version()
-                    ok(result, v)
+                    ok(result, versionRaw())
                 } catch (t: Throwable) {
                     fail(result, t)
                 }
@@ -254,7 +231,9 @@ class YtdlpBridge(private val context: Context) :
         val thumbnail = info.optString("thumbnail").ifEmpty {
             if (thumbnails != null && thumbnails.length() > 0) {
                 thumbnails.optJSONObject(thumbnails.length() - 1)?.optString("url") ?: ""
-            } else ""
+            } else {
+                ""
+            }
         }
         return mapOf(
             "url" to info.optString("url"),
@@ -293,7 +272,9 @@ class YtdlpBridge(private val context: Context) :
             val thumbnails = e.optJSONArray("thumbnails")
             val thumbnail = if (thumbnails != null && thumbnails.length() > 0) {
                 thumbnails.optJSONObject(thumbnails.length() - 1)?.optString("url") ?: ""
-            } else e.optString("thumbnail")
+            } else {
+                e.optString("thumbnail")
+            }
             out.add(
                 mapOf(
                     "id" to e.optString("id"),
@@ -317,6 +298,7 @@ class YtdlpBridge(private val context: Context) :
         val request = baseRequest(url, audioOnly)
         request.addOption("-o", "$dir/%(title).80s [%(id)s].%(ext)s")
         request.addOption("--newline")
+        val startedAt = System.currentTimeMillis()
         val response = YoutubeDL.getInstance().execute(request) { progress, etaSeconds, line ->
             val event = mapOf(
                 "url" to url,
@@ -326,6 +308,7 @@ class YtdlpBridge(private val context: Context) :
             )
             main.post { sink?.success(event) }
         }
+        logResponse("download:$url", response, startedAt)
         val out = response.out ?: ""
         val destination = out.lineSequence()
             .map { it.trim() }
