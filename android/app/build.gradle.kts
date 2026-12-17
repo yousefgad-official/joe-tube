@@ -15,7 +15,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.joetube.joetube"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -35,11 +34,32 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            // The key comes from the environment, never from the repository. When
+            // it is absent (a contributor's machine) the debug key is used so a
+            // local release build still runs.
+            val storePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            val storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            val alias = System.getenv("ANDROID_KEY_ALIAS")
+            val keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            if (!storePath.isNullOrEmpty() && !storePassword.isNullOrEmpty() && !alias.isNullOrEmpty()) {
+                storeFile = file(storePath)
+                this.storePassword = storePassword
+                keyAlias = alias
+                this.keyPassword = keyPassword ?: storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            val storePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            signingConfig = if (!storePath.isNullOrEmpty()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
