@@ -1,0 +1,478 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:convert/convert.dart';
+import 'package:crypto/crypto.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/logger.dart';
+import '../../domain/entities/download_task.dart';
+import '../../domain/repositories/download_repository.dart';
+import '../platform/app_paths.dart';
+import 'download_file_organizer.dart';
+
+typedef DownloadTaskCallback = void Function(DownloadTask task);
+
+/// Streaming download queue.
+///
+/// Files are written to disk as they arrive (never held in memory), progress is
+/// persisted so a restart can resume, and the engine respects a concurrency
+/// limit, a speed cap and pause/cancel requests.
+class DownloadEngine {
+  DownloadEngine({
+    required DownloadRepository repository,
+    required AppPaths paths,
+    this.onChanged,
+    this.onCompleted,
+    this.onFailed,
+    int maxConcurrent = AppConstants.maxConcurrentDownloadsDefault,
+    int speedLimitKbps = 0,
+    HttpClient Function()? clientFactory,
+  })  : _repository = repository,
+        _organizer = DownloadFileOrganizer(paths),
+        _maxConcurrent = maxConcurrent.clamp(1, AppConstants.maxConcurrentDownloadsLimit),
+        _speedLimitKbps = speedLimitKbps,
+        _clientFactory = clientFactory ?? _defaultClient;
+
+  final DownloadRepository _repository;
+  final DownloadFileOrganizer _organizer;
+  final HttpClient Function() _clientFactory;
+
+  DownloadTaskCallback? onChanged;
+  Future<void> Function(DownloadTask task)? onCompleted;
+  DownloadTaskCallback? onFailed;
+
+  int _maxConcurrent;
+  int _speedLimitKbps;
+  bool _disposed = false;
+  bool _pumping = false;
+
+  final Map<String, DownloadTask> _running = <String, DownloadTask>{};
+  final Set<String> _pauseRequests = <String>{};
+  final Set<String> _cancelRequests = <String>{};
+  final Map<String, DateTime> _lastPersist = <String, DateTime>{};
+
+  static HttpClient _defaultClient() => HttpClient()
+    ..connectionTimeout = const Duration(seconds: 20)
+    ..idleTimeout = const Duration(seconds: 30)
+    ..userAgent = 'JoeTube/2.0 (Flutter; media library)';
+
+  int get maxConcurrent => _maxConcurrent;
+
+  int get speedLimitKbps => _speedLimitKbps;
+
+  bool get isBusy => _running.isNotEmpty;
+
+  List<DownloadTask> get activeTasks => _running.values.toList(growable: false);
+
+  Future<void> initialize() async {
+    await _repository.recoverInterrupted();
+    await pump();
+  }
+
+  void setMaxConcurrent(int value) {
+    _maxConcurrent = value.clamp(1, AppConstants.maxConcurrentDownloadsLimit);
+    unawaited(pump());
+  }
+
+  void setSpeedLimitKbps(int value) {
+    _speedLimitKbps = value < 0 ? 0 : value;
+  }
+
+  Future<void> pump() async {
+    if (_pumping || _disposed) {
+      return;
+    }
+    _pumping = true;
+    try {
+      while (!_disposed && _running.length < _maxConcurrent) {
+        final DownloadTask? next = await _repository.nextQueued();
+        if (next == null) {
+          break;
+        }
+        final DownloadTask running = next.copyWith(
+          status: DownloadStatus.running,
+          updatedAt: DateTime.now(),
+          clearError: true,
+        );
+        await _repository.upsert(running);
+        _running[running.id] = running;
+        onChanged?.call(running);
+        unawaited(_execute(running));
+      }
+    } finally {
+      _pumping = false;
+    }
+  }
+
+  Future<void> pause(String taskId) async {
+    _pauseRequests.add(taskId);
+    final DownloadTask? task = await _repository.byId(taskId);
+    if (task == null) {
+      return;
+    }
+    if (!_running.containsKey(taskId)) {
+      final DownloadTask paused = task.copyWith(status: DownloadStatus.paused, updatedAt: DateTime.now());
+      await _repository.upsert(paused);
+      onChanged?.call(paused);
+    }
+  }
+
+  Future<void> resume(String taskId) async {
+    _pauseRequests.remove(taskId);
+    _cancelRequests.remove(taskId);
+    final DownloadTask? task = await _repository.byId(taskId);
+    if (task == null) {
+      return;
+    }
+    final DownloadTask queued = task.copyWith(status: DownloadStatus.queued, updatedAt: DateTime.now());
+    await _repository.upsert(queued);
+    onChanged?.call(queued);
+    await pump();
+  }
+
+  Future<void> cancel(String taskId) async {
+    _cancelRequests.add(taskId);
+    final DownloadTask? task = await _repository.byId(taskId);
+    if (task == null) {
+      return;
+    }
+    if (!_running.containsKey(taskId)) {
+      final DownloadTask canceled = task.copyWith(status: DownloadStatus.canceled, updatedAt: DateTime.now());
+      await _repository.upsert(canceled);
+      onChanged?.call(canceled);
+    }
+  }
+
+  Future<void> retry(String taskId) async {
+    final DownloadTask? task = await _repository.byId(taskId);
+    if (task == null) {
+      return;
+    }
+    _cancelRequests.remove(taskId);
+    _pauseRequests.remove(taskId);
+    final DownloadTask queued = task.copyWith(
+      status: DownloadStatus.queued,
+      retries: task.retries + 1,
+      updatedAt: DateTime.now(),
+      clearError: true,
+    );
+    await _repository.upsert(queued);
+    onChanged?.call(queued);
+    await pump();
+  }
+
+  Future<void> remove(String taskId) async {
+    _cancelRequests.add(taskId);
+    await _repository.delete(taskId);
+  }
+
+  Future<void> _execute(DownloadTask task) async {
+    try {
+      final Directory dir = await _organizer.targetDirectory(task: task);
+      // A task that already owns a partial file keeps writing to it, otherwise a
+      // restart would silently start a second file instead of resuming.
+      final String? existingPath = task.filePath;
+      final File target = existingPath != null &&
+              task.bytesDownloaded > 0 &&
+              File(existingPath).existsSync() &&
+              File(existingPath).parent.path == dir.path
+          ? File(existingPath)
+          : await _organizer.uniqueFile(dir, task.title, task.container);
+      DownloadTask working = task.copyWith(filePath: target.path, updatedAt: DateTime.now());
+      await _repository.upsert(working);
+      onChanged?.call(working);
+
+      final bool isHls = working.url.toLowerCase().contains('.m3u8');
+      working = isHls ? await _downloadHls(working, target) : await _downloadHttp(working, target);
+      if (working.status == DownloadStatus.completed && onCompleted != null) {
+        await onCompleted!(working);
+      }
+    } on _CancelledException {
+      final DownloadTask? latest = await _repository.byId(task.id);
+      if (latest != null) {
+        final DownloadTask canceled = latest.copyWith(status: DownloadStatus.canceled, updatedAt: DateTime.now());
+        await _repository.upsert(canceled);
+        onChanged?.call(canceled);
+      }
+    } on _PausedException {
+      final DownloadTask? latest = await _repository.byId(task.id);
+      if (latest != null) {
+        final DownloadTask paused = latest.copyWith(status: DownloadStatus.paused, updatedAt: DateTime.now());
+        await _repository.upsert(paused);
+        onChanged?.call(paused);
+      }
+    } catch (error) {
+      AppLogger.instance.error('Download failed: ${task.id}', error);
+      final DownloadTask failed = task.copyWith(
+        status: DownloadStatus.failed,
+        errorMessage: _describe(error),
+        updatedAt: DateTime.now(),
+        speedBps: 0,
+      );
+      await _repository.upsert(failed);
+      onChanged?.call(failed);
+      onFailed?.call(failed);
+    } finally {
+      _running.remove(task.id);
+      _pauseRequests.remove(task.id);
+      _lastPersist.remove(task.id);
+      await pump();
+    }
+  }
+
+  Future<DownloadTask> _downloadHttp(DownloadTask task, File target) async {
+    final HttpClient client = _clientFactory();
+    try {
+      final bool resume = task.supportsResume && task.bytesDownloaded > 0 && target.existsSync();
+      int offset = resume ? target.lengthSync() : 0;
+      if (!resume && target.existsSync()) {
+        await target.delete();
+      }
+      final HttpClientRequest request = await client.getUrl(Uri.parse(task.url));
+      if (offset > 0) {
+        request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
+      }
+      final HttpClientResponse response = await request.close();
+      if (response.statusCode >= 400) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      final bool ranged = response.statusCode == 206;
+      if (offset > 0 && !ranged) {
+        offset = 0;
+        if (target.existsSync()) {
+          await target.delete();
+        }
+      }
+      final int? total = _totalFrom(response, offset);
+      final IOSink sink = target.openWrite(mode: offset > 0 ? FileMode.append : FileMode.write);
+      final _Sha256Stream hasher = _Sha256Stream();
+      int written = offset;
+      final Stopwatch window = Stopwatch()..start();
+      int windowBytes = 0;
+      DownloadTask current = task.copyWith(
+        status: DownloadStatus.running,
+        bytesDownloaded: written,
+        totalBytes: total,
+        supportsResume: ranged,
+        updatedAt: DateTime.now(),
+        clearError: true,
+      );
+      await _repository.upsert(current);
+      onChanged?.call(current);
+
+      try {
+        await for (final List<int> chunk in response) {
+          if (_cancelRequests.contains(task.id)) {
+            throw const _CancelledException();
+          }
+          if (_pauseRequests.contains(task.id)) {
+            throw const _PausedException();
+          }
+          sink.add(chunk);
+          hasher.add(chunk);
+          written += chunk.length;
+          windowBytes += chunk.length;
+
+          final int limitBytesPerSecond = _speedLimitKbps * 1024;
+          if (limitBytesPerSecond > 0 && windowBytes >= limitBytesPerSecond) {
+            final int elapsed = window.elapsedMilliseconds;
+            final int targetMs = (windowBytes / limitBytesPerSecond * 1000).round();
+            if (targetMs > elapsed) {
+              await sink.flush();
+              await Future<void>.delayed(Duration(milliseconds: targetMs - elapsed));
+            }
+            window
+              ..reset()
+              ..start();
+            windowBytes = 0;
+          }
+
+          final DateTime now = DateTime.now();
+          final DateTime? last = _lastPersist[task.id];
+          if (last == null || now.difference(last).inMilliseconds > 900) {
+            _lastPersist[task.id] = now;
+            await sink.flush();
+            final double seconds = window.elapsedMilliseconds / 1000;
+            final double speed = seconds > 0 ? windowBytes / seconds : 0;
+            current = current.copyWith(bytesDownloaded: written, speedBps: speed, updatedAt: now);
+            await _repository.upsert(current);
+            onChanged?.call(current);
+          }
+        }
+      } finally {
+        await sink.flush();
+        await sink.close();
+      }
+
+      final String digest = hasher.close();
+      if (total != null && written < total) {
+        throw const FileSystemException('Download stopped before the end of the file');
+      }
+      final DownloadTask completed = current.copyWith(
+        status: DownloadStatus.completed,
+        bytesDownloaded: written,
+        totalBytes: total ?? written,
+        checksum: digest,
+        completedAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        speedBps: 0,
+      );
+      await _repository.upsert(completed);
+      onChanged?.call(completed);
+      return completed;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<DownloadTask> _downloadHls(DownloadTask task, File target) async {
+    final HttpClient client = _clientFactory();
+    try {
+      final String playlistBody = await _getString(client, task.url);
+      final List<String> segmentUrls = _segments(playlistBody, task.url);
+      if (segmentUrls.isEmpty) {
+        throw const FormatException('The playlist has no segments');
+      }
+      final IOSink sink = target.openWrite(mode: FileMode.write);
+      int done = 0;
+      final _Sha256Stream hasher = _Sha256Stream();
+      try {
+        for (final String segment in segmentUrls) {
+          if (_cancelRequests.contains(task.id)) {
+            throw const _CancelledException();
+          }
+          if (_pauseRequests.contains(task.id)) {
+            throw const _PausedException();
+          }
+          final List<int> bytes = await _getBytes(client, segment);
+          sink.add(bytes);
+          hasher.add(bytes);
+          done++;
+          final DownloadTask current = task.copyWith(
+            status: DownloadStatus.running,
+            bytesDownloaded: done,
+            totalBytes: segmentUrls.length,
+            updatedAt: DateTime.now(),
+          );
+          await _repository.upsert(current);
+          onChanged?.call(current);
+        }
+      } finally {
+        await sink.flush();
+        await sink.close();
+      }
+      final String digest = hasher.close();
+      final int size = target.existsSync() ? target.lengthSync() : 0;
+      final DownloadTask completed = task.copyWith(
+        status: DownloadStatus.completed,
+        bytesDownloaded: size,
+        totalBytes: size,
+        checksum: digest,
+        completedAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        speedBps: 0,
+      );
+      await _repository.upsert(completed);
+      onChanged?.call(completed);
+      return completed;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<String> _getString(HttpClient client, String url) async {
+    final HttpClientResponse response = await (await client.getUrl(Uri.parse(url))).close();
+    if (response.statusCode >= 400) {
+      throw HttpException('HTTP ${response.statusCode}');
+    }
+    return response.transform(utf8.decoder).join();
+  }
+
+  Future<List<int>> _getBytes(HttpClient client, String url) async {
+    final HttpClientResponse response = await (await client.getUrl(Uri.parse(url))).close();
+    if (response.statusCode >= 400) {
+      throw HttpException('HTTP ${response.statusCode}');
+    }
+    final List<int> bytes = <int>[];
+    await for (final List<int> chunk in response) {
+      bytes.addAll(chunk);
+    }
+    return bytes;
+  }
+
+  List<String> _segments(String body, String baseUrl) {
+    final List<String> out = <String>[];
+    final Uri base = Uri.parse(baseUrl);
+    for (final String raw in body.split('\n')) {
+      final String line = raw.trim();
+      if (line.isEmpty || line.startsWith('#')) {
+        continue;
+      }
+      out.add(base.resolve(line).toString());
+    }
+    return out;
+  }
+
+  int? _totalFrom(HttpClientResponse response, int offset) {
+    final String? contentRange = response.headers.value('content-range');
+    if (contentRange != null && contentRange.contains('/')) {
+      final String total = contentRange.split('/').last.trim();
+      final int? parsed = int.tryParse(total);
+      if (parsed != null) {
+        return parsed;
+      }
+    }
+    if (response.contentLength > 0) {
+      return offset + response.contentLength;
+    }
+    return null;
+  }
+
+  String _describe(Object error) {
+    if (error is SocketException) {
+      return 'Network error: ${error.message}';
+    }
+    if (error is HttpException) {
+      return error.message;
+    }
+    if (error is FileSystemException) {
+      return 'File error: ${error.message}';
+    }
+    return error.toString();
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    for (final String id in _running.keys) {
+      _cancelRequests.add(id);
+    }
+  }
+}
+
+class _Sha256Stream {
+  _Sha256Stream() {
+    _sink = AccumulatorSink<Digest>();
+    _hasher = sha256.startChunkedConversion(_sink);
+  }
+
+  late final AccumulatorSink<Digest> _sink;
+  late final ByteConversionSink _hasher;
+
+  void add(List<int> bytes) => _hasher.add(bytes);
+
+  String close() {
+    _hasher.close();
+    final Digest? digest = _sink.events.isEmpty ? null : _sink.events.last;
+    return digest?.toString() ?? '';
+  }
+}
+
+class _CancelledException implements Exception {
+  const _CancelledException();
+}
+
+class _PausedException implements Exception {
+  const _PausedException();
+}

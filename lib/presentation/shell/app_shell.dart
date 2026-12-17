@@ -1,0 +1,276 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/localization/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../providers/notification_provider.dart';
+import '../providers/player_provider.dart';
+import '../providers/settings_provider.dart';
+import '../screens/about/about_screen.dart';
+import '../screens/audio/audio_center_screen.dart';
+import '../screens/downloads/downloads_screen.dart';
+import '../screens/explore/explore_screen.dart';
+import '../screens/favorites/favorites_screen.dart';
+import '../screens/history/history_screen.dart';
+import '../screens/home/home_screen.dart';
+import '../screens/library/library_screen.dart';
+import '../screens/player/player_screen.dart';
+import '../screens/playlists/playlists_screen.dart';
+import '../screens/search/search_screen.dart';
+import '../screens/settings/settings_screen.dart';
+import '../screens/storage/storage_screen.dart';
+import '../widgets/brand_logo.dart';
+import '../widgets/mini_player.dart';
+
+class _Destination {
+  const _Destination({required this.labelKey, required this.icon, required this.selectedIcon});
+
+  final String labelKey;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+const List<_Destination> _destinations = <_Destination>[
+  _Destination(labelKey: 'nav.home', icon: Icons.home_outlined, selectedIcon: Icons.home),
+  _Destination(labelKey: 'nav.search', icon: Icons.search_outlined, selectedIcon: Icons.search),
+  _Destination(labelKey: 'nav.explore', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
+  _Destination(labelKey: 'nav.player', icon: Icons.play_circle_outline, selectedIcon: Icons.play_circle),
+  _Destination(labelKey: 'nav.audio', icon: Icons.graphic_eq, selectedIcon: Icons.graphic_eq),
+  _Destination(labelKey: 'nav.library', icon: Icons.video_library_outlined, selectedIcon: Icons.video_library),
+  _Destination(labelKey: 'nav.downloads', icon: Icons.download_outlined, selectedIcon: Icons.download),
+  _Destination(labelKey: 'nav.playlists', icon: Icons.queue_music_outlined, selectedIcon: Icons.queue_music),
+  _Destination(labelKey: 'nav.history', icon: Icons.history, selectedIcon: Icons.history),
+  _Destination(labelKey: 'nav.favorites', icon: Icons.favorite_border, selectedIcon: Icons.favorite),
+  _Destination(labelKey: 'nav.storage', icon: Icons.storage_outlined, selectedIcon: Icons.storage),
+  _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
+  _Destination(labelKey: 'nav.about', icon: Icons.info_outline, selectedIcon: Icons.info),
+];
+
+const int _playerIndex = 3;
+const int _downloadsIndex = 6;
+
+/// Shell with a rail on wide windows and a bottom bar plus drawer on phones.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _index = 0;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Applies the stored playback speed / auto-next preference and reloads
+    // history so Continue watching is right on the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<PlayerProvider>().initialize();
+      }
+    });
+  }
+
+  void _go(int index) {
+    setState(() => _index = index);
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Widget _screen(int index) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    switch (index) {
+      case 1:
+        return SearchScreen(onOpenPlayer: () => _go(_playerIndex), onOpenSettings: () => _go(11));
+      case 2:
+        return ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: () => _go(_playerIndex));
+      case 3:
+        return PlayerScreen(onBack: () => _go(0));
+      case 4:
+        return AudioCenterScreen(onOpenPlayer: () => _go(_playerIndex));
+      case 5:
+        return LibraryScreen(onOpenPlayer: () => _go(_playerIndex), onOpenDownloads: () => _go(_downloadsIndex));
+      case 6:
+        return const DownloadsScreen();
+      case 7:
+        return PlaylistsScreen(onOpenPlayer: () => _go(_playerIndex));
+      case 8:
+        return HistoryScreen(onOpenPlayer: () => _go(_playerIndex));
+      case 9:
+        return FavoritesScreen(onOpenPlayer: () => _go(_playerIndex));
+      case 10:
+        return const StorageScreen();
+      case 11:
+        return SettingsScreen(onOpenAbout: () => _go(12));
+      case 12:
+        return const AboutScreen();
+      default:
+        return HomeScreen(
+          onOpenDownloads: () => _go(_downloadsIndex),
+          onOpenLibrary: () => _go(5),
+          onOpenPlayer: () => _go(_playerIndex),
+        );
+    }
+  }
+
+  String _title(int index, AppLocalizations l10n) => l10n.t(_destinations[index].labelKey);
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final SettingsProvider settings = context.watch<SettingsProvider>();
+    final double width = MediaQuery.sizeOf(context).width;
+    final bool wide = width >= 900;
+    final bool allowThumbnails = settings.settings.thumbnailsAllowed;
+
+    final Widget body = Column(
+      children: <Widget>[
+        Expanded(child: _screen(_index)),
+        if (_index != _playerIndex) MiniPlayerBar(onOpen: () => _go(_playerIndex), allowThumbnails: allowThumbnails),
+      ],
+    );
+
+    if (wide) {
+      return Scaffold(
+        body: Row(
+          children: <Widget>[
+            SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height),
+                child: IntrinsicHeight(
+                  child: NavigationRail(
+                    extended: width >= 1180,
+                    selectedIndex: _index,
+                    onDestinationSelected: _go,
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: width >= 1180 ? const BrandLogo(height: 26) : const BrandSymbol(size: 32),
+                    ),
+                    labelType: width >= 1180 ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+                    destinations: <NavigationRailDestination>[
+                      for (final _Destination destination in _destinations)
+                        NavigationRailDestination(
+                          icon: Icon(destination.icon),
+                          selectedIcon: Icon(destination.selectedIcon),
+                          label: Text(l10n.t(destination.labelKey)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: Scaffold(
+                appBar: AppBar(
+                  title: Text(_title(_index, l10n)),
+                  actions: _actions(context),
+                ),
+                body: body,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      key: _scaffoldKey,
+      appBar: AppBar(
+        title: Text(_title(_index, l10n)),
+        actions: _actions(context),
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: BrandLogo(height: 26),
+              ),
+              for (int i = 0; i < _destinations.length; i++)
+                ListTile(
+                  selected: i == _index,
+                  selectedColor: AppColors.orange,
+                  leading: Icon(i == _index ? _destinations[i].selectedIcon : _destinations[i].icon),
+                  title: Text(l10n.t(_destinations[i].labelKey)),
+                  onTap: () => _go(i),
+                ),
+            ],
+          ),
+        ),
+      ),
+      body: body,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _primaryIndex(_index),
+        onDestinationSelected: (int value) => _go(_primaryDestinations[value]),
+        destinations: <Widget>[
+          for (final int index in _primaryDestinations)
+            NavigationDestination(
+              icon: Icon(_destinations[index].icon),
+              selectedIcon: Icon(_destinations[index].selectedIcon),
+              label: l10n.t(_destinations[index].labelKey),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static const List<int> _primaryDestinations = <int>[0, 2, 5, 6, 11];
+
+  int _primaryIndex(int index) {
+    final int position = _primaryDestinations.indexOf(index);
+    return position < 0 ? 0 : position;
+  }
+
+  List<Widget> _actions(BuildContext context) {
+    final NotificationProvider notifications = context.watch<NotificationProvider>();
+    return <Widget>[
+      IconButton(
+        tooltip: AppLocalizations.of(context).t('settings.notifications'),
+        onPressed: () async {
+          final AppLocalizations l10n = AppLocalizations.of(context);
+          await showDialog<void>(
+            context: context,
+            builder: (BuildContext ctx) => AlertDialog(
+              title: Text(l10n.t('settings.notifications')),
+              content: SizedBox(
+                width: 420,
+                child: notifications.notifications.isEmpty
+                    ? Text(l10n.t('common.empty'))
+                    : ListView(
+                        shrinkWrap: true,
+                        children: <Widget>[
+                          for (final notification in notifications.notifications)
+                            ListTile(
+                              dense: true,
+                              title: Text(notification.title),
+                              subtitle: Text(notification.body ?? ''),
+                            ),
+                        ],
+                      ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () {
+                    notifications.clear();
+                    Navigator.of(ctx).pop();
+                  },
+                  child: Text(l10n.t('common.clear')),
+                ),
+              ],
+            ),
+          );
+        },
+        icon: Badge(
+          isLabelVisible: notifications.hasUnread,
+          child: const Icon(Icons.notifications_none),
+        ),
+      ),
+    ];
+  }
+}

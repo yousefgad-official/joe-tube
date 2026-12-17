@@ -1,0 +1,112 @@
+import 'data/audio/audio_extractor.dart';
+import 'data/database/app_database.dart';
+import 'data/download/download_engine.dart';
+import 'data/media/media_import_service.dart';
+import 'data/media_providers/source_resolver.dart';
+import 'data/platform/app_paths.dart';
+import 'data/platform/disk_info.dart';
+import 'data/platform/notification_service.dart';
+import 'data/repositories/file_storage_repository.dart';
+import 'data/repositories/json_backup_repository.dart';
+import 'data/repositories/sqlite_download_repository.dart';
+import 'data/repositories/sqlite_library_repository.dart';
+import 'data/repositories/sqlite_local_media_repository.dart';
+import 'data/repositories/sqlite_media_repository.dart';
+import 'data/repositories/sqlite_playlist_repository.dart';
+import 'data/repositories/sqlite_settings_repository.dart';
+import 'data/youtube/youtube_client.dart';
+import 'data/youtube/youtube_playback.dart';
+import 'domain/repositories/backup_repository.dart';
+import 'domain/repositories/download_repository.dart';
+import 'domain/repositories/library_repository.dart';
+import 'domain/repositories/local_media_repository.dart';
+import 'domain/repositories/media_repository.dart';
+import 'domain/repositories/playlist_repository.dart';
+import 'domain/repositories/settings_repository.dart';
+import 'domain/repositories/storage_repository.dart';
+
+/// Composition root. Everything below the UI is created once here and handed to
+/// the providers, so tests can build the same graph with an in-memory database.
+class AppServices {
+  AppServices({
+    AppDatabase? database,
+    AppPaths? paths,
+    MediaRepository? mediaRepository,
+    PlaylistRepository? playlistRepository,
+    DownloadRepository? downloadRepository,
+    LibraryRepository? libraryRepository,
+    LocalMediaRepository? localMediaRepository,
+    SettingsRepository? settingsRepository,
+    StorageRepository? storageRepository,
+    BackupRepository? backupRepository,
+    DownloadEngine? downloadEngine,
+    MediaImportService? importService,
+    SourceResolver? sourceResolver,
+    YoutubeClient? youtubeClient,
+    AudioExtractor? audioExtractor,
+    NotificationService? notificationService,
+    DiskInfo? diskInfo,
+    YoutubePlayback? youtubePlayback,
+  }) {
+    this.database = database ?? AppDatabase.instance;
+    this.paths = paths ?? AppPaths();
+    this.mediaRepository = mediaRepository ?? SqliteMediaRepository(this.database);
+    this.playlistRepository = playlistRepository ?? SqlitePlaylistRepository(this.database);
+    this.downloadRepository = downloadRepository ?? SqliteDownloadRepository(this.database);
+    this.libraryRepository = libraryRepository ?? SqliteLibraryRepository(this.database);
+    this.localMediaRepository = localMediaRepository ?? SqliteLocalMediaRepository(this.database);
+    this.settingsRepository = settingsRepository ?? SqliteSettingsRepository(this.database);
+    this.notificationService = notificationService ?? NotificationService();
+    this.diskInfo = diskInfo ?? DiskInfo();
+    this.storageRepository = storageRepository ??
+        FileStorageRepository(this.paths, diskFreeProvider: this.diskInfo.freeBytes);
+    this.backupRepository = backupRepository ??
+        JsonBackupRepository(
+          media: this.mediaRepository,
+          playlists: this.playlistRepository,
+          library: this.libraryRepository,
+          settings: this.settingsRepository,
+          localMedia: this.localMediaRepository,
+          paths: this.paths,
+        );
+    this.importService = importService ??
+        MediaImportService(
+          mediaRepository: this.mediaRepository,
+          localMediaRepository: this.localMediaRepository,
+        );
+    this.sourceResolver = sourceResolver ?? SourceResolver();
+    this.youtubeClient = youtubeClient ?? YoutubeClient();
+    this.audioExtractor = audioExtractor ?? AudioExtractor.create();
+    this.youtubePlayback = youtubePlayback ?? const YoutubePlayback();
+    this.downloadEngine = downloadEngine ??
+        DownloadEngine(
+          repository: this.downloadRepository,
+          paths: this.paths,
+          onCompleted: this.importService.registerDownload,
+        );
+  }
+
+  late final AppDatabase database;
+  late final AppPaths paths;
+  late final MediaRepository mediaRepository;
+  late final PlaylistRepository playlistRepository;
+  late final DownloadRepository downloadRepository;
+  late final LibraryRepository libraryRepository;
+  late final LocalMediaRepository localMediaRepository;
+  late final SettingsRepository settingsRepository;
+  late final StorageRepository storageRepository;
+  late final BackupRepository backupRepository;
+  late final DownloadEngine downloadEngine;
+  late final MediaImportService importService;
+  late final SourceResolver sourceResolver;
+  late final YoutubeClient youtubeClient;
+  late final AudioExtractor audioExtractor;
+  late final NotificationService notificationService;
+  late final DiskInfo diskInfo;
+  late final YoutubePlayback youtubePlayback;
+
+  Future<void> initialize() async {
+    await database.init();
+    await downloadEngine.initialize();
+  }
+}

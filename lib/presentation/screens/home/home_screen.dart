@@ -1,0 +1,220 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../domain/entities/media_item.dart';
+import '../../providers/library_provider.dart';
+import '../../providers/player_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../widgets/brand_logo.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/media_tile.dart';
+import '../../widgets/section_header.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    required this.onOpenDownloads,
+    required this.onOpenLibrary,
+    required this.onOpenPlayer,
+  });
+
+  final VoidCallback onOpenDownloads;
+  final VoidCallback onOpenLibrary;
+  final VoidCallback onOpenPlayer;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final LibraryProvider library = context.read<LibraryProvider>();
+      await library.refresh();
+      await library.refreshHistory();
+      await library.refreshFavorites();
+    });
+  }
+
+  Future<void> _importFiles() async {
+    final LibraryProvider library = context.read<LibraryProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final List<PlatformFile> picked = await FilePicker.pickFiles(type: FileType.media);
+    if (picked.isEmpty) {
+      return;
+    }
+    final List<String> paths = picked
+        .map((PlatformFile file) => file.path)
+        .whereType<String>()
+        .toList(growable: false);
+    final int count = await library.importFiles(paths);
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.n('library.imported', <String, Object>{'count': count}))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final LibraryProvider library = context.watch<LibraryProvider>();
+    final SettingsProvider settings = context.watch<SettingsProvider>();
+    final bool allowThumbnails = settings.settings.thumbnailsAllowed;
+    final ThemeData theme = Theme.of(context);
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await library.refresh();
+        await library.refreshHistory();
+      },
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: <Widget>[
+                const BrandLogo(height: 30),
+                const Spacer(),
+                IconButton(
+                  tooltip: l10n.t('common.refresh'),
+                  onPressed: () async {
+                    await library.refresh();
+                    await library.refreshHistory();
+                  },
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(l10n.t('app.tagline'), style: theme.textTheme.bodySmall),
+          ),
+          SectionHeader(title: l10n.t('home.quickActions')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: widget.onOpenDownloads,
+                  icon: const Icon(Icons.link, size: 18),
+                  label: Text(l10n.t('home.addLink')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _importFiles,
+                  icon: const Icon(Icons.folder_open, size: 18),
+                  label: Text(l10n.t('home.importFiles')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: widget.onOpenLibrary,
+                  icon: const Icon(Icons.video_library_outlined, size: 18),
+                  label: Text(l10n.t('nav.library')),
+                ),
+              ],
+            ),
+          ),
+          if (library.loading) const LinearProgressIndicator(minHeight: 2),
+          if (library.items.isEmpty && !library.loading)
+            Padding(
+              padding: const EdgeInsets.only(top: 40),
+              child: EmptyState(
+                icon: Icons.play_circle_outline,
+                title: l10n.t('home.emptyTitle'),
+                body: l10n.t('home.emptyBody'),
+                action: FilledButton.icon(
+                  onPressed: widget.onOpenDownloads,
+                  icon: const Icon(Icons.link),
+                  label: Text(l10n.t('home.addLink')),
+                ),
+              ),
+            )
+          else ...<Widget>[
+            if (library.historyItems.isNotEmpty) ...<Widget>[
+              SectionHeader(title: l10n.t('home.continueWatching')),
+              SizedBox(
+                height: 168,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: library.historyItems.take(10).length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final MediaItem item = library.historyItems.take(10).elementAt(index);
+                    final double progress = library.historyFor(item.id)?.progress ?? 0;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: SizedBox(
+                        width: 200,
+                        child: Card(
+                          child: InkWell(
+                            onTap: () async {
+                              await context.read<PlayerProvider>().playItem(item);
+                              widget.onOpenPlayer();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Expanded(
+                                    child: Text(
+                                      item.title,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  LinearProgressIndicator(value: progress, minHeight: 3),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    <String>[
+                                      if (item.durationMs != null) Formatters.durationFromMs(item.durationMs),
+                                      item.author ?? '',
+                                    ].where((String s) => s.isNotEmpty).join(' - '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+            SectionHeader(title: l10n.t('home.recentlyAdded')),
+            for (final MediaItem item in library.items.take(12))
+              MediaTile(
+                item: item,
+                showThumbnail: allowThumbnails,
+                isFavorite: library.isFavorite(item.id),
+                onFavorite: () => library.toggleFavorite(item),
+                onTap: () async {
+                  await context.read<PlayerProvider>().playItem(
+                        item,
+                        queue: library.items,
+                      );
+                  widget.onOpenPlayer();
+                },
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}

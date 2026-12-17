@@ -1,0 +1,385 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../../app_services.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../domain/entities/download_task.dart';
+import '../../../domain/entities/media_format.dart';
+import '../../../domain/entities/source_analysis.dart';
+import '../../providers/download_provider.dart';
+import '../../providers/library_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../widgets/download_task_row.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/quality_picker_sheet.dart';
+
+class DownloadsScreen extends StatefulWidget {
+  const DownloadsScreen({super.key});
+
+  @override
+  State<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProviderStateMixin {
+  final TextEditingController _linkController = TextEditingController();
+  late final TabController _tabController = TabController(length: 5, vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<DownloadProvider>().load());
+  }
+
+  @override
+  void dispose() {
+    _linkController.dispose();
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _analyze() async {
+    final DownloadProvider downloads = context.read<DownloadProvider>();
+    final String link = _linkController.text.trim();
+    if (link.isEmpty) {
+      return;
+    }
+    await downloads.analyze(link);
+  }
+
+  Future<void> _paste() async {
+    final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null) {
+      _linkController.text = data!.text!.trim();
+      await _analyze();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final DownloadProvider downloads = context.watch<DownloadProvider>();
+    final SettingsProvider settings = context.watch<SettingsProvider>();
+    final ThemeData theme = Theme.of(context);
+    final bool wide = MediaQuery.sizeOf(context).width >= 900;
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _linkController,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.go,
+                  onSubmitted: (_) => _analyze(),
+                  decoration: InputDecoration(
+                    hintText: l10n.t('downloads.pasteHint'),
+                    prefixIcon: const Icon(Icons.link),
+                    suffixIcon: IconButton(
+                      tooltip: l10n.t('common.paste'),
+                      onPressed: _paste,
+                      icon: const Icon(Icons.content_paste),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: downloads.analyzing ? null : _analyze,
+                icon: downloads.analyzing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.search, size: 18),
+                label: Text(l10n.t('downloads.analyze')),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(l10n.t('downloads.noTasksBody'), style: theme.textTheme.bodySmall),
+        ),
+        if (downloads.analysis != null) _analysisCard(context, downloads, l10n, theme),
+        _dashboard(downloads, settings, l10n, theme),
+        TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: <Widget>[
+            Tab(text: '${l10n.t('common.all')} (${downloads.tasks.length})'),
+            Tab(text: '${l10n.t('downloads.active')} (${downloads.active.length})'),
+            Tab(text: '${l10n.t('downloads.completed')} (${downloads.completed.length})'),
+            Tab(text: '${l10n.t('downloads.failed')} (${downloads.failed.length})'),
+            Tab(text: '${l10n.t('downloads.paused')} (${downloads.paused.length})'),
+          ],
+        ),
+        SizedBox(
+          height: 460,
+          child: TabBarView(
+            controller: _tabController,
+            children: <Widget>[
+              _taskList(context, downloads, downloads.tasks, l10n, wide),
+              _taskList(context, downloads, downloads.active, l10n, wide),
+              _taskList(context, downloads, downloads.completed, l10n, wide),
+              _taskList(context, downloads, downloads.failed, l10n, wide),
+              _taskList(context, downloads, downloads.paused, l10n, wide),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _analysisCard(BuildContext context, DownloadProvider downloads, AppLocalizations l10n, ThemeData theme) {
+    final SourceAnalysis analysis = downloads.analysis!;
+    final bool permitted = analysis.hasDownloadableFormats;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(
+                  permitted ? Icons.check_circle_outline : Icons.info_outline,
+                  color: permitted ? AppColors.success : AppColors.warning,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    analysis.title ?? analysis.url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(analysis.providerName, style: theme.textTheme.bodySmall),
+              ],
+            ),
+            if (analysis.author != null) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(analysis.author!, style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 6),
+            if (!analysis.isSupported)
+              Text(
+                l10n.t(analysis.messageKey ?? 'downloads.unsupportedSource'),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+              )
+            else if (!analysis.isDownloadPermitted)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l10n.t(analysis.messageKey ?? 'downloads.notPermitted'),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    analysis.detail ?? l10n.t('player.downloadUnavailableBody'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (analysis.youtubeId != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => context.read<AppServices>().youtubePlayback
+                          .openExternally(analysis.youtubeId!),
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: Text(l10n.t('player.openExternal')),
+                    ),
+                  ],
+                ],
+              )
+            else ...<Widget>[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  if (analysis.videoFormats.isNotEmpty)
+                    FilledButton.icon(
+                      onPressed: () => _pickFormat(context, downloads, analysis, l10n, audioOnly: false),
+                      icon: const Icon(Icons.movie_outlined, size: 18),
+                      label: Text(l10n.t('downloads.video')),
+                    ),
+                  if (analysis.audioFormats.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => _pickFormat(context, downloads, analysis, l10n, audioOnly: true),
+                      icon: const Icon(Icons.audiotrack, size: 18),
+                      label: Text(l10n.t('downloads.audioOnly')),
+                    ),
+                  if (analysis.videoFormats.isEmpty && analysis.formats.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => _pickFormat(context, downloads, analysis, l10n, audioOnly: false),
+                      icon: const Icon(Icons.download_outlined, size: 18),
+                      label: Text(l10n.t('downloads.start')),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dashboard(
+    DownloadProvider downloads,
+    SettingsProvider settings,
+    AppLocalizations l10n,
+    ThemeData theme,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(l10n.t('downloads.dashboard'), style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: <Widget>[
+              _stat(theme, l10n.t('downloads.active'), '${downloads.active.length}'),
+              _stat(theme, l10n.t('downloads.completed'), '${downloads.completed.length}'),
+              _stat(theme, l10n.t('downloads.failed'), '${downloads.failed.length}'),
+              _stat(theme, l10n.t('downloads.totalSize'), Formatters.bytes(downloads.totalBytes)),
+              _stat(theme, l10n.t('common.speed'), Formatters.speed(downloads.currentSpeed)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  '${l10n.t('downloads.concurrent')}: ${settings.settings.concurrentDownloads}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              IconButton(
+                onPressed: settings.settings.concurrentDownloads <= 1
+                    ? null
+                    : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads - 1),
+                icon: const Icon(Icons.remove_circle_outline, size: 18),
+              ),
+              IconButton(
+                onPressed: settings.settings.concurrentDownloads >= 8
+                    ? null
+                    : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads + 1),
+                icon: const Icon(Icons.add_circle_outline, size: 18),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${l10n.t('downloads.speedLimit')}: '
+                '${settings.settings.speedLimitKbps == 0 ? l10n.t('common.off') : '${settings.settings.speedLimitKbps} kbps'}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: downloads.clearCompleted,
+              icon: const Icon(Icons.cleaning_services_outlined, size: 16),
+              label: Text(l10n.t('downloads.clearCompleted')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(ThemeData theme, String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.colorScheme.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(value, style: theme.textTheme.titleSmall),
+          Text(label, style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+
+  Widget _taskList(
+    BuildContext context,
+    DownloadProvider downloads,
+    List<DownloadTask> tasks,
+    AppLocalizations l10n,
+    bool wide,
+  ) {
+    if (tasks.isEmpty) {
+      return EmptyState(
+        icon: Icons.download_outlined,
+        title: l10n.t('downloads.noTasks'),
+        body: l10n.t('downloads.noTasksBody'),
+      );
+    }
+    return ListView.separated(
+      itemCount: tasks.length,
+      separatorBuilder: (BuildContext context, int index) => const Divider(height: 1),
+      itemBuilder: (BuildContext context, int index) {
+        final DownloadTask task = tasks[index];
+        return DownloadTaskRow(
+          task: task,
+          wide: wide,
+          onPause: () => downloads.pause(task.id),
+          onResume: () => downloads.resume(task.id),
+          onCancel: () => downloads.cancel(task.id),
+          onRetry: () => downloads.retry(task.id),
+          onRemove: () => downloads.remove(task.id),
+          onOpen: task.filePath == null
+              ? null
+              : () async {
+                  await context.read<LibraryProvider>().refresh();
+                },
+        );
+      },
+    );
+  }
+
+  Future<void> _pickFormat(
+    BuildContext context,
+    DownloadProvider downloads,
+    SourceAnalysis analysis,
+    AppLocalizations l10n, {
+    required bool audioOnly,
+  }) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext ctx) => QualityPickerSheet(
+        analysis: analysis,
+        audioOnly: audioOnly,
+        onSelected: (MediaFormat format) async {
+          Navigator.of(ctx).pop();
+          final DownloadTask? task = await downloads.enqueue(analysis: analysis, format: format);
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                task == null ? l10n.t('msg.alreadyExists') : l10n.t('downloads.queue'),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
