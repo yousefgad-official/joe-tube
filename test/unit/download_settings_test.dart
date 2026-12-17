@@ -16,13 +16,15 @@ void main() {
   late Directory tempRoot;
   late AppDatabase database;
   late DownloadEngine engine;
+  late SqliteDownloadRepository repository;
 
   setUp(() async {
     tempRoot = await Directory.systemTemp.createTemp('joetube_settings');
     database = AppDatabase(factory: databaseFactoryFfi, overridePath: inMemoryDatabasePath);
     await database.database;
+    repository = SqliteDownloadRepository(database);
     engine = DownloadEngine(
-      repository: SqliteDownloadRepository(database),
+      repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
     );
   });
