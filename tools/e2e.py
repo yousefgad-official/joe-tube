@@ -145,7 +145,7 @@ def main():
         print('[step] no download node; tapping the app-bar slot that holds it')
         download = [{'bounds': '[268,24][302,66]'}]
     adb('shell', 'rm', '-f', '/sdcard/download.mp4')
-    subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '120', '--bit-rate', '4000000',
+    subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '240', '--bit-rate', '4000000',
                       '--size', '540x960', '/sdcard/download.mp4'])
     print('[step] screen recording started')
     time.sleep(2)
@@ -164,6 +164,12 @@ def main():
             break
         if i in (3, 6, 9, 12):
             shot(f'02b_progress_{i:02d}')
+    time.sleep(2)
+    shot('05_saved')
+    adb('shell', 'input', 'tap', '283', '320')
+    time.sleep(5)
+    shot('06_playing')
+    adb('shell', 'pkill', '-INT', 'screenrecord')
     time.sleep(3)
     shot('04_final')
     nodes('04_final')
@@ -175,11 +181,11 @@ def main():
     private = adb('shell', 'ls', '-l', '/data/data/%s/app_flutter/JoeTube' % PKG)
     with open(os.path.join(OUT, 'private.txt'), 'w') as handle:
         handle.write(private)
-    for line in listing.splitlines():
-        name = line.split()[-1] if line.split() else ''
-        if '.' in name:
-            adb('pull', '/sdcard/Download/JoeTube/' + name, os.path.join(OUT, 'downloaded_' + name))
-            break
+    names = [l for l in adb('shell', 'ls', '/sdcard/Download/JoeTube').splitlines() if l.strip()]
+    print('[public] names: %r' % names)
+    if names:
+        full = names[0].strip()
+        adb('pull', '/sdcard/Download/JoeTube/' + full, os.path.join(OUT, 'downloaded-file.mp4'))
     adb('pull', '/sdcard/download.mp4', os.path.join(OUT, 'download-recording.mp4'))
     print('[step] evidence written to ' + OUT)
     return 0
