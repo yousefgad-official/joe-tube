@@ -20,16 +20,26 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<LibraryProvider>().refreshHistory());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await context.read<LibraryProvider>().refreshHistory();
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final LibraryProvider library = context.watch<LibraryProvider>();
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return Column(
       children: <Widget>[
         Padding(

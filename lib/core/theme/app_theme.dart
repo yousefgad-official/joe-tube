@@ -6,7 +6,13 @@ import 'app_colors.dart';
 class AppTheme {
   const AppTheme._();
 
-  static const String _fallbackFamily = 'Roboto';
+  /// One control height and one corner radius for buttons, inputs and chips, so
+  /// nothing looks hand-made next to its neighbour.
+  static const double controlHeight = 48;
+  static const double radius = 12;
+
+  /// One typeface for the whole interface, Arabic and Latin.
+  static const String _family = 'Cairo';
 
   static ThemeData dark() => _build(Brightness.dark);
   static ThemeData light() => _build(Brightness.light);
@@ -51,7 +57,7 @@ class AppTheme {
 
     final TextTheme base = ThemeData(brightness: brightness).textTheme;
     final TextTheme textTheme = base
-        .apply(fontFamily: _fallbackFamily, bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
+        .apply(fontFamily: _family, bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
         .copyWith(
           titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2),
           titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -65,7 +71,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
       canvasColor: scheme.surface,
-      fontFamily: _fallbackFamily,
+      fontFamily: _family,
       textTheme: textTheme,
       visualDensity: VisualDensity.standard,
       dividerTheme: DividerThemeData(color: scheme.outline, thickness: 0.6, space: 0.6),
@@ -108,8 +114,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.orange,
           foregroundColor: AppColors.black,
-          minimumSize: const Size(64, 44),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          minimumSize: const Size(64, controlHeight),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
           textStyle: textTheme.labelLarge,
         ),
       ),
@@ -117,15 +123,22 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
           side: BorderSide(color: scheme.outline),
-          minimumSize: const Size(64, 44),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          minimumSize: const Size(64, controlHeight),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: AppColors.orange, textStyle: textTheme.labelLarge),
+        style: TextButton.styleFrom(
+          foregroundColor: accentText,
+          minimumSize: const Size(64, controlHeight),
+          textStyle: textTheme.labelLarge,
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: scheme.onSurface),
+        style: IconButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          minimumSize: const Size(controlHeight, controlHeight),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -133,15 +146,15 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         hintStyle: TextStyle(color: scheme.onSurfaceVariant),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: scheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: accent, width: 1.4),
         ),
       ),
@@ -164,13 +177,13 @@ class AppTheme {
         selectedColor: AppColors.orange.withValues(alpha: 0.2),
         labelStyle: textTheme.labelMedium,
         side: BorderSide(color: scheme.outline),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: isDark ? AppColors.surfaceDark : AppColors.black,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: AppColors.white),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: isDark ? AppColors.surfaceDark : AppColors.lightSurface,
@@ -185,7 +198,7 @@ class AppTheme {
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
         textColor: scheme.onSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStatePropertyAll<Color>(scheme.onSurfaceVariant.withValues(alpha: 0.5)),

@@ -106,7 +106,12 @@ class _FeedScreenState extends State<FeedScreen> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
                 suffixIcon: IconButton(
                   tooltip: AppLocalizations.of(context).t('a11y.submitSearch'),
-                  icon: const Icon(Icons.arrow_forward),
+                  // The arrow follows the reading direction, so it points left
+                  // in Arabic and right in English.
+                  icon: Icon(
+                    Icons.arrow_forward,
+                    textDirection: Directionality.of(context),
+                  ),
                   onPressed: () => _submit(_controller.text),
                 ),
               ),

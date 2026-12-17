@@ -42,3 +42,9 @@ flutter:
   assets:
     - assets/images/
     - assets/filter/
+  fonts:
+    # Cairo covers Arabic and Latin in one file, so the interface has one
+    # typeface instead of the platform font plus a fallback.
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo.ttf

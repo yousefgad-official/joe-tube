@@ -19,10 +19,17 @@ class FavoritesScreen extends StatefulWidget {
 }
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<LibraryProvider>().refreshFavorites());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await context.read<LibraryProvider>().refreshFavorites();
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    });
   }
 
   @override
@@ -30,6 +37,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final LibraryProvider library = context.watch<LibraryProvider>();
     final SettingsProvider settings = context.watch<SettingsProvider>();
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return library.favorites.isEmpty
         ? EmptyState(icon: Icons.favorite_border, title: l10n.t('favorites.empty'), body: l10n.t('favorites.emptyBody'))
         : ListView.builder(

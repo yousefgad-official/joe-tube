@@ -17,10 +17,17 @@ class PlaylistsScreen extends StatefulWidget {
 }
 
 class _PlaylistsScreenState extends State<PlaylistsScreen> {
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<PlaylistProvider>().refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await context.read<PlaylistProvider>().refresh();
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    });
   }
 
   Future<void> _create(BuildContext context) async {
@@ -87,6 +94,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final PlaylistProvider provider = context.watch<PlaylistProvider>();
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return Column(
       children: <Widget>[
         Padding(
