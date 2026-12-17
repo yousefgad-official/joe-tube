@@ -254,6 +254,11 @@ class DownloadEngine {
       final int? total = _totalFrom(response, offset);
       final IOSink sink = target.openWrite(mode: offset > 0 ? FileMode.append : FileMode.write);
       final _Sha256Stream hasher = _Sha256Stream();
+      if (offset > 0) {
+        // A resumed download has to hash the bytes that were already on disk,
+        // otherwise the stored digest covers only the second half of the file.
+        _hashExistingPrefix(target, offset, hasher);
+      }
       int written = offset;
       final Stopwatch window = Stopwatch()..start();
       int windowBytes = 0;
@@ -330,6 +335,25 @@ class DownloadEngine {
       return completed;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// Feeds the first [length] bytes of an existing partial file into [hasher].
+  static void _hashExistingPrefix(File file, int length, _Sha256Stream hasher) {
+    final RandomAccessFile handle = file.openSync();
+    try {
+      const int chunkSize = 1 << 20;
+      int remaining = length;
+      while (remaining > 0) {
+        final List<int> chunk = handle.readSync(remaining > chunkSize ? chunkSize : remaining);
+        if (chunk.isEmpty) {
+          break;
+        }
+        hasher.add(chunk);
+        remaining -= chunk.length;
+      }
+    } finally {
+      handle.closeSync();
     }
   }
 

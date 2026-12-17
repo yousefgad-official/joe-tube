@@ -108,7 +108,6 @@ void main() {
     }
 
     expect(done, isNotNull);
-    expect(done, isNotNull);
     expect(done!.status, DownloadStatus.completed);
     expect(done.bytesDownloaded, payload.length);
     expect(done.checksum, expectedHash);
@@ -161,8 +160,46 @@ void main() {
     expect(server.rangeHeaders.any((String? h) => h == 'bytes=$alreadyHave-'), isTrue,
         reason: 'the engine must ask for the remaining bytes');
     expect(sha256.convert(await File(task.filePath!).readAsBytes()).toString(), expectedHash);
+    // The stored digest has to cover the whole file, not only the part that was
+    // fetched in this run.
+    expect(task.checksum, expectedHash, reason: 'a resumed download must store the full-file digest');
 
     await server.stop();
+  });
+
+  test('a failed download keeps its file path and the bytes it already has', () async {
+    final HttpServer failing = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    failing.listen((HttpRequest request) async {
+      request.response.statusCode = HttpStatus.internalServerError;
+      await request.response.close();
+    });
+    await repository.upsert(DownloadTask(
+      id: 'dl_fail',
+      url: 'http://127.0.0.1:${failing.port}/file.bin',
+      title: 'clip four',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+
+    await engine.pump();
+    final Stopwatch watch = Stopwatch()..start();
+    DownloadTask? task;
+    while (watch.elapsed < const Duration(seconds: 20)) {
+      task = await repository.byId('dl_fail');
+      if (task != null && task.status.isFinished) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(task!.status, DownloadStatus.failed);
+    // The path was chosen before the request failed; losing it here is what made
+    // a retry start a second file and orphan the first.
+    expect(task.filePath, isNotNull);
+    expect(task.errorMessage, isNotNull);
+
+    await failing.close(force: true);
   });
 
   test('a server without range support restarts instead of corrupting', () async {
