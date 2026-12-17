@@ -28,8 +28,12 @@ class DownloadEngine {
     this.onFailed,
     int maxConcurrent = AppConstants.maxConcurrentDownloadsDefault,
     int speedLimitKbps = 0,
+    bool wifiOnly = false,
+    Future<bool> Function()? isMetered,
     HttpClient Function()? clientFactory,
   })  : _repository = repository,
+        _wifiOnly = wifiOnly,
+        _isMetered = isMetered,
         _organizer = DownloadFileOrganizer(paths),
         _maxConcurrent = maxConcurrent.clamp(1, AppConstants.maxConcurrentDownloadsLimit),
         _speedLimitKbps = speedLimitKbps,
@@ -45,6 +49,8 @@ class DownloadEngine {
 
   int _maxConcurrent;
   int _speedLimitKbps;
+  bool _wifiOnly;
+  final Future<bool> Function()? _isMetered;
 
   int get maxConcurrent => _maxConcurrent;
   int get speedLimitKbps => _speedLimitKbps;
@@ -79,6 +85,13 @@ class DownloadEngine {
     _speedLimitKbps = value < 0 ? 0 : value;
   }
 
+  void setWifiOnly(bool value) {
+    _wifiOnly = value;
+    unawaited(pump());
+  }
+
+  bool get wifiOnly => _wifiOnly;
+
   Future<void> pump() async {
     if (_pumping || _disposed) {
       return;
@@ -88,6 +101,18 @@ class DownloadEngine {
       while (!_disposed && _running.length < _maxConcurrent) {
         final DownloadTask? next = await _repository.nextQueued();
         if (next == null) {
+          break;
+        }
+        if (_wifiOnly && await _meteredNow()) {
+          // Wi-Fi only is a promise about the user's data bill: hold the task,
+          // visibly, with the reason instead of spending their allowance.
+          final DownloadTask held = next.copyWith(
+            status: DownloadStatus.paused,
+            errorMessage: 'مستني شبكة واي فاي',
+            updatedAt: DateTime.now(),
+          );
+          await _repository.upsert(held);
+          onChanged?.call(held);
           break;
         }
         final DownloadTask running = next.copyWith(
@@ -102,6 +127,19 @@ class DownloadEngine {
       }
     } finally {
       _pumping = false;
+    }
+  }
+
+  Future<bool> _meteredNow() async {
+    final Future<bool> Function()? check = _isMetered;
+    if (check == null) {
+      return false;
+    }
+    try {
+      return await check();
+    } catch (error) {
+      AppLogger.instance.warning('Could not read the network type: $error');
+      return false;
     }
   }
 

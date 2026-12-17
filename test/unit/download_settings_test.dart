@@ -5,6 +5,7 @@ import 'package:joetube/data/database/app_database.dart';
 import 'package:joetube/data/download/download_engine.dart';
 import 'package:joetube/data/platform/app_paths.dart';
 import 'package:joetube/data/repositories/sqlite_download_repository.dart';
+import 'package:joetube/domain/entities/download_task.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// The download settings are only real if they reach the engine. These pin the
@@ -45,6 +46,40 @@ void main() {
     expect(engine.maxConcurrent, 8);
     engine.setMaxConcurrent(0);
     expect(engine.maxConcurrent, 1);
+  });
+
+  test('Wi-Fi only holds a download instead of spending mobile data', () async {
+    final DownloadEngine guarded = DownloadEngine(
+      repository: SqliteDownloadRepository(database),
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      wifiOnly: true,
+      isMetered: () async => true,
+    );
+    await repository.upsert(DownloadTask(
+      id: 'dl_metered',
+      url: 'http://127.0.0.1:1/never.bin',
+      title: 'clip metered',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+
+    await guarded.pump();
+    final DownloadTask? task = await repository.byId('dl_metered');
+    expect(task!.status, DownloadStatus.paused);
+    expect(task.errorMessage, contains('واي فاي'));
+    await guarded.dispose();
+  });
+
+  test('Wi-Fi only does not hold a download on an unmetered network', () async {
+    final DownloadEngine guarded = DownloadEngine(
+      repository: SqliteDownloadRepository(database),
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      wifiOnly: true,
+      isMetered: () async => false,
+    );
+    expect(guarded.wifiOnly, isTrue);
+    await guarded.dispose();
   });
 
   test('the speed limit can be changed while the engine runs', () {

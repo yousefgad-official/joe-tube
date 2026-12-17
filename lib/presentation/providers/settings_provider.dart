@@ -48,7 +48,8 @@ class SettingsProvider extends ChangeNotifier {
     try {
       _services.downloadEngine
         ..setMaxConcurrent(settings.concurrentDownloads)
-        ..setSpeedLimitKbps(settings.speedLimitKbps);
+        ..setSpeedLimitKbps(settings.speedLimitKbps)
+        ..setWifiOnly(settings.wifiOnly);
     } catch (error) {
       AppLogger.instance.warning('Could not apply download settings: $error');
     }
@@ -91,7 +92,10 @@ class SettingsProvider extends ChangeNotifier {
     _services.downloadEngine.setSpeedLimitKbps(value);
   }
 
-  Future<void> setWifiOnly(bool value) => _update(_settings.copyWith(wifiOnly: value));
+  Future<void> setWifiOnly(bool value) async {
+    await _update(_settings.copyWith(wifiOnly: value));
+    _services.downloadEngine.setWifiOnly(value);
+  }
 
   Future<void> setAskQuality(bool value) => _update(_settings.copyWith(askQuality: value));
 

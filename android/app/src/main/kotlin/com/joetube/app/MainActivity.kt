@@ -67,6 +67,15 @@ class MainActivity : FlutterActivity() {
         // Device-side diagnostics: every run logs what yt-dlp actually returns.
         ytdlp.diagnose()
 
+        MethodChannel(messenger, "$channelPrefix/network").setMethodCallHandler { call, result ->
+            when (call.method) {
+                // True when the current connection is a mobile data connection the
+                // user may be paying for. "Wi-Fi only" is enforced with this.
+                "isMetered" -> result.success(isMetered())
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, "$channelPrefix/pip").setMethodCallHandler { call, result ->
             if (call.method == "enter") {
                 result.success(enterPip())
@@ -151,6 +160,23 @@ class MainActivity : FlutterActivity() {
     }
 
     /** granted / denied / blocked, the three states the UI has to tell apart. */
+    private fun isMetered(): Boolean {
+        return try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = manager.activeNetwork ?: return false
+            val caps = manager.getNetworkCapabilities(network) ?: return false
+            if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) {
+                false
+            } else {
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+        } catch (t: Throwable) {
+            // Unknown is treated as unmetered: a wrong "metered" would block a
+            // download the user asked for.
+            false
+        }
+    }
+
     private fun notificationState(): String {
         // Ask first, block second: on Android 13 and later areNotificationsEnabled
         // is already false while POST_NOTIFICATIONS has never been requested, and

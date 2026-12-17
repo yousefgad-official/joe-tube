@@ -4,6 +4,7 @@ import 'data/download/download_engine.dart';
 import 'data/media/media_import_service.dart';
 import 'data/media_providers/source_resolver.dart';
 import 'data/platform/app_paths.dart';
+import 'data/platform/network_status.dart';
 import 'data/platform/disk_info.dart';
 import 'data/platform/notification_service.dart';
 import 'data/repositories/file_storage_repository.dart';
@@ -77,6 +78,7 @@ class AppServices {
     this.youtubePlayback = youtubePlayback ?? const YoutubePlayback();
     this.downloadEngine = downloadEngine ??
         DownloadEngine(
+          isMetered: const NetworkStatus().isMetered,
           repository: this.downloadRepository,
           paths: this.paths,
           onCompleted: this.importService.registerDownload,
