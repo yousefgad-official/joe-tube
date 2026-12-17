@@ -124,6 +124,10 @@ def open_direct_link(url):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     adb('logcat', '-c')
     adb('shell', 'pm', 'clear', PKG)
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
@@ -179,3 +183,7 @@ def main():
     adb('pull', '/sdcard/download.mp4', os.path.join(OUT, 'download-recording.mp4'))
     print('[step] evidence written to ' + OUT)
     return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
