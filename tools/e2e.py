@@ -95,6 +95,34 @@ def logcat(name):
         print('   ' + line)
 
 
+def open_direct_link(url):
+    """Uses the feed's "Open a link" dialog so the player can be proven without YouTube."""
+    rows = nodes('link_00')
+    button = [r for r in rows if 'open a link' in (r['text'] or '').lower()]
+    if not button:
+        print('[link] no Open a link button')
+        return False
+    tap(button[0]['bounds'])
+    time.sleep(3)
+    rows = nodes('link_01')
+    field = [r for r in rows if 'EditText' in r['class']]
+    if not field:
+        print('[link] no text field in the dialog')
+        return False
+    tap(field[0]['bounds'])
+    time.sleep(1)
+    adb('shell', 'input', 'text', url)
+    time.sleep(1)
+    rows = nodes('link_02')
+    confirm = [r for r in rows if (r['text'] or '').strip().lower() == 'open']
+    if not confirm:
+        print('[link] no Open button')
+        return False
+    tap(confirm[0]['bounds'])
+    print(f'[link] opened {url}')
+    return True
+
+
 def main():
     adb('logcat', '-c')
     adb('shell', 'pm', 'clear', PKG)
@@ -122,12 +150,22 @@ def main():
     def has_player(rows):
         return [r for r in rows if r['clickable'] and 'download' in (r['desc'] or '').lower()]
 
-    download, _ = wait_for(has_player, timeout=240, step=15, label='02_player')
+    download, _ = wait_for(has_player, timeout=180, step=15, label='02_player')
     shot('02_player')
     if not download:
-        print('[step] player screen with a download button never appeared')
-        logcat('logcat-player.txt')
-        return 1
+        print('[step] no player from the YouTube result (expected on CI: bot check). Trying a direct link.')
+        logcat('logcat-player-youtube.txt')
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        time.sleep(3)
+        if not open_direct_link(os.environ.get('DIRECT_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8')):
+            logcat('logcat-link.txt')
+            return 1
+        download, _ = wait_for(has_player, timeout=240, step=15, label='02b_player')
+        shot('02b_player')
+        if not download:
+            print('[step] the direct link did not reach the player either')
+            logcat('logcat-player-direct.txt')
+            return 1
     print('[step] player is up, starting a screen recording and tapping download')
     recorder = subprocess.Popen(
         ['adb', 'shell', 'screenrecord', '--time-limit', '180', '--bit-rate', '2000000', '/sdcard/download.mp4'],
