@@ -48,6 +48,49 @@ class _FeedScreenState extends State<FeedScreen> {
     context.read<FeedProvider>().search(value);
   }
 
+  /// Any link the extractor understands - YouTube, Facebook, Instagram, TikTok,
+  /// a direct file - goes through the same player and the same filter.
+  Future<void> _openLink() async {
+    final TextEditingController linkController = TextEditingController();
+    final String? url = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Open a link'),
+        content: TextField(
+          controller: linkController,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'https://…'),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(linkController.text.trim()),
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    );
+    if (url == null || url.isEmpty || !mounted) {
+      return;
+    }
+    widget.onOpenVideo(
+      YtdlpVideo(
+        id: '',
+        title: url,
+        uploader: '',
+        durationSeconds: 0,
+        thumbnail: '',
+        webpageUrl: url,
+        streamUrl: '',
+        ext: 'mp4',
+        filesize: 0,
+        ageLimit: 0,
+        isLive: false,
+        description: '',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final FeedProvider feed = context.watch<FeedProvider>();
@@ -69,6 +112,17 @@ class _FeedScreenState extends State<FeedScreen> {
                   icon: const Icon(Icons.arrow_forward),
                   onPressed: () => _submit(_controller.text),
                 ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _openLink,
+                icon: const Icon(Icons.link),
+                label: const Text('Open a link'),
               ),
             ),
           ),
