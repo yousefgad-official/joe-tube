@@ -1,0 +1,65 @@
+name: yt-dlp spike
+
+on:
+  workflow_dispatch:
+
+jobs:
+  spike:
+    name: yt-dlp inside the APK on an emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - name: Build release APK with yt-dlp
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          printf '%s\n' \
+            'gradle.allprojects { p ->' \
+            '  p.tasks.configureEach { t ->' \
+            "    if (t.name.toLowerCase().startsWith('lintvital')) { t.enabled = false }" \
+            '  }' \
+            '}' > "$HOME/.gradle/init.d/disable-lint-vital.gradle"
+          flutter build apk --release 2>&1 | tail -40
+          ls -l build/app/outputs/flutter-apk/
+      - name: Run on the emulator and capture yt-dlp output
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            mkdir -p spike-out
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb logcat -c
+            adb shell monkey -p com.joetube.joetube -c android.intent.category.LAUNCHER 1
+            for i in $(seq 1 24); do
+              sleep 10
+              if adb logcat -d -s JOETUBE_YTDLP | grep -q 'SPIKE done'; then break; fi
+            done
+            adb logcat -d -v time | grep -E 'JOETUBE_YTDLP|youtubedl|python|YoutubeDL' > spike-out/ytdlp-logcat.txt || true
+            adb logcat -d -v time > spike-out/logcat-full.txt || true
+            adb exec-out screencap -p > spike-out/spike-screen.png || true
+            cat spike-out/ytdlp-logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ytdlp-spike-evidence
+          path: spike-out/
+          if-no-files-found: warn

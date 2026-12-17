@@ -10,7 +10,10 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.Build
 import android.os.StatFs
+import android.util.Log
 import android.util.Rational
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,6 +23,52 @@ import java.nio.ByteBuffer
 class MainActivity : FlutterActivity() {
 
     private val channelPrefix = "joetube"
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        runYtdlpSpike()
+    }
+
+    /** Temporary diagnostic: prove yt-dlp runs inside the APK and report what it can extract. */
+    private fun runYtdlpSpike() {
+        Thread {
+            val tag = "JOETUBE_YTDLP"
+            try {
+                YoutubeDL.getInstance().init(applicationContext)
+                Log.i(tag, "SPIKE init=ok")
+            } catch (e: Throwable) {
+                Log.e(tag, "SPIKE init=failed ${e.javaClass.simpleName}: ${e.message}", e)
+                return@Thread
+            }
+            try {
+                val vreq = YoutubeDLRequest("")
+                vreq.addOption("--version")
+                val vres = YoutubeDL.getInstance().execute(vreq)
+                Log.i(tag, "SPIKE version exit=${vres.exitCode} out=${vres.out?.trim()} err=${vres.err?.trim()?.take(300)}")
+            } catch (e: Throwable) {
+                Log.e(tag, "SPIKE version=failed ${e.javaClass.simpleName}: ${e.message}", e)
+            }
+            val targets = listOf(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "https://www.tiktok.com/@tiktok/video/7106594312292453675",
+            )
+            for (url in targets) {
+                try {
+                    val req = YoutubeDLRequest(url)
+                    req.addOption("--no-playlist")
+                    req.addOption("-f", "best")
+                    req.addOption("-g")
+                    val started = System.currentTimeMillis()
+                    val res = YoutubeDL.getInstance().execute(req)
+                    val ms = System.currentTimeMillis() - started
+                    Log.i(tag, "SPIKE extract url=$url exit=${res.exitCode} ms=$ms out=${res.out?.trim()?.take(300)} err=${res.err?.trim()?.take(600)}")
+                } catch (e: Throwable) {
+                    Log.e(tag, "SPIKE extract url=$url failed ${e.javaClass.simpleName}: ${e.message}", e)
+                }
+            }
+            Log.i(tag, "SPIKE done")
+        }.start()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
