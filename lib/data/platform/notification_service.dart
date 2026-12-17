@@ -16,6 +16,49 @@ class NotificationService {
 
   List<AppNotification> get notifications => List<AppNotification>.unmodifiable(_inApp);
 
+  /// granted / denied / blocked: whether the system will actually show one.
+  Future<String> permissionState() async {
+    if (!Platform.isAndroid) {
+      return 'granted';
+    }
+    try {
+      final String? state = await _channel.invokeMethod<String>('state');
+      return state ?? 'unknown';
+    } on PlatformException {
+      return 'unknown';
+    } on MissingPluginException {
+      return 'unknown';
+    }
+  }
+
+  /// Asks the system for the notification permission (Android 13 and later).
+  Future<String> requestPermission() async {
+    if (!Platform.isAndroid) {
+      return 'granted';
+    }
+    try {
+      final String? state = await _channel.invokeMethod<String>('request');
+      return state ?? 'unknown';
+    } on PlatformException {
+      return 'unknown';
+    } on MissingPluginException {
+      return 'unknown';
+    }
+  }
+
+  Future<void> openSystemSettings() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('openSettings');
+    } on PlatformException {
+      // Nothing else to do.
+    } on MissingPluginException {
+      // Nothing else to do.
+    }
+  }
+
   Future<void> downloadFinished(String title, {String? path}) async {
     await _post(title, path);
   }

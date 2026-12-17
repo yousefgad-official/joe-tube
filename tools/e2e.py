@@ -207,6 +207,27 @@ def main():
             shot(f'02b_progress_{i:02d}')
     time.sleep(2)
     shot('05_saved')
+    # Notifications: the permission dialog may be on screen, and the download
+    # notification should land in the shade.
+    rows = nodes('05_saved')
+    for row in rows:
+        if 'allow' in (row['desc'] or '').lower() or 'allow' in (row['text'] or '').lower():
+            print('[step] tapping Allow on the notification permission dialog')
+            tap(row['bounds'])
+            time.sleep(3)
+            break
+    adb('shell', 'cmd', 'statusbar', 'expand-notifications')
+    time.sleep(3)
+    shot('07_notification_shade')
+    nodes('07_notification_shade')
+    log = adb('logcat', '-d')
+    notify = [l.strip() for l in log.splitlines() if 'JOETUBE_NOTIFY' in l]
+    for line in notify[-6:]:
+        print('[notify] ' + line[:200])
+    with open(os.path.join(OUT, 'notifications.txt'), 'w') as handle:
+        handle.write('\n'.join(notify))
+    adb('shell', 'cmd', 'statusbar', 'collapse')
+    time.sleep(2)
     adb('shell', 'input', 'tap', '283', '320')
     time.sleep(5)
     shot('06_playing')

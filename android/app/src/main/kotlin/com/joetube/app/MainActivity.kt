@@ -1,7 +1,12 @@
 package com.joetube.app
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.media.MediaCodec
@@ -21,6 +26,7 @@ import java.nio.ByteBuffer
 class MainActivity : FlutterActivity() {
 
     private val channelPrefix = "joetube"
+    private val notificationPermissionCode = 4711
     private var pendingLink: String? = null
 
     /** A link opened with VIEW, or shared as text with SEND. */
@@ -70,13 +76,26 @@ class MainActivity : FlutterActivity() {
         }
 
         MethodChannel(messenger, "$channelPrefix/notifications").setMethodCallHandler { call, result ->
-            if (call.method == "show") {
-                val title = call.argument<String>("title") ?: "Joe Tube"
-                val body = call.argument<String>("body") ?: ""
-                showNotification(title, body)
-                result.success(null)
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "show" -> {
+                    val title = call.argument<String>("title") ?: "Joe Tube"
+                    val body = call.argument<String>("body") ?: ""
+                    // Android 13+ drops every notification until the user grants
+                    // POST_NOTIFICATIONS, so ask the first time we need it.
+                    ensureNotificationPermission()
+                    showNotification(title, body)
+                    result.success(null)
+                }
+                "state" -> result.success(notificationState())
+                "request" -> {
+                    ensureNotificationPermission()
+                    result.success(notificationState())
+                }
+                "openSettings" -> {
+                    openNotificationSettings()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
 
@@ -131,11 +150,66 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** granted / denied / blocked, the three states the UI has to tell apart. */
+    private fun notificationState(): String {
+        val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.areNotificationsEnabled()
+        } else {
+            true
+        }
+        if (!enabled) {
+            return "blocked"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            return if (granted) "granted" else "denied"
+        }
+        return "granted"
+    }
+
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notificationPermissionCode)
+        } catch (t: Throwable) {
+            android.util.Log.w("JOETUBE_NOTIFY", "permission request failed: ${t.message}")
+        }
+    }
+
+    private fun openNotificationSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } catch (t: Throwable) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.parse("package:$packageName"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Throwable) {
+                // Nothing else to try.
+            }
+        }
+    }
+
     private fun showNotification(title: String, body: String) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "joetube_downloads"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(channelId, "Joe Tube downloads", NotificationManager.IMPORTANCE_DEFAULT)
+            channel.description = "Download finished or failed"
             manager.createNotificationChannel(channel)
         }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -148,7 +222,12 @@ class MainActivity : FlutterActivity() {
             .setContentText(body)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setAutoCancel(true)
-        manager.notify(title.hashCode(), builder.build())
+        try {
+            manager.notify(title.hashCode(), builder.build())
+            android.util.Log.i("JOETUBE_NOTIFY", "posted title=$title state=${notificationState()}")
+        } catch (t: Throwable) {
+            android.util.Log.e("JOETUBE_NOTIFY", "post failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
     }
 
     private fun freeBytes(path: String): Long {

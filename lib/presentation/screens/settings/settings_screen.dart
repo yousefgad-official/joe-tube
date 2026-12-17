@@ -12,8 +12,58 @@ import '../../../core/utils/logger.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  String _notificationState = 'unknown';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationState();
+  }
+
+  Future<void> _loadNotificationState() async {
+    final AppServices services = context.read<AppServices>();
+    final String state = await services.notificationService.permissionState();
+    if (mounted) {
+      setState(() => _notificationState = state);
+    }
+  }
+
+  /// The app must never be silent about notifications being switched off.
+  Widget _notificationStatus(BuildContext context, AppServices services) {
+    if (_notificationState == 'granted' || _notificationState == 'unknown') {
+      return const SizedBox.shrink();
+    }
+    final ThemeData theme = Theme.of(context);
+    return ListTile(
+      leading: Icon(Icons.notifications_off_outlined, color: theme.colorScheme.error),
+      title: Text(
+        _notificationState == 'blocked'
+            ? 'الإشعارات مقفولة من إعدادات النظام'
+            : 'لم يُسمح للتطبيق بالإشعارات',
+        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+      ),
+      subtitle: const Text('بدون إذن الإشعارات مش هتلاقي رسالة لما التحميل يخلص.'),
+      trailing: TextButton(
+        onPressed: () async {
+          if (_notificationState == 'denied') {
+            await services.notificationService.requestPermission();
+          } else {
+            await services.notificationService.openSystemSettings();
+          }
+          await _loadNotificationState();
+        },
+        child: Text(_notificationState == 'denied' ? 'السماح' : 'فتح الإعدادات'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,8 +233,17 @@ class SettingsScreen extends StatelessWidget {
           SwitchListTile(
             title: Text(l10n.t('settings.notifications')),
             value: settings.settings.notificationsEnabled,
-            onChanged: settings.setNotifications,
+            onChanged: (bool value) async {
+              await settings.setNotifications(value);
+              if (value && Platform.isAndroid) {
+                await services.notificationService.requestPermission();
+                if (context.mounted) {
+                  setState(() {});
+                }
+              }
+            },
           ),
+          if (Platform.isAndroid) _notificationStatus(context, services),
         ]),
         section(l10n.t('settings.privacy'), <Widget>[
           SwitchListTile(
