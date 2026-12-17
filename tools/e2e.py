@@ -135,6 +135,17 @@ def main():
     time.sleep(100)
     shot('01_home')
     nodes('01_home')
+    print('[step] opening Settings and scrolling to the credit line')
+    adb('shell', 'input', 'tap', '300', '600')
+    time.sleep(6)
+    shot('01b_settings_top')
+    for _ in range(10):
+        adb('shell', 'input', 'swipe', '160', '520', '160', '140', '250')
+        time.sleep(1)
+    shot('01c_settings_bottom')
+    nodes('01c_settings_bottom')
+    adb('shell', 'input', 'tap', '32', '600')
+    time.sleep(4)
     url = os.environ.get('DIRECT_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4')
     print(f'[step] opening {url} through a VIEW intent so the player is reached deterministically')
     adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url,
