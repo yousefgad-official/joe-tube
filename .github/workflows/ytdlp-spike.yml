@@ -34,8 +34,15 @@ jobs:
             "    if (t.name.toLowerCase().startsWith('lintvital')) { t.enabled = false }" \
             '  }' \
             '}' > "$HOME/.gradle/init.d/disable-lint-vital.gradle"
-          flutter build apk --release 2>&1 | tail -40
+          flutter build apk --release --target-platform android-x64 2>&1 | tail -40
           ls -l build/app/outputs/flutter-apk/
+      - name: Free disk space for the emulator
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android/sdk/ndk || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf /usr/local/lib/android/sdk/system-images || true
+          df -h /
       - name: Run on the emulator and capture yt-dlp output
         uses: reactivecircus/android-emulator-runner@v2
         with:
