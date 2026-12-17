@@ -600,9 +600,16 @@ class YtdlpBridge(private val context: Context) :
                 ""
             }
         }
+        val headers = mutableMapOf<String, String>()
+        info.optJSONObject("http_headers")?.let { obj ->
+            for (key in obj.keys()) {
+                headers[key] = obj.optString(key)
+            }
+        }
         return mapOf(
             "url" to streamUrl,
             "audioUrl" to audioUrl,
+            "httpHeaders" to headers,
             "id" to info.optString("id"),
             "title" to info.optString("title"),
             "uploader" to info.optString("uploader", info.optString("channel")),

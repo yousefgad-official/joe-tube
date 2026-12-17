@@ -84,7 +84,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         return;
       }
       setState(() => _downloadPercent = -1);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Download failed: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التحميل: $error')));
     } finally {
       await _progressSub?.cancel();
       _progressSub = null;
@@ -144,6 +144,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         });
         return;
       }
+      if (mounted) {
+        setState(() => _status = resolved.title.isEmpty ? widget.video.title : resolved.title);
+      }
       if (resolved.audioUrl.isNotEmpty) {
         // Video-only stream: play it, but say so instead of pretending it has sound.
         _audioMissing = true;
@@ -164,9 +167,19 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         return;
       }
       await _controller?.dispose();
-      final VideoPlayerController controller =
-          VideoPlayerController.networkUrl(Uri.parse(resolved.streamUrl));
-      await controller.initialize();
+      // The stream URL is useless without the headers yt-dlp negotiated:
+      // YouTube answers a bare request with 403 and the player just waits.
+      final VideoPlayerController controller = VideoPlayerController.networkUrl(
+        Uri.parse(resolved.streamUrl),
+        httpHeaders: resolved.httpHeaders,
+      );
+      // ignore: avoid_print
+      print('JOETUBE_PERF player_init_start ms=${watch.elapsedMilliseconds} '
+          'headers=${resolved.httpHeaders.length}');
+      await controller.initialize().timeout(const Duration(seconds: 45));
+      // ignore: avoid_print
+      print('JOETUBE_PERF player_init_done ms=${watch.elapsedMilliseconds} '
+          'size=${controller.value.size} duration=${controller.value.duration.inSeconds}s');
       controller.addListener(_onTick);
       await controller.play();
       if (!mounted) {
@@ -270,14 +283,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
               Clipboard.setData(ClipboardData(text: body));
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Copied. Paste it anywhere to send it.')),
+                const SnackBar(content: Text('تم النسخ. الصقه في أي مكان لإرساله.')),
               );
             },
-            child: const Text('Copy'),
+            child: const Text('نسخ'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: const Text('إغلاق'),
           ),
         ],
       ),
@@ -383,7 +396,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'This stream is video only, so there is no sound. Download it to get the full file.',
+                'هذا البث فيديو فقط بدون صوت. نزّله للحصول على الملف كاملًا.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -420,7 +433,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                   if (_downloadedPath != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('Saved: $_downloadedPath', style: Theme.of(context).textTheme.bodySmall),
+                      child: Text('تم الحفظ: $_downloadedPath', style: Theme.of(context).textTheme.bodySmall),
                     ),
                   if (widget.video.uploader.isNotEmpty)
                     Text(widget.video.uploader, style: Theme.of(context).textTheme.bodySmall),

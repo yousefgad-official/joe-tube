@@ -33,6 +33,53 @@ class FeedProvider extends ChangeNotifier {
 
   Future<void> search(String query) => _run(query, home: false);
 
+  /// Reels are the short vertical videos: same extractor, same filter, only
+  /// short clips, newest first.
+  static const String reelsQuery = 'shorts ريلز';
+
+  List<YtdlpVideo> _reels = const <YtdlpVideo>[];
+  bool _reelsLoading = false;
+  bool _reelsLoaded = false;
+
+  List<YtdlpVideo> get reels => _reels;
+  bool get reelsLoading => _reelsLoading;
+
+  Future<void> loadReels({bool force = false}) async {
+    if (_reelsLoading || (_reelsLoaded && !force)) {
+      return;
+    }
+    _reelsLoading = true;
+    notifyListeners();
+    try {
+      await ContentFilter.instance.load();
+      final List<YtdlpVideo> results = await _service.search(reelsQuery, limit: 25);
+      final Set<String> seen = <String>{};
+      _reels = results.where((YtdlpVideo v) {
+        final bool short = v.durationSeconds > 0 && v.durationSeconds <= 180;
+        final bool shortsUrl = v.webpageUrl.contains('/shorts/');
+        if (!short && !shortsUrl) {
+          return false;
+        }
+        final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
+        return seen.add(key);
+      }).where((YtdlpVideo v) => ContentFilter.instance.allowsResult(
+            webpageUrl: v.webpageUrl,
+            title: v.title,
+            uploader: v.uploader,
+            description: v.description,
+            ageLimit: v.ageLimit,
+            query: reelsQuery,
+          )).toList(growable: false);
+      _reelsLoaded = true;
+    } catch (error) {
+      _error = error.toString();
+      _reels = const <YtdlpVideo>[];
+    } finally {
+      _reelsLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> _run(String query, {required bool home}) async {
     final String trimmed = query.trim();
     if (trimmed.isEmpty) {

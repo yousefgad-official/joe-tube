@@ -17,6 +17,7 @@ import '../screens/feed/feed_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/stream/stream_player_screen.dart';
 import '../screens/library/library_screen.dart';
+import '../screens/reels/reels_screen.dart';
 import '../screens/player/player_screen.dart';
 import '../screens/playlists/playlists_screen.dart';
 import '../screens/search/search_screen.dart';
@@ -36,6 +37,7 @@ class _Destination {
 const List<_Destination> _destinations = <_Destination>[
   _Destination(labelKey: 'nav.home', icon: Icons.home_outlined, selectedIcon: Icons.home),
   _Destination(labelKey: 'nav.search', icon: Icons.search_outlined, selectedIcon: Icons.search),
+  _Destination(labelKey: 'nav.reels', icon: Icons.slideshow_outlined, selectedIcon: Icons.slideshow),
   _Destination(labelKey: 'nav.explore', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
   _Destination(labelKey: 'nav.player', icon: Icons.play_circle_outline, selectedIcon: Icons.play_circle),
   _Destination(labelKey: 'nav.audio', icon: Icons.graphic_eq, selectedIcon: Icons.graphic_eq),
@@ -48,8 +50,8 @@ const List<_Destination> _destinations = <_Destination>[
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
 ];
 
-const int _playerIndex = 3;
-const int _downloadsIndex = 6;
+const int _playerIndex = 4;
+const int _downloadsIndex = 7;
 
 /// Shell with a rail on wide windows and a bottom bar plus drawer on phones.
 class AppShell extends StatefulWidget {
@@ -108,29 +110,32 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _screen(int index) {
-    final AppLocalizations l10n = AppLocalizations.of(context);
     switch (index) {
       case 1:
-        return SearchScreen(onOpenPlayer: () => _go(_playerIndex), onOpenSettings: () => _go(11));
+        return SearchScreen(onOpenPlayer: () => _go(_playerIndex), onOpenSettings: () => _go(12));
       case 2:
-        return ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: () => _go(_playerIndex));
+        return ReelsScreen(onOpenVideo: _openVideo);
       case 3:
-        return PlayerScreen(onBack: () => _go(0));
+        return ExploreScreen(
+            onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: () => _go(_playerIndex));
       case 4:
-        return AudioCenterScreen(onOpenPlayer: () => _go(_playerIndex));
+        return PlayerScreen(onBack: () => _go(0));
       case 5:
-        return LibraryScreen(onOpenPlayer: () => _go(_playerIndex), onOpenDownloads: () => _go(_downloadsIndex));
+        return AudioCenterScreen(onOpenPlayer: () => _go(_playerIndex));
       case 6:
-        return const DownloadsScreen();
+        return LibraryScreen(
+            onOpenPlayer: () => _go(_playerIndex), onOpenDownloads: () => _go(_downloadsIndex));
       case 7:
-        return PlaylistsScreen(onOpenPlayer: () => _go(_playerIndex));
+        return const DownloadsScreen();
       case 8:
-        return HistoryScreen(onOpenPlayer: () => _go(_playerIndex));
+        return PlaylistsScreen(onOpenPlayer: () => _go(_playerIndex));
       case 9:
-        return FavoritesScreen(onOpenPlayer: () => _go(_playerIndex));
+        return HistoryScreen(onOpenPlayer: () => _go(_playerIndex));
       case 10:
-        return const StorageScreen();
+        return FavoritesScreen(onOpenPlayer: () => _go(_playerIndex));
       case 11:
+        return const StorageScreen();
+      case 12:
         return const SettingsScreen();
       default:
         return FeedScreen(onOpenVideo: _openVideo);

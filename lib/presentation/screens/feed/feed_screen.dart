@@ -136,7 +136,7 @@ class _FeedScreenState extends State<FeedScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Could not load results.\n${feed.error}',
+                'تعذر تحميل النتائج.\n${feed.error}',
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
               ),
             ),

@@ -18,6 +18,7 @@ class YtdlpVideo {
     required this.webpageUrl,
     required this.streamUrl,
     this.audioUrl = '',
+    this.httpHeaders = const <String, String>{},
     required this.ext,
     required this.filesize,
     required this.ageLimit,
@@ -33,6 +34,10 @@ class YtdlpVideo {
   final String webpageUrl;
   final String streamUrl;
   final String audioUrl;
+
+  /// Headers yt-dlp says the stream needs. YouTube's media URLs reject a
+  /// request without them, which looks like a player that never opens.
+  final Map<String, String> httpHeaders;
   final String ext;
   final int filesize;
   final int ageLimit;
@@ -51,6 +56,7 @@ class YtdlpVideo {
       webpageUrl: (map['webpageUrl'] ?? '').toString(),
       streamUrl: (map['url'] ?? '').toString(),
       audioUrl: (map['audioUrl'] ?? '').toString(),
+      httpHeaders: _headers(map['httpHeaders']),
       ext: (map['ext'] ?? 'mp4').toString(),
       filesize: (map['filesize'] as num?)?.toInt() ?? 0,
       ageLimit: (map['ageLimit'] as num?)?.toInt() ?? 0,
@@ -58,6 +64,14 @@ class YtdlpVideo {
       description: (map['description'] ?? '').toString(),
     );
   }
+}
+
+Map<String, String> _headers(Object? raw) {
+  if (raw is Map) {
+    return raw.map((Object? key, Object? value) =>
+        MapEntry<String, String>(key.toString(), value.toString()));
+  }
+  return const <String, String>{};
 }
 
 class YtdlpDownloadResult {
@@ -418,6 +432,7 @@ class DesktopYtdlp {
     return YtdlpVideo.fromMap(<String, dynamic>{
       'url': streamUrl,
       'audioUrl': audioUrl,
+      'httpHeaders': (info['http_headers'] is Map) ? info['http_headers'] : <String, String>{},
       'id': (info['id'] ?? '').toString(),
       'title': (info['title'] ?? '').toString(),
       'uploader': (info['uploader'] ?? info['channel'] ?? '').toString(),
