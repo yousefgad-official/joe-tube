@@ -63,8 +63,9 @@ class YtdlpBridge(private val context: Context) :
             val clazz = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
             val instance = clazz.getMethod("getInstance").invoke(null)
             val channelClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel")
-            @Suppress("UNCHECKED_CAST")
-            val stable = java.lang.Enum.valueOf(channelClass as Class<out Enum<*>>, "STABLE")
+            // Kotlin sealed class with object Stable/Nightly: the instance lives in INSTANCE.
+            val stableClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel\$Stable")
+            val stable = stableClass.getField("INSTANCE").get(null)
             val method = clazz.getMethod("updateYoutubeDL", Context::class.java, channelClass)
             method.invoke(instance, context, stable)?.toString() ?: "null"
         } catch (t: Throwable) {
@@ -103,6 +104,7 @@ class YtdlpBridge(private val context: Context) :
             for ((label, url) in checks) {
                 try {
                     val request = YoutubeDLRequest(url)
+                    request.addOption("--no-warnings")
                     when (label) {
                         "version" -> request.addOption("--version")
                         else -> {
@@ -199,6 +201,7 @@ class YtdlpBridge(private val context: Context) :
         request.addOption("--no-playlist")
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
+        request.addOption("--no-warnings")
         request.addOption("-f", if (audioOnly) AUDIO_SELECTOR else VIDEO_SELECTOR)
         return request
     }
