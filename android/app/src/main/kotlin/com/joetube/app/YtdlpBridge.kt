@@ -58,6 +58,38 @@ class YtdlpBridge(private val context: Context) :
         return YoutubeDL.getInstance().execute(request).out?.trim() ?: ""
     }
 
+    /** UpdateChannel is a Kotlin class with object members; try the known shapes. */
+    private fun updateYtdlp(): String {
+        val candidates = listOf(
+            "com.yausername.youtubedl_android.YoutubeDL$UpdateChannel" to "_STABLE",
+            "com.yausername.youtubedl_android.YoutubeDL$UpdateChannel" to "STABLE",
+            "com.yausername.youtubedl_android.YoutubeDL$UpdateChannel$STABLE" to "INSTANCE",
+            "com.yausername.youtubedl_android.UpdateChannel" to "_STABLE",
+            "com.yausername.youtubedl_android.UpdateChannel" to "STABLE",
+        )
+        for ((className, fieldName) in candidates) {
+            try {
+                val clazz = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
+                val instance = clazz.getMethod("getInstance").invoke(null)
+                val channelClass = Class.forName(className)
+                val channel = channelClass.getField(fieldName).get(null)
+                val method = clazz.getMethod("updateYoutubeDL", Context::class.java, channelClass)
+                val status = method.invoke(instance, context, channel)
+                Log.i(TAG, "UPDATE used $className.$fieldName")
+                return status?.toString() ?: "null"
+            } catch (t: Throwable) {
+                Log.i(TAG, "UPDATE attempt $className.$fieldName failed: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        return "failed: no usable UpdateChannel member"
+    }
+
+    private fun versionRaw(): String {
+        val request = YoutubeDLRequest("")
+        request.addOption("--version")
+        return YoutubeDL.getInstance().execute(request).out?.trim() ?: ""
+    }
+
     private fun updateYtdlp(): String {
         return try {
             val clazz = Class.forName("com.yausername.youtubedl_android.YoutubeDL")

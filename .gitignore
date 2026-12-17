@@ -11,3 +11,11 @@ android/app/*.jks
 android/app/*.keystore
 windows/flutter/ephemeral/
 *.log
+
+# local build/test artefacts (APKs are published as release assets, never committed)
+*.apk
+*.zip
+apktest/
+e2e*/
+spike-ev/
+*.log
