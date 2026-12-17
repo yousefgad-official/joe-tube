@@ -31,6 +31,8 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   String? _error;
   String _errorDetails = '';
   bool _audioMissing = false;
+  bool _canOpenExternally = false;
+  Timer? _ticker;
   bool _audioOnly = false;
   StreamSubscription<YtdlpProgress>? _progressSub;
   double _downloadPercent = -1;
@@ -104,11 +106,22 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   }
 
   Future<void> _resolve() async {
+    final Stopwatch watch = Stopwatch()..start();
+    _ticker?.cancel();
     setState(() {
-      _status = 'Resolving stream…';
+      _status = 'جارٍ التحضير… 0 ثانية';
       _error = null;
       _errorDetails = '';
+      _canOpenExternally = false;
     });
+    _ticker = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _status = 'جارٍ التحضير… ${watch.elapsed.inSeconds} ثانية');
+    });
+    // ignore: avoid_print
+    print('JOETUBE_PERF resolve_start url=${widget.video.webpageUrl}');
     try {
       await ContentFilter.instance.load();
       if (ContentFilter.instance.blocksContent(
@@ -121,8 +134,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         setState(() => _error = 'This video is blocked by the content filter.');
         return;
       }
-      final YtdlpVideo resolved =
-          await _service.extract(widget.video.webpageUrl, audioOnly: _audioOnly);
+      final YtdlpVideo resolved = await _service
+          .extract(widget.video.webpageUrl, audioOnly: _audioOnly)
+          .timeout(const Duration(minutes: 3));
       if (resolved.streamUrl.isEmpty) {
         setState(() {
           _error = 'yt-dlp did not return a playable stream.';
@@ -164,10 +178,42 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         _status = resolved.title.isEmpty ? widget.video.title : resolved.title;
       });
     } catch (error) {
+      final String raw = error.toString();
+      final bool botCheck = raw.contains('BOT_CHECK');
+      final bool timedOut = error is TimeoutException;
+      // ignore: avoid_print
+      print('JOETUBE_PERF resolve_fail ms=${watch.elapsedMilliseconds} bot=$botCheck timeout=$timedOut');
+      if (!mounted) {
+        return;
+      }
       setState(() {
-        _error = 'Could not resolve this link.';
-        _errorDetails = error.toString();
+        _error = botCheck
+            ? 'يوتيوب رفض تشغيل الفيديو من الشبكة الحالية (فحص بوت). يمكنك فتحه في يوتيوب.'
+            : timedOut
+                ? 'استغرق التحضير وقتًا طويلًا وتم إيقافه.'
+                : 'تعذر تشغيل هذا الرابط.';
+        _errorDetails = raw;
+        _canOpenExternally = true;
       });
+    } finally {
+      _ticker?.cancel();
+      _ticker = null;
+      if (mounted) {
+        setState(() => _status = widget.video.title);
+      }
+    }
+  }
+
+  Future<void> _openExternally() async {
+    final Uri target = Uri.tryParse(widget.video.webpageUrl) ?? Uri.parse('https://www.youtube.com');
+    final bool opened = await launchUrl(target, mode: LaunchMode.externalApplication);
+    if (!mounted) {
+      return;
+    }
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لم أجد تطبيقًا يفتح هذا الرابط.')),
+      );
     }
   }
 
@@ -248,6 +294,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _progressSub?.cancel();
     _controller?.removeListener(_onTick);
     _controller?.dispose();
@@ -311,11 +358,21 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                       if (_errorDetails.isNotEmpty)
                         OutlinedButton(
                           onPressed: () => _showReport('yt-dlp details', _errorDetails),
-                          child: const Text('Show details'),
+                          child: const Text('التفاصيل'),
                         ),
                       OutlinedButton(
                         onPressed: _diagnose,
-                        child: const Text('Run diagnostics'),
+                        child: const Text('تشغيل التشخيص'),
+                      ),
+                      if (_canOpenExternally)
+                        FilledButton.icon(
+                          onPressed: _openExternally,
+                          icon: const Icon(Icons.open_in_new, size: 18),
+                          label: const Text('فتح في يوتيوب'),
+                        ),
+                      OutlinedButton(
+                        onPressed: _resolve,
+                        child: const Text('إعادة المحاولة'),
                       ),
                     ],
                   ),

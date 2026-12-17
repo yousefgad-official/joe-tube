@@ -148,6 +148,30 @@ def main():
     nodes('01c_settings_bottom')
     adb('shell', 'input', 'tap', '288', '600')
     time.sleep(4)
+
+    # Playback is the thing that must work on a real phone, and the runner can
+    # only show us the failure path. Measure it, and keep the exact words.
+    yt = os.environ.get('YT_URL', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ')
+    print('[step] opening a YouTube link to measure the resolve path: ' + yt)
+    adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', yt,
+        '-n', f'{PKG}/com.joetube.app.MainActivity')
+    for i in range(12):
+        time.sleep(10)
+        log = adb('logcat', '-d')
+        if 'JOETUBE_PERF resolve_fail' in log or 'JOETUBE_PERF resolve_ok' in log:
+            print('[step] resolve finished after ~%ds' % ((i + 1) * 10))
+            break
+    shot('10_yt_state')
+    nodes('10_yt_state')
+    log = adb('logcat', '-d')
+    perf = [l.strip() for l in log.splitlines()
+            if 'JOETUBE_PERF' in l or 'BOT_CHECK' in l or 'EXTRACT' in l]
+    for line in perf[-40:]:
+        print('[perf] ' + line[:220])
+    with open(os.path.join(OUT, 'yt-phase.txt'), 'w') as handle:
+        handle.write('\n'.join(perf))
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+    time.sleep(3)
     url = os.environ.get('DIRECT_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4')
     print(f'[step] opening {url} through a VIEW intent so the player is reached deterministically')
     adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url,

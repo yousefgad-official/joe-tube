@@ -59,13 +59,17 @@ class YtdlpBridge(private val context: Context) :
         if (!initialized) {
             YoutubeDL.getInstance().init(context)
             initialized = true
+            val startedAt = System.currentTimeMillis()
             Log.i(TAG, "yt-dlp initialised")
-            Log.i(TAG, "UPDATE bundled=${safeVersion()}")
-            lastUpdate = updateYtdlp()
+            Log.i(TAG, "UPDATE bundled=${runWithTimeout(30_000L, "VERSION") { safeVersion() } ?: "timeout"}")
+            // Every step here is bounded: any one of them can stall on a phone,
+            // and every call in the app waits on this lock. A stalled step is
+            // skipped and logged instead of freezing the player.
+            lastUpdate = runWithTimeout(60_000L, "UPDATE") { updateYtdlp() } ?: "timeout"
             Log.i(TAG, "UPDATE result=$lastUpdate")
-            Log.i(TAG, "UPDATE now=${safeVersion()}")
-            Log.i(TAG, "FFMPEG init=${initFfmpeg()}")
-            Log.i(TAG, "JS verify=${verifyJs()}")
+            Log.i(TAG, "FFMPEG init=${runWithTimeout(15_000L, "FFMPEG") { initFfmpeg() } ?: "timeout"}")
+            Log.i(TAG, "JS verify=${runWithTimeout(15_000L, "JS") { verifyJs() } ?: "timeout"}")
+            Log.i(TAG, "PERF init_done ms=${System.currentTimeMillis() - startedAt}")
         }
         ready = true
     }
@@ -82,6 +86,26 @@ class YtdlpBridge(private val context: Context) :
         "ok"
     } catch (t: Throwable) {
         "failed: ${t.javaClass.simpleName}: ${t.message}"
+    }
+
+    /** Runs [block] on its own thread and gives up after [millis]. */
+    private fun <T> runWithTimeout(millis: Long, label: String, block: () -> T): T? {
+        var value: T? = null
+        val worker = Thread {
+            try {
+                value = block()
+            } catch (t: Throwable) {
+                Log.e(TAG, "$label failed: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        worker.isDaemon = true
+        worker.start()
+        worker.join(millis)
+        if (worker.isAlive) {
+            Log.e(TAG, "$label still running after ${millis}ms, giving up on it")
+            return null
+        }
+        return value
     }
 
     private fun safeVersion(): String = try {
@@ -414,12 +438,20 @@ class YtdlpBridge(private val context: Context) :
 
     private fun extract(url: String, audioOnly: Boolean): Map<String, Any?> {
         initOnce()
+        // Never let the UI spin forever: attempts share one deadline, and a
+        // YouTube bot-check stops the loop because no other client will help.
+        val deadline = System.currentTimeMillis() + 150_000L
         val report = StringBuilder()
         report.append("yt-dlp ").append(safeVersion()).append('\n')
         report.append("update=").append(lastUpdate).append('\n')
         report.append("js=").append(quickjs() ?: "none").append("\n\n")
         var lastError = "no attempt ran"
+        var botCheck = false
         for (attempt in attemptsFor(audioOnly)) {
+            if (System.currentTimeMillis() > deadline) {
+                report.append("--- deadline reached, remaining attempts skipped\n")
+                break
+            }
             val request = requestFor(url, attempt, audioOnly)
             val startedAt = System.currentTimeMillis()
             var raw = ""
@@ -428,17 +460,28 @@ class YtdlpBridge(private val context: Context) :
                 val response = YoutubeDL.getInstance().execute(request)
                 exit = response.exitCode
                 raw = response.out?.trim().orEmpty()
+                Log.i(TAG, "PERF extract_attempt fail=${attempt.label} exit=$exit ms=${System.currentTimeMillis() - startedAt}")
                 if (exit != 0 || raw.isEmpty()) {
                     val err = (response.err ?: "").trim()
                     report.append("--- ").append(attempt.label).append(" exit=").append(exit)
                         .append("\n").append(err.take(1500)).append("\n\n")
                     lastError = err.take(600).ifEmpty { "exit=$exit with no output" }
+                    if (isBotCheck(err)) {
+                        botCheck = true
+                        report.append("--- youtube refused this network (bot check), stopping\n")
+                        break
+                    }
                     continue
                 }
             } catch (t: Throwable) {
                 report.append("--- ").append(attempt.label).append(" threw: ")
                     .append(t.message?.take(1500)).append("\n\n")
                 lastError = t.message ?: t.javaClass.simpleName
+                if (isBotCheck(lastError)) {
+                    botCheck = true
+                    report.append("--- youtube refused this network (bot check), stopping\n")
+                    break
+                }
                 continue
             }
             val info = try {
@@ -456,12 +499,20 @@ class YtdlpBridge(private val context: Context) :
                 lastError = "no playable format in yt-dlp output (formats=$formatCount)"
                 continue
             }
-            Log.i(TAG, "EXTRACT ok attempt=${attempt.label} ms=${System.currentTimeMillis() - startedAt}")
+            Log.i(TAG, "PERF extract_attempt ok=${attempt.label} ms=${System.currentTimeMillis() - startedAt}")
             report.append("--- ").append(attempt.label).append(" OK\n")
             return videoMap(info, picked.first, picked.second, url) + ("diagnostics" to report.toString())
         }
-        Log.e(TAG, "EXTRACT failed for $url")
-        throw IllegalStateException("$lastError\n\n$report")
+        Log.e(TAG, "EXTRACT failed for $url botCheck=$botCheck")
+        val prefix = if (botCheck) "BOT_CHECK: " else ""
+        throw IllegalStateException("$prefix$lastError\n\n$report")
+    }
+
+    private fun isBotCheck(message: String): Boolean {
+        val lower = message.lowercase()
+        return lower.contains("sign in to confirm") ||
+            lower.contains("not a bot") ||
+            lower.contains("confirm you") && lower.contains("bot")
     }
 
     /** Returns the playable video URL and, when the format is video-only, an audio URL. */

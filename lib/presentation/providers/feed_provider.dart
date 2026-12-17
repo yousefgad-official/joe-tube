@@ -45,11 +45,22 @@ class FeedProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await ContentFilter.instance.load();
+      final Stopwatch watch = Stopwatch()..start();
       final List<YtdlpVideo> results = await _service.search(trimmed, limit: 20);
+      watch.stop();
+      // ignore: avoid_print
+      print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${results.length}');
       // Fail closed: only results the filter can positively vouch for survive.
       // On the home surface the title also has to be Arabic, so no foreign
       // material can leak into the Quran rows.
-      _items = results
+      // One row per video id: the search endpoint can return the same video
+      // more than once, and three copies of one result reads like a bug.
+      final Set<String> seen = <String>{};
+      final List<YtdlpVideo> unique = results.where((YtdlpVideo v) {
+        final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
+        return seen.add(key);
+      }).toList(growable: false);
+      _items = unique
           .where((YtdlpVideo v) => ContentFilter.instance.allowsResult(
                 webpageUrl: v.webpageUrl,
                 title: v.title,
