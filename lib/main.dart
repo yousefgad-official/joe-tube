@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import 'app.dart';
@@ -26,6 +27,14 @@ Future<void> main() async {
     );
   } catch (error, stack) {
     AppLogger.instance.warning('Background audio unavailable: $error\n$stack');
+  }
+
+  // Arabic month names come from intl's locale data; without this the first
+  // date rendered in Arabic throws instead of formatting.
+  try {
+    await initializeDateFormatting();
+  } catch (error) {
+    AppLogger.instance.warning('Date formatting unavailable: $error');
   }
 
   final AppServices services = AppServices();
