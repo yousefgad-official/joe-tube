@@ -49,17 +49,17 @@ class _FeedScreenState extends State<FeedScreen> {
     final String? url = await showDialog<String>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Open a link'),
+        title: const Text('فتح رابط'),
         content: TextField(
           controller: linkController,
           autofocus: true,
           decoration: const InputDecoration(hintText: 'https://…'),
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('إلغاء')),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(linkController.text.trim()),
-            child: const Text('Open'),
+            child: const Text('فتح'),
           ),
         ],
       ),
@@ -116,7 +116,7 @@ class _FeedScreenState extends State<FeedScreen> {
               child: TextButton.icon(
                 onPressed: _openLink,
                 icon: const Icon(Icons.link),
-                label: const Text('Open a link'),
+                label: const Text('فتح رابط'),
               ),
             ),
           ),
@@ -169,7 +169,7 @@ class _FeedScreenState extends State<FeedScreen> {
                         title: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
                           <String>[
-                            if (video.uploader.isNotEmpty) video.uploader,
+                            if (_sourceLabel(video.uploader).isNotEmpty) _sourceLabel(video.uploader),
                             if (video.durationSeconds > 0) _duration(video.duration),
                           ].join(' · '),
                           maxLines: 1,
@@ -183,6 +183,33 @@ class _FeedScreenState extends State<FeedScreen> {
         ],
       ),
     );
+  }
+
+  /// Source names come from the site as Latin text. On an Arabic screen they
+  /// are shown in Arabic; a name we cannot map is left out rather than shown
+  /// as Latin noise. The raw value stays in the data.
+  static const Map<String, String> _sourceNames = <String, String>{
+    'holyquran': 'القرآن الكريم',
+    'quran': 'القرآن الكريم',
+    'quran radio': 'إذاعة القرآن الكريم',
+    'al quran': 'القرآن الكريم',
+    'zad al quran': 'زاد القرآن',
+  };
+
+  String _sourceLabel(String uploader) {
+    final String value = uploader.trim();
+    if (value.isEmpty) {
+      return '';
+    }
+    if (RegExp(r'[\u0600-\u06FF]').hasMatch(value)) {
+      return value;
+    }
+    final String? mapped = _sourceNames[value.toLowerCase()];
+    if (mapped != null) {
+      return mapped;
+    }
+    // Latin-only name we have no Arabic for: keep the row clean.
+    return '';
   }
 
   String _duration(Duration d) {
