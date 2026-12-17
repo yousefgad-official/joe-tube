@@ -53,13 +53,6 @@ void main() {
     await boot(tester);
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    // The brand mark lives in the drawer on a phone layout, so open it to see it
-    // rather than asserting on a widget that is not built until then.
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(BrandLogo), findsWidgets);
-    Navigator.of(tester.element(find.byType(BrandLogo).first)).pop();
-    await tester.pump(const Duration(milliseconds: 400));
 
     final SettingsProvider settings = tester.element(find.byType(NavigationBar)).read<SettingsProvider>();
     expect(settings.settings.localeCode, 'ar');
@@ -70,6 +63,17 @@ void main() {
 
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('المظهر'), findsOneWidget);
+
+    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
+  });
+
+  testWidgets('the brand mark is in the drawer on a phone layout', (WidgetTester tester) async {
+    await boot(tester);
+
+    // It is not on the home surface, so it only exists once the drawer is open.
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BrandLogo), findsWidgets);
 
     await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
   });
