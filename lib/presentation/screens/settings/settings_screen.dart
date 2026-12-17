@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../app_services.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/logger.dart';
 import '../../providers/library_provider.dart';
@@ -304,6 +305,24 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(l10n.t('settings.keyboardBody')),
           ),
         ]),
+        const SizedBox(height: 18),
+        Center(
+          child: ShaderMask(
+            shaderCallback: (Rect bounds) => AppColors.brandGradient.createShader(bounds),
+            child: const Text(
+              'Programmed by Eng. Youssef Gad',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.4,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
       ],
     );
   }
