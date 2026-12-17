@@ -71,9 +71,14 @@ class JoeTubeApp extends StatelessWidget {
             // user's choice without each one having to know about it.
             builder: (BuildContext context, Widget? appChild) {
               final MediaQueryData media = MediaQuery.of(context);
+              // The in-app slider multiplies the system font size instead of
+              // replacing it: someone who already runs their phone large keeps
+              // that, and the slider takes them further.
+              final double systemFactor = media.textScaler.scale(100) / 100;
+              final double combined = (systemFactor * settings.textScale).clamp(0.8, 2.0);
               return MediaQuery(
                 data: media.copyWith(
-                  textScaler: TextScaler.linear(settings.textScale),
+                  textScaler: TextScaler.linear(combined),
                 ),
                 child: appChild ?? const SizedBox.shrink(),
               );
