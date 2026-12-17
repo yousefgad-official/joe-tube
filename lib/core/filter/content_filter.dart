@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../utils/logger.dart';
+
 /// Age ceiling above which a video is treated as adult content. yt-dlp reports
 /// YouTube's own age restriction through `age_limit`, so this is the app's main
 /// server-free signal for adult material.
@@ -81,10 +83,15 @@ class ContentFilter {
 
   final Set<String> _blocked = <String>{};
   bool _loaded = false;
+  bool _loadFailed = false;
   bool _enabled = true;
 
   bool get isEnabled => _enabled;
   bool get isLoaded => _loaded;
+
+  /// True when the bundled list could not be read. Everything is blocked in
+  /// that state, and the UI has to tell the user why it is empty.
+  bool get hasFailed => _loadFailed;
   int get blockedDomainCount => _blocked.length;
 
   /// Only a deliberate call from the settings confirmation flow should reach
@@ -98,8 +105,12 @@ class ContentFilter {
       try {
         final String raw = await rootBundle.loadString(_assetPath);
         _addAll(raw);
-      } catch (_) {
-        // A missing asset must not break the app; the list is additive.
+        _loadFailed = _blocked.isEmpty;
+      } catch (error) {
+        // Fail closed: a filter that did not load must not pass everything. The
+        // surfaces that use it say so instead of showing unfiltered results.
+        _loadFailed = true;
+        AppLogger.instance.error('Content filter list could not be loaded', error);
       }
       _loaded = true;
     }
@@ -220,6 +231,10 @@ class ContentFilter {
     required String description,
     required int ageLimit,
   }) {
+    if (_loadFailed) {
+      // Nothing is allowed when the blocklist itself could not be read.
+      return false;
+    }
     return classify(
           webpageUrl: webpageUrl,
           title: title,

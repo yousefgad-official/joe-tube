@@ -130,6 +130,10 @@ class FeedProvider extends ChangeNotifier {
 
     try {
       await ContentFilter.instance.load();
+      if (ContentFilter.instance.hasFailed) {
+        _searchError = 'قائمة الفلتر مش متاحة على الجهاز، فالبحث مقفول. جرّب تعيد تثبيت التطبيق.';
+        return;
+      }
       final Stopwatch watch = Stopwatch()..start();
       take(await _service.search(trimmed, limit: 4));
       // ignore: avoid_print
@@ -204,6 +208,12 @@ class FeedProvider extends ChangeNotifier {
 
     try {
       await ContentFilter.instance.load();
+      if (ContentFilter.instance.hasFailed) {
+        // Fail closed: an unreadable blocklist means nothing is shown, and the
+        // screen says why instead of looking like a broken search.
+        _error = 'قائمة الفلتر مش متاحة على الجهاز، فالنتايج اتقفلت. جرّب تعيد تثبيت التطبيق.';
+        return;
+      }
       final Stopwatch watch = Stopwatch()..start();
       if (home) {
         final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
