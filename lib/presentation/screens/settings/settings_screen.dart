@@ -157,6 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(l10n.t('downloads.folder')),
             subtitle: Text(settings.settings.downloadFolder ?? 'Downloads'),
             trailing: IconButton(
+              tooltip: l10n.t('a11y.pickFolder'),
               icon: const Icon(Icons.folder_open),
               onPressed: () async {
                 final String? path = await FilePicker.getDirectoryPath();
@@ -174,12 +175,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 IconButton(
+                  tooltip: l10n.t('a11y.fewer'),
                   onPressed: settings.settings.concurrentDownloads <= 1
                       ? null
                       : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads - 1),
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
                 IconButton(
+                  tooltip: l10n.t('a11y.more'),
                   onPressed: settings.settings.concurrentDownloads >= 8
                       ? null
                       : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads + 1),
@@ -288,6 +291,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(l10n.t('settings.youtubeKey')),
             subtitle: Text(l10n.t('settings.youtubeKeyBody')),
             trailing: IconButton(
+              tooltip: l10n.t('settings.youtubeKey'),
               icon: const Icon(Icons.key_outlined),
               onPressed: () => _youtubeKeyDialog(context, settings, l10n),
             ),
@@ -302,6 +306,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(l10n.t('settings.backup')),
             subtitle: Text(l10n.t('settings.exportBackup')),
             trailing: IconButton(
+              tooltip: l10n.t('settings.exportBackup'),
               icon: const Icon(Icons.save_alt),
               onPressed: () async {
                 final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -319,6 +324,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             title: Text(l10n.t('settings.importBackup')),
             trailing: IconButton(
+              tooltip: l10n.t('settings.importBackup'),
               icon: const Icon(Icons.restore),
               onPressed: () async {
                 final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -345,6 +351,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             title: Text(l10n.t('settings.logs')),
             trailing: IconButton(
+              tooltip: l10n.t('settings.logs'),
               icon: const Icon(Icons.receipt_long_outlined),
               onPressed: () {
                 final List<String> lines = AppLogger.instance.recentLines(limit: 120);
@@ -375,6 +382,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             title: Text(l10n.t('settings.reset')),
             trailing: IconButton(
+              tooltip: l10n.t('a11y.restart'),
               icon: const Icon(Icons.restart_alt),
               onPressed: () async {
                 final bool? confirmed = await showDialog<bool>(

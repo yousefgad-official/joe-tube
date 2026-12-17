@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
 
@@ -103,6 +104,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 hintText: 'دوّر',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
                 suffixIcon: IconButton(
+                  tooltip: AppLocalizations.of(context).t('a11y.submitSearch'),
                   icon: const Icon(Icons.arrow_forward),
                   onPressed: () => _submit(_controller.text),
                 ),

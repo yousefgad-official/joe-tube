@@ -268,12 +268,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                 ),
               ),
               IconButton(
+                tooltip: l10n.t('a11y.fewer'),
                 onPressed: settings.settings.concurrentDownloads <= 1
                     ? null
                     : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads - 1),
                 icon: const Icon(Icons.remove_circle_outline, size: 18),
               ),
               IconButton(
+                tooltip: l10n.t('a11y.more'),
                 onPressed: settings.settings.concurrentDownloads >= 8
                     ? null
                     : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads + 1),

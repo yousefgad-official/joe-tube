@@ -196,6 +196,7 @@ class _AudioCenterScreenState extends State<AudioCenterScreen> {
                 icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow, size: 20),
               ),
               IconButton(
+                tooltip: l10n.t('player.next'),
                 onPressed: item == null ? null : player.next,
                 icon: const Icon(Icons.skip_next),
               ),

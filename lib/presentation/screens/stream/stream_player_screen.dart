@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 
@@ -446,6 +447,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                   Row(
                     children: <Widget>[
                       IconButton(
+                        tooltip: AppLocalizations.of(context).t(controller.value.isPlaying ? 'player.pause' : 'player.play'),
                         icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
                         onPressed: () {
                           controller.value.isPlaying ? controller.pause() : controller.play();

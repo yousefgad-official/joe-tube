@@ -116,7 +116,11 @@ class _StorageScreenState extends State<StorageScreen> {
               icon: const Icon(Icons.content_copy_outlined, size: 18),
               label: Text(l10n.t('storage.removeDuplicates')),
             ),
-            IconButton(onPressed: provider.refresh, icon: const Icon(Icons.refresh)),
+            IconButton(
+              tooltip: l10n.t('a11y.refresh'),
+              onPressed: provider.refresh,
+              icon: const Icon(Icons.refresh),
+            ),
           ],
         ),
         const SizedBox(height: 8),

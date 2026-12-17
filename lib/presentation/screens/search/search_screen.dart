@@ -90,6 +90,7 @@ class _SearchScreenState extends State<SearchScreen> {
               suffixIcon: _controller.text.isEmpty
                   ? null
                   : IconButton(
+                      tooltip: l10n.t('a11y.clearSearch'),
                       icon: const Icon(Icons.clear, size: 18),
                       onPressed: () {
                         _controller.clear();
