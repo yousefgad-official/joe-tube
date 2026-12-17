@@ -82,11 +82,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
                   ),
                 ),
               ),
-              const Center(
+              Center(
                 child: Semantics(
                   label: 'تشغيل الريل',
                   button: true,
-                  child: Icon(Icons.play_circle_fill, size: 64, color: Colors.white70),
+                  child: const Icon(Icons.play_circle_fill, size: 64, color: Colors.white70),
                 ),
               ),
               Positioned(
