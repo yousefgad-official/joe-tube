@@ -61,10 +61,6 @@ class DownloadEngine {
     ..idleTimeout = const Duration(seconds: 30)
     ..userAgent = 'JoeTube/2.0 (Flutter; media library)';
 
-  int get maxConcurrent => _maxConcurrent;
-
-  int get speedLimitKbps => _speedLimitKbps;
-
   bool get isBusy => _running.isNotEmpty;
 
   List<DownloadTask> get activeTasks => _running.values.toList(growable: false);
