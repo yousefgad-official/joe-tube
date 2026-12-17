@@ -290,7 +290,7 @@ class DesktopYtdlp {
         final StringBuffer err = StringBuffer();
         final Future<void> outDone = process.stdout.transform(utf8.decoder).forEach(out.write);
         final Future<void> errDone = process.stderr.transform(utf8.decoder).forEach(err.write);
-        int code = await process.exitCode.timeout(timeout, onTimeout: () {
+        final int code = await process.exitCode.timeout(timeout, onTimeout: () {
           AppLogger.instance.warning('yt-dlp timed out after $timeout, stopping it');
           process.kill(ProcessSignal.sigkill);
           return -1;
