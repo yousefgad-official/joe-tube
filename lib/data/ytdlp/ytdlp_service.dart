@@ -259,16 +259,52 @@ class DesktopYtdlp {
     return _binary!;
   }
 
-  Future<ProcessResult> _run(List<String> args, {void Function(String line)? onLine}) async {
+  /// The live yt-dlp processes, so they can be killed when the app goes away
+  /// instead of finishing a download nobody is waiting for.
+  final Set<Process> _live = <Process>{};
+
+  /// Kills every running yt-dlp process. Called when the app is closed.
+  void killRunning() {
+    for (final Process process in _live.toList()) {
+      try {
+        process.kill(ProcessSignal.sigkill);
+      } catch (error) {
+        AppLogger.instance.warning('Could not stop yt-dlp ${process.pid}', error);
+      }
+    }
+    _live.clear();
+  }
+
+  Future<ProcessResult> _run(
+    List<String> args, {
+    void Function(String line)? onLine,
+    Duration timeout = const Duration(minutes: 10),
+  }) async {
     final String bin = binaryPath();
     AppLogger.instance.info('yt-dlp run: $bin ${args.join(' ')}');
     if (onLine == null) {
-      final ProcessResult result = await Process.run(bin, args);
-      AppLogger.instance.info(
-          'yt-dlp exit=${result.exitCode} stderr=${(result.stderr as String).trim()}');
-      return result;
+      final Process process = await Process.start(bin, args);
+      _live.add(process);
+      try {
+        final StringBuffer out = StringBuffer();
+        final StringBuffer err = StringBuffer();
+        final Future<void> outDone = process.stdout.transform(utf8.decoder).forEach(out.write);
+        final Future<void> errDone = process.stderr.transform(utf8.decoder).forEach(err.write);
+        int code = await process.exitCode.timeout(timeout, onTimeout: () {
+          AppLogger.instance.warning('yt-dlp timed out after $timeout, stopping it');
+          process.kill(ProcessSignal.sigkill);
+          return -1;
+        });
+        await outDone;
+        await errDone;
+        AppLogger.instance.info('yt-dlp exit=$code stderr=${err.toString().trim()}');
+        return ProcessResult(process.pid, code, out.toString(), err.toString());
+      } finally {
+        _live.remove(process);
+      }
     }
     final Process process = await Process.start(bin, args);
+    _live.add(process);
     final StringBuffer out = StringBuffer();
     final StringBuffer err = StringBuffer();
     final Future<void> outDone = process.stdout
@@ -285,7 +321,16 @@ class DesktopYtdlp {
       err.writeln(line);
       onLine(line);
     }).asFuture<void>();
-    final int code = await process.exitCode;
+    int code;
+    try {
+      code = await process.exitCode.timeout(timeout, onTimeout: () {
+        AppLogger.instance.warning('yt-dlp timed out after $timeout, stopping it');
+        process.kill(ProcessSignal.sigkill);
+        return -1;
+      });
+    } finally {
+      _live.remove(process);
+    }
     await outDone;
     await errDone;
     AppLogger.instance.info('yt-dlp exit=$code stderr=${err.toString().trim()}');

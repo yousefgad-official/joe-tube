@@ -7,6 +7,7 @@ import 'app_services.dart';
 import 'core/constants/app_constants.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/theme/app_theme.dart';
+import 'data/ytdlp/ytdlp_service.dart';
 import 'presentation/providers/download_provider.dart';
 import 'presentation/providers/feed_provider.dart';
 import 'presentation/providers/library_provider.dart';
@@ -17,7 +18,7 @@ import 'presentation/providers/settings_provider.dart';
 import 'presentation/providers/storage_provider.dart';
 import 'presentation/shell/app_shell.dart';
 
-class JoeTubeApp extends StatelessWidget {
+class JoeTubeApp extends StatefulWidget {
   const JoeTubeApp({super.key, required this.services, this.feedProvider});
 
   final AppServices services;
@@ -27,22 +28,48 @@ class JoeTubeApp extends StatelessWidget {
   final FeedProvider Function()? feedProvider;
 
   @override
+  State<JoeTubeApp> createState() => _JoeTubeAppState();
+}
+
+class _JoeTubeAppState extends State<JoeTubeApp> {
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    // Closing the window stops yt-dlp too; otherwise the download keeps running
+    // with nothing on screen to stop it.
+    onExitRequested: () async {
+      DesktopYtdlp.instance.killRunning();
+      return AppExitResponse.exit;
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: <SingleChildWidget>[
-        Provider<AppServices>.value(value: services),
+        Provider<AppServices>.value(value: widget.services),
         ChangeNotifierProvider<SettingsProvider>(
-          create: (_) => SettingsProvider(services)..load(),
+          create: (_) => SettingsProvider(widget.services)..load(),
         ),
-        ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider(services)),
-        ChangeNotifierProvider<PlaylistProvider>(create: (_) => PlaylistProvider(services)),
-        ChangeNotifierProvider<DownloadProvider>(create: (_) => DownloadProvider(services)),
-        ChangeNotifierProvider<FeedProvider>(create: (_) => (feedProvider ?? FeedProvider.new)()),
-        ChangeNotifierProvider<StorageProvider>(create: (_) => StorageProvider(services)),
-        ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(services)),
+        ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider(widget.services)),
+        ChangeNotifierProvider<PlaylistProvider>(create: (_) => PlaylistProvider(widget.services)),
+        ChangeNotifierProvider<DownloadProvider>(create: (_) => DownloadProvider(widget.services)),
+        ChangeNotifierProvider<FeedProvider>(create: (_) => (widget.feedProvider ?? FeedProvider.new)()),
+        ChangeNotifierProvider<StorageProvider>(create: (_) => StorageProvider(widget.services)),
+        ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(widget.services)),
         ChangeNotifierProxyProvider2<SettingsProvider, LibraryProvider, PlayerProvider>(
           create: (BuildContext ctx) => PlayerProvider(
-            services,
+            widget.services,
             ctx.read<LibraryProvider>(),
             ctx.read<SettingsProvider>(),
           ),
@@ -52,7 +79,7 @@ class JoeTubeApp extends StatelessWidget {
             LibraryProvider library,
             PlayerProvider? previous,
           ) =>
-              previous ?? PlayerProvider(services, library, settings),
+              previous ?? PlayerProvider(widget.services, library, settings),
         ),
       ],
       child: Consumer<SettingsProvider>(
