@@ -127,6 +127,47 @@ def main():
     adb('logcat', '-c')
     adb('shell', 'pm', 'clear', PKG)
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+    url = os.environ.get('DIRECT_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8')
+    print(f'[step] opening {url} through a VIEW intent so the player is reached deterministically')
+    adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url,
+        '-n', f'{PKG}/com.joetube.app.MainActivity')
+    time.sleep(50)
+    shot('02_player')
+    rows = nodes('02_player')
+    download = [r for r in rows if 'download' in (r['desc'] or '').lower()]
+    if download:
+        print('[step] download button found by description, tapping it')
+        tap(download[0]['bounds'])
+    else:
+        # Flutter often exposes no labels: the player app bar holds download,
+        # floating window, audio-only and reload. Try the outer corners of it.
+        for point in ((285, 45), (35, 45), (250, 45), (70, 45)):
+            print(f'[step] tapping app bar corner {point}')
+            adb('shell', 'input', 'tap', str(point[0]), str(point[1]))
+            time.sleep(4)
+            shot(f'02b_tap_{point[0]}_{point[1]}')
+            if 'RESULT download:' in adb('logcat', '-d'):
+                print('[step] download started from a coordinate tap')
+                break
+    for i in range(15):
+        time.sleep(10)
+        log = adb('logcat', '-d')
+        if 'RESULT download:' in log:
+            shot(f'03_download_{i:02d}')
+            nodes(f'03_download_{i:02d}')
+            saved = [l for l in log.splitlines() if 'Saved:' in l]
+            if saved:
+                print(f'[step] saved line: {saved[-1][-160:]}')
+                break
+    shot('04_final')
+    nodes('04_final')
+    logcat('logcat-final.txt')
+    files = adb('shell', 'run-as', PKG, 'ls', '-l', 'files/JoeTube')
+    print('[files] ' + files.strip())
+    with open(os.path.join(OUT, 'files.txt'), 'w') as handle:
+        handle.write(files)
+    return 0
+
     print('[step] launched, waiting for the feed (yt-dlp search can take a minute or two)')
     time.sleep(20)
     shot('01_feed_start')

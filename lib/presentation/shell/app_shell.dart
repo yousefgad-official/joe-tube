@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/localization/app_localizations.dart';
@@ -64,9 +65,34 @@ class _AppShellState extends State<AppShell> {
   int _index = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  static const MethodChannel _linkChannel = MethodChannel('joetube/links');
+
   @override
   void initState() {
     super.initState();
+    _linkChannel.setMethodCallHandler((MethodCall call) async {
+      if (call.method == 'open' && call.arguments is String) {
+        final String url = call.arguments as String;
+        if (url.isNotEmpty && mounted) {
+          _openVideo(
+            YtdlpVideo(
+              id: '',
+              title: url,
+              uploader: '',
+              durationSeconds: 0,
+              thumbnail: '',
+              webpageUrl: url,
+              streamUrl: '',
+              ext: 'mp4',
+              filesize: 0,
+              ageLimit: 0,
+              isLive: false,
+              description: '',
+            ),
+          );
+        }
+      }
+    });
     // Applies the stored playback speed / auto-next preference and reloads
     // history so Continue watching is right on the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {

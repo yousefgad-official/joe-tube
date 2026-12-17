@@ -21,10 +21,39 @@ import java.nio.ByteBuffer
 class MainActivity : FlutterActivity() {
 
     private val channelPrefix = "joetube"
+    private var pendingLink: String? = null
+
+    /** A link opened with VIEW, or shared as text with SEND. */
+    private fun currentLink(): String? {
+        val incoming = intent ?: return null
+        if (incoming.action == android.content.Intent.ACTION_VIEW) {
+            return incoming.data?.toString()
+        }
+        if (incoming.action == android.content.Intent.ACTION_SEND && incoming.type?.startsWith("text/") == true) {
+            return incoming.getStringExtra(android.content.Intent.EXTRA_TEXT)?.trim()
+        }
+        return null
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val url = currentLink() ?: return
+        MethodChannel(flutterEngine!!.dartExecutor.binaryMessenger, "joetube/links").invokeMethod("open", url)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        val linkChannel = MethodChannel(messenger, "joetube/links")
+        pendingLink = currentLink()
+        pendingLink?.let { url ->
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                linkChannel.invokeMethod("open", url)
+                pendingLink = null
+            }, 1200)
+        }
 
         val ytdlp = YtdlpBridge(applicationContext)
         MethodChannel(messenger, YtdlpBridge.METHOD_CHANNEL).setMethodCallHandler(ytdlp)

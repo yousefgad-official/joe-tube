@@ -1,0 +1,28 @@
+12-17 08:08:07.045 I/JOETUBE_YTDLP( 3883): yt-dlp initialised
+12-17 08:08:07.081 I/JOETUBE_YTDLP( 3883): yt-dlp initialised
+12-17 08:08:11.920 W/FontsProvider( 3883): 	at com.joetube.app.YtdlpBridge$$ExternalSyntheticLambda0.run(r8-map-id-19a06fc921dbed44c973e149cd68e1f1ead7bc7d72a7a77f97f7ea1fff3ade04:587)
+12-17 08:08:42.540 I/JOETUBE_YTDLP( 3883): UPDATE bundled=2025.11.12
+12-17 08:08:44.795 I/JOETUBE_YTDLP( 3883): UPDATE used com.yausername.youtubedl_android.YoutubeDL$UpdateChannel._STABLE
+12-17 08:08:44.795 I/JOETUBE_YTDLP( 3883): UPDATE result=DONE
+12-17 08:08:47.100 I/JOETUBE_YTDLP( 3883): UPDATE bundled=2025.11.12
+12-17 08:08:47.935 I/JOETUBE_YTDLP( 3883): UPDATE used com.yausername.youtubedl_android.YoutubeDL$UpdateChannel._STABLE
+12-17 08:08:47.935 I/JOETUBE_YTDLP( 3883): UPDATE result=ALREADY_UP_TO_DATE
+12-17 08:09:07.952 I/JOETUBE_YTDLP( 3883): UPDATE now=2026.12.12
+12-17 08:09:09.277 I/JOETUBE_YTDLP( 3883): UPDATE now=2026.12.12
+12-17 08:09:09.277 I/JOETUBE_YTDLP( 3883): DIAG init ok
+12-17 08:09:25.535 I/JOETUBE_YTDLP( 3883): RESULT version exit=0 ms=16258
+12-17 08:09:25.538 I/JOETUBE_YTDLP( 3883): STDOUT version 2026.12.12
+12-17 08:09:44.714 I/JOETUBE_YTDLP( 3883): RESULT search:trending music videos exit=0 ms=36762
+12-17 08:09:44.714 I/JOETUBE_YTDLP( 3883): STDOUT search:trending music videos {"id": "trending music videos", "title": "trending music videos", "_type": "playlist", "entries": [{"_type": "url", "ie_key": "Youtube", "id": "I-5e_J3LWS8", "url": "https://www.youtube.com/watch?v=I-5e_J3LWS8", "title": "Cardi B - AH HA [Official Music Video]", "description": "Cardi B - AH HA Stream/Download: https://cardib.lnk.to/AHHA Order on CD: http://cardib.lnk.to/AHHA/artiststore Subscribe 
+12-17 08:09:53.640 I/JOETUBE_YTDLP( 3883): RESULT direct_mp4 exit=0 ms=28102
+12-17 08:09:53.641 I/JOETUBE_YTDLP( 3883): STDOUT direct_mp4 https://test-streams.mux.dev/x36xhzz/url_8/193039199_mp4_h264_aac_fhd_7.m3u8
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): DIAG youtube failed: YoutubeDLException: ERROR: [youtube] aqz-KE-bpKQ: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): com.yausername.youtubedl_android.YoutubeDLException: ERROR: [youtube] aqz-KE-bpKQ: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 	at com.yausername.youtubedl_android.YoutubeDL.executeImpl(r8-map-id-19a06fc921dbed44c973e149cd68e1f1ead7bc7d72a7a77f97f7ea1fff3ade04:371)
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 	at com.yausername.youtubedl_android.YoutubeDL.execute(r8-map-id-19a06fc921dbed44c973e149cd68e1f1ead7bc7d72a7a77f97f7ea1fff3ade04:19)
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 	at com.yausername.youtubedl_android.YoutubeDL.execute$default(r8-map-id-19a06fc921dbed44c973e149cd68e1f1ead7bc7d72a7a77f97f7ea1fff3ade04:22)
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 	at com.joetube.app.YtdlpBridge$$ExternalSyntheticLambda0.run(r8-map-id-19a06fc921dbed44c973e149cd68e1f1ead7bc7d72a7a77f97f7ea1fff3ade04:895)
+12-17 08:10:02.793 E/JOETUBE_YTDLP( 3883): 	at java.lang.Thread.run(Thread.java:1012)
+12-17 08:10:02.793 I/JOETUBE_YTDLP( 3883): DIAG done
