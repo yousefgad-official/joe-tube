@@ -316,15 +316,17 @@ class DesktopYtdlp {
     ];
     String lastError = 'no attempt ran';
     for (final List<String> extra in attempts) {
+      // Everything after "--" is a positional argument, so the link goes last:
+      // an option placed after it would be read as another URL.
       final List<String> args = <String>[
-        '--',
-        UrlGuard.requireAllowed(url),
         '--no-playlist',
         '--no-warnings',
         '--no-mtime',
         '--no-cache-dir',
         '-J',
         ...extra,
+        '--',
+        UrlGuard.requireAllowed(url),
       ];
       final ProcessResult result = await _run(args);
       final String out = (result.stdout as String).trim();
@@ -482,8 +484,6 @@ class DesktopYtdlp {
   Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
     final String template = '$directory${Platform.pathSeparator}%(title).80s [%(id)s].%(ext)s';
     final List<String> args = <String>[
-      '--',
-      UrlGuard.requireAllowed(url),
       '--no-playlist',
       '--no-warnings',
       '--no-mtime',
@@ -492,6 +492,8 @@ class DesktopYtdlp {
       '-o',
       template,
       '--newline',
+      '--',
+      UrlGuard.requireAllowed(url),
     ];
     String destination = '';
     final ProcessResult result = await _run(args, onLine: (String line) {
@@ -561,12 +563,12 @@ class DesktopYtdlp {
     for (final List<String> extra in attempts) {
       final Stopwatch watch = Stopwatch()..start();
       final ProcessResult result = await _run(<String>[
-        '--',
-        UrlGuard.requireAllowed(url),
         '--no-playlist',
         '--no-warnings',
         '-J',
         ...extra,
+        '--',
+        UrlGuard.requireAllowed(url),
       ]);
       watch.stop();
       final String out = (result.stdout as String).trim();
