@@ -45,6 +45,9 @@ class DownloadEngine {
 
   int _maxConcurrent;
   int _speedLimitKbps;
+
+  int get maxConcurrent => _maxConcurrent;
+  int get speedLimitKbps => _speedLimitKbps;
   bool _disposed = false;
   bool _pumping = false;
 
@@ -52,6 +55,21 @@ class DownloadEngine {
   final Set<String> _pauseRequests = <String>{};
   final Set<String> _cancelRequests = <String>{};
   final Map<String, DateTime> _lastPersist = <String, DateTime>{};
+
+  /// Settings change while the app runs, so they are pushed in rather than only
+  /// read once when the engine is built.
+  void setMaxConcurrent(int value) {
+    final int next = value.clamp(1, AppConstants.maxConcurrentDownloadsLimit);
+    if (next == _maxConcurrent) {
+      return;
+    }
+    _maxConcurrent = next;
+    unawaited(pump());
+  }
+
+  void setSpeedLimitKbps(int value) {
+    _speedLimitKbps = value < 0 ? 0 : value;
+  }
 
   static HttpClient _defaultClient() => HttpClient()
     ..connectionTimeout = const Duration(seconds: 20)

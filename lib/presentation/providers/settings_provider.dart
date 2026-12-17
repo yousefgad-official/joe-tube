@@ -38,7 +38,20 @@ class SettingsProvider extends ChangeNotifier {
       AppLogger.instance.error('Could not load settings', error);
     }
     _loaded = true;
+    // Settings are the source of truth; the engine starts with defaults, so the
+    // stored values have to be pushed in or they do nothing after a restart.
+    _applyToEngine(_settings);
     notifyListeners();
+  }
+
+  void _applyToEngine(AppSettings settings) {
+    try {
+      _services.downloadEngine
+        ..setMaxConcurrent(settings.concurrentDownloads)
+        ..setSpeedLimitKbps(settings.speedLimitKbps);
+    } catch (error) {
+      AppLogger.instance.warning('Could not apply download settings: $error');
+    }
   }
 
   Future<void> _update(AppSettings next) async {
