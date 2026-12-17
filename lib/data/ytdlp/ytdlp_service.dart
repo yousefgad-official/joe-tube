@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../../core/utils/logger.dart';
+import '../../core/utils/url_guard.dart';
 
 /// One video as yt-dlp describes it. [webpageUrl] is what the app stores and
 /// re-resolves later; [url] is the direct stream the player opens.
@@ -151,6 +152,7 @@ class YtdlpService {
   }
 
   Future<YtdlpVideo> extract(String url, {bool audioOnly = false}) async {
+    UrlGuard.requireAllowed(url);
     if (isDesktop) {
       return DesktopYtdlp.instance.extract(url, audioOnly: audioOnly);
     }
@@ -169,6 +171,7 @@ class YtdlpService {
   /// report: version, update status, JavaScript runtime and every attempt's
   /// stderr, so a failure can be read instead of guessed.
   Future<String> probe(String url) async {
+    UrlGuard.requireAllowed(url);
     if (isDesktop) {
       return DesktopYtdlp.instance.probe(url);
     }
@@ -195,6 +198,7 @@ class YtdlpService {
   }
 
   Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
+    UrlGuard.requireAllowed(url);
     if (isDesktop) {
       return DesktopYtdlp.instance.download(url, directory, audioOnly: audioOnly);
     }
@@ -313,7 +317,8 @@ class DesktopYtdlp {
     String lastError = 'no attempt ran';
     for (final List<String> extra in attempts) {
       final List<String> args = <String>[
-        url,
+        '--',
+        UrlGuard.requireAllowed(url),
         '--no-playlist',
         '--no-warnings',
         '--no-mtime',
@@ -477,7 +482,8 @@ class DesktopYtdlp {
   Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
     final String template = '$directory${Platform.pathSeparator}%(title).80s [%(id)s].%(ext)s';
     final List<String> args = <String>[
-      url,
+      '--',
+      UrlGuard.requireAllowed(url),
       '--no-playlist',
       '--no-warnings',
       '--no-mtime',
@@ -555,7 +561,8 @@ class DesktopYtdlp {
     for (final List<String> extra in attempts) {
       final Stopwatch watch = Stopwatch()..start();
       final ProcessResult result = await _run(<String>[
-        url,
+        '--',
+        UrlGuard.requireAllowed(url),
         '--no-playlist',
         '--no-warnings',
         '-J',

@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/utils/url_guard.dart';
 import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../../core/utils/formatters.dart';
@@ -138,6 +139,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   }
 
   Future<void> _resolve() async {
+    if (!UrlGuard.isAllowed(widget.video.webpageUrl)) {
+      setState(() {
+        _error = 'الرابط ده مش لينك http أو https، فمش هنجرّب نشغّله.';
+        _errorDetails = '';
+        _canOpenExternally = false;
+      });
+      return;
+    }
     final Stopwatch watch = Stopwatch()..start();
     _ticker?.cancel();
     setState(() {

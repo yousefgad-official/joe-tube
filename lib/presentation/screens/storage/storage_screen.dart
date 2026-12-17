@@ -101,6 +101,27 @@ class _StorageScreenState extends State<StorageScreen> {
               onPressed: report.duplicateGroups.isEmpty
                   ? null
                   : () async {
+                      // Deleting files is permanent, so it asks first and says
+                      // how many files and how many bytes are about to go.
+                      final int files = report.duplicateGroups.fold<int>(0, (int sum, List<StorageFile> group) => sum + group.length - 1);
+                      final int bytes = report.duplicateGroups.fold<int>(0, (int sum, List<StorageFile> group) => sum + group.skip(1).fold<int>(0, (int inner, StorageFile file) => inner + file.sizeBytes));
+                      final bool? confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (BuildContext ctx) => AlertDialog(
+                          title: Text(l10n.t('storage.removeDuplicates')),
+                          content: Text(l10n.n('storage.removeDuplicatesConfirm', <String, Object>{
+                            'count': files,
+                            'size': Formatters.bytes(bytes),
+                          })),
+                          actions: <Widget>[
+                            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.t('common.cancel'))),
+                            FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(l10n.t('common.delete'))),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true) {
+                        return;
+                      }
                       final int freed = await provider.deleteDuplicates();
                       if (!context.mounted) {
                         return;

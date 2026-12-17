@@ -58,11 +58,10 @@ class FileStorageRepository implements StorageRepository {
       }
       final Map<String, List<StorageFile>> byHash = <String, List<StorageFile>>{};
       for (final StorageFile file in entry.value) {
-        final String hash = file.checksum.isNotEmpty ? file.checksum : await _hash(file.path);
-        // Only a real hash can prove two files are the same. Files we could not
-        // read, and files too large to hash, share a placeholder; grouping them
-        // would offer to delete files that are not duplicates at all.
-        if (hash == 'unreadable' || hash.startsWith('skipped:')) {
+        final String? hash = file.checksum.isNotEmpty ? file.checksum : await _hash(file.path);
+        // Only a real digest can prove two files are the same. A file we could
+        // not hash is left out of the grouping entirely.
+        if (hash == null) {
           continue;
         }
         byHash.putIfAbsent(hash, () => <StorageFile>[]).add(file);
@@ -124,15 +123,19 @@ class FileStorageRepository implements StorageRepository {
     return total;
   }
 
-  Future<String> _hash(String path) async {
+  /// The digest of a file, or null when there is no trustworthy digest: too
+  /// large to read here, or unreadable. A null never takes part in duplicate
+  /// detection, because "we could not check" is not "these are the same".
+  Future<String?> _hash(String path) async {
     try {
       final File file = File(path);
       if (await file.length() > 512 * 1024 * 1024) {
-        return 'skipped:${await file.length()}';
+        return null;
       }
       return (await sha256.bind(file.openRead()).first).toString();
-    } catch (_) {
-      return 'unreadable';
+    } catch (error) {
+      AppLogger.instance.warning('Could not hash $path', error);
+      return null;
     }
   }
 
