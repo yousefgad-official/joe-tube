@@ -9,6 +9,10 @@ import 'package:joetube/domain/entities/library_entities.dart';
 /// deletes a file the user wanted, so these tests pin down when two files may be
 /// called the same.
 void main() {
+  // The storage walk asks the platform for the cache folder, so the binding has
+  // to exist even though nothing is drawn.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory root;
 
   setUp(() async {
