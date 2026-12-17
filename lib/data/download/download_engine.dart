@@ -164,6 +164,20 @@ class DownloadEngine {
 
   Future<void> remove(String taskId) async {
     _cancelRequests.add(taskId);
+    // Removing a task must remove what it left on disk too, or every abandoned
+    // attempt leaves a fragment behind.
+    final DownloadTask? task = await _repository.byId(taskId);
+    final String? path = task?.filePath;
+    if (path != null) {
+      try {
+        final File file = File(path);
+        if (file.existsSync()) {
+          await file.delete();
+        }
+      } catch (error) {
+        AppLogger.instance.warning('Could not delete the file of $taskId', error);
+      }
+    }
     await _repository.delete(taskId);
   }
 
@@ -190,14 +204,35 @@ class DownloadEngine {
 
       final bool isHls = working.url.toLowerCase().contains('.m3u8');
       working = isHls ? await _downloadHls(working, target) : await _downloadHttp(working, target);
+      if (working.status == DownloadStatus.completed) {
+        working = await _finishPartial(working);
+      }
       latest = working;
       if (working.status == DownloadStatus.completed && onCompleted != null) {
         await onCompleted!(working);
       }
     } on _CancelledException {
-      final DownloadTask? latest = await _repository.byId(task.id);
-      if (latest != null) {
-        final DownloadTask canceled = latest.copyWith(status: DownloadStatus.canceled, updatedAt: DateTime.now());
+      final DownloadTask? stored = await _repository.byId(task.id);
+      if (stored != null) {
+        // A cancelled download leaves nothing behind: a half file in the user's
+        // Downloads folder is invisible clutter they never asked for.
+        final String? path = stored.filePath;
+        if (path != null) {
+          try {
+            final File file = File(path);
+            if (file.existsSync()) {
+              await file.delete();
+            }
+          } catch (error) {
+            AppLogger.instance.warning('Could not delete the cancelled file $path', error);
+          }
+        }
+        final DownloadTask canceled = stored.copyWith(
+          status: DownloadStatus.canceled,
+          bytesDownloaded: 0,
+          clearPath: true,
+          updatedAt: DateTime.now(),
+        );
         await _repository.upsert(canceled);
         onChanged?.call(canceled);
       }
@@ -210,6 +245,7 @@ class DownloadEngine {
       }
     } catch (error) {
       AppLogger.instance.error('Download failed: ${task.id}', error);
+      latest = await _markPartial(latest);
       final DownloadTask failed = latest.copyWith(
         status: DownloadStatus.failed,
         errorMessage: _describe(error),
@@ -334,6 +370,52 @@ class DownloadEngine {
       return completed;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// Renames a half file to `name.ext.part`, so a fragment never sits in the
+  /// Downloads folder looking like a finished video. The task keeps pointing at
+  /// it, so a retry still resumes instead of starting over.
+  Future<DownloadTask> _markPartial(DownloadTask task) async {
+    final String? path = task.filePath;
+    if (path == null || path.endsWith('.part')) {
+      return task;
+    }
+    try {
+      final File file = File(path);
+      if (!file.existsSync()) {
+        return task;
+      }
+      final String renamed = '$path.part';
+      await file.rename(renamed);
+      return task.copyWith(filePath: renamed);
+    } catch (error) {
+      AppLogger.instance.warning('Could not rename the partial file $path', error);
+      return task;
+    }
+  }
+
+  /// Gives a finished file its real name back after a resume from `name.ext.part`.
+  Future<DownloadTask> _finishPartial(DownloadTask task) async {
+    final String? path = task.filePath;
+    if (path == null || !path.endsWith('.part')) {
+      return task;
+    }
+    final String finalPath = path.substring(0, path.length - '.part'.length);
+    try {
+      final File file = File(path);
+      if (!file.existsSync()) {
+        return task;
+      }
+      final File target = File(finalPath);
+      if (target.existsSync()) {
+        await target.delete();
+      }
+      await file.rename(finalPath);
+      return task.copyWith(filePath: finalPath);
+    } catch (error) {
+      AppLogger.instance.warning('Could not restore the finished name $path', error);
+      return task;
     }
   }
 

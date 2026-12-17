@@ -167,6 +167,54 @@ void main() {
     await server.stop();
   });
 
+  test('a cancelled download leaves no fragment behind', () async {
+    final HttpServer server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final List<int> payload = List<int>.generate(2 * 1024 * 1024, (int i) => i % 251);
+    server.listen((HttpRequest request) async {
+      request.response.statusCode = HttpStatus.ok;
+      request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+      request.response.contentLength = payload.length;
+      // Slow enough that the cancel lands mid-flight.
+      for (int offset = 0; offset < payload.length; offset += 64 * 1024) {
+        request.response.add(payload.sublist(offset, (offset + 64 * 1024).clamp(0, payload.length)));
+        await request.response.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      await request.response.close();
+    });
+
+    await repository.upsert(DownloadTask(
+      id: 'dl_cancel',
+      url: 'http://127.0.0.1:${server.port}/big.bin',
+      title: 'clip five',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+    await engine.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final DownloadTask? running = await repository.byId('dl_cancel');
+    final String? path = running?.filePath;
+    await engine.cancel('dl_cancel');
+
+    final Stopwatch watch = Stopwatch()..start();
+    DownloadTask? task;
+    while (watch.elapsed < const Duration(seconds: 15)) {
+      task = await repository.byId('dl_cancel');
+      if (task != null && task.status == DownloadStatus.canceled) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(task?.status, DownloadStatus.canceled);
+    expect(task?.filePath, isNull, reason: 'a cancelled task owns no file');
+    if (path != null) {
+      expect(File(path).existsSync(), isFalse, reason: 'the half file must be deleted');
+    }
+    await server.close(force: true);
+  });
+
   test('a failed download keeps its file path and the bytes it already has', () async {
     final HttpServer failing = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     failing.listen((HttpRequest request) async {

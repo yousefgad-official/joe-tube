@@ -95,6 +95,7 @@ class DownloadTask {
   DownloadTask copyWith({
     DownloadStatus? status,
     String? filePath,
+    bool clearPath = false,
     int? bytesDownloaded,
     int? totalBytes,
     String? errorMessage,
@@ -118,7 +119,7 @@ class DownloadTask {
       mediaId: mediaId,
       formatId: formatId,
       qualityLabel: qualityLabel ?? this.qualityLabel,
-      filePath: filePath ?? this.filePath,
+      filePath: clearPath ? null : (filePath ?? this.filePath),
       bytesDownloaded: bytesDownloaded ?? this.bytesDownloaded,
       totalBytes: totalBytes ?? this.totalBytes,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
