@@ -92,6 +92,22 @@ jobs:
       - run: flutter pub get
       - name: Build Windows release
         run: flutter build windows --release
+      - name: Add yt-dlp to the Windows build
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
+          if (-not (Test-Path $release)) { throw "Windows release output not found at $release" }
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "$release/yt-dlp.exe"
+          & "$release/yt-dlp.exe" --version
+          Get-Item "$release/yt-dlp.exe" | Format-Table Name, Length
+      - name: Prove yt-dlp runs from the app code on Windows
+        shell: pwsh
+        env:
+          JOETUBE_YTDLP: build/windows/x64/runner/Release/yt-dlp.exe
+        run: |
+          $env:JOETUBE_YTDLP = (Resolve-Path "build/windows/x64/runner/Release/yt-dlp.exe").Path
+          Write-Host "YTDLP_SMOKE using $env:JOETUBE_YTDLP"
+          flutter test test/ytdlp_windows_smoke_test.dart --reporter expanded
       - name: Package portable ZIP
         shell: pwsh
         run: |

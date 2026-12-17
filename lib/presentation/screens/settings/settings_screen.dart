@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -300,10 +302,12 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
           ),
-          ListTile(
-            title: Text(l10n.t('settings.keyboard')),
-            subtitle: Text(l10n.t('settings.keyboardBody')),
-          ),
+          // Physical-keyboard shortcuts mean nothing on a touch device.
+          if (!Platform.isAndroid && !Platform.isIOS)
+            ListTile(
+              title: Text(l10n.t('settings.keyboard')),
+              subtitle: Text(l10n.t('settings.keyboardBody')),
+            ),
         ]),
         const SizedBox(height: 18),
         Center(

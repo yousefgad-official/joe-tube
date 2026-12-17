@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
+
+import '../../core/utils/logger.dart';
 
 /// One video as yt-dlp describes it. [webpageUrl] is what the app stores and
 /// re-resolves later; [url] is the direct stream the player opens.
@@ -104,7 +108,15 @@ class YtdlpService {
 
   Stream<YtdlpProgress>? _progressStream;
 
+  /// Windows, Linux and macOS have no MethodChannel implementation: there the
+  /// app runs a real yt-dlp binary next to the executable.
+  static bool get isDesktop =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
   Stream<YtdlpProgress> get progress {
+    if (isDesktop) {
+      return DesktopYtdlp.instance.progress;
+    }
     _progressStream ??= _progressChannel.receiveBroadcastStream().map((dynamic event) {
       final Map<dynamic, dynamic> map = event as Map<dynamic, dynamic>;
       return YtdlpProgress(
@@ -117,11 +129,17 @@ class YtdlpService {
   }
 
   Future<String> version() async {
+    if (isDesktop) {
+      return DesktopYtdlp.instance.version();
+    }
     final String? value = await _channel.invokeMethod<String>('version');
     return value ?? '';
   }
 
   Future<YtdlpVideo> extract(String url, {bool audioOnly = false}) async {
+    if (isDesktop) {
+      return DesktopYtdlp.instance.extract(url, audioOnly: audioOnly);
+    }
     final Map<dynamic, dynamic>? map =
         await _channel.invokeMethod<Map<dynamic, dynamic>>('extract', <String, dynamic>{
       'url': url,
@@ -137,11 +155,17 @@ class YtdlpService {
   /// report: version, update status, JavaScript runtime and every attempt's
   /// stderr, so a failure can be read instead of guessed.
   Future<String> probe(String url) async {
+    if (isDesktop) {
+      return DesktopYtdlp.instance.probe(url);
+    }
     final String? value = await _channel.invokeMethod<String>('probe', <String, dynamic>{'url': url});
     return value ?? '';
   }
 
   Future<List<YtdlpVideo>> search(String query, {int limit = 20}) async {
+    if (isDesktop) {
+      return DesktopYtdlp.instance.search(query, limit: limit);
+    }
     final List<dynamic>? rows =
         await _channel.invokeMethod<List<dynamic>>('search', <String, dynamic>{
       'query': query,
@@ -157,6 +181,9 @@ class YtdlpService {
   }
 
   Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
+    if (isDesktop) {
+      return DesktopYtdlp.instance.download(url, directory, audioOnly: audioOnly);
+    }
     final Map<dynamic, dynamic>? map =
         await _channel.invokeMethod<Map<dynamic, dynamic>>('download', <String, dynamic>{
       'url': url,
@@ -167,5 +194,376 @@ class YtdlpService {
       throw StateError('yt-dlp download returned nothing for $url');
     }
     return YtdlpDownloadResult.fromMap(map);
+  }
+}
+
+
+/// Desktop yt-dlp: the same extraction rules as the Android bridge, but the
+/// binary is a real executable shipped beside the app.
+class DesktopYtdlp {
+  DesktopYtdlp._();
+
+  static final DesktopYtdlp instance = DesktopYtdlp._();
+
+  static const String _videoSelector = 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b';
+  static const String _audioSelector = 'ba[ext=m4a]/ba/b';
+
+  final StreamController<YtdlpProgress> _progress =
+      StreamController<YtdlpProgress>.broadcast();
+  String? _binary;
+  String _version = '';
+
+  Stream<YtdlpProgress> get progress => _progress.stream;
+
+  /// The binary ships next to the app; JOETUBE_YTDLP overrides it for tests.
+  String binaryPath() {
+    if (_binary != null) {
+      return _binary!;
+    }
+    final String override = Platform.environment['JOETUBE_YTDLP'] ?? '';
+    if (override.isNotEmpty) {
+      _binary = override;
+      return _binary!;
+    }
+    final String exeDir = File(Platform.resolvedExecutable).parent.path;
+    final String name = Platform.isWindows ? 'yt-dlp.exe' : 'yt-dlp';
+    final List<String> candidates = <String>[
+      '$exeDir${Platform.pathSeparator}$name',
+      '$exeDir${Platform.pathSeparator}data${Platform.pathSeparator}$name',
+    ];
+    for (final String candidate in candidates) {
+      if (File(candidate).existsSync()) {
+        _binary = candidate;
+        return _binary!;
+      }
+    }
+    _binary = name; // fall back to PATH
+    return _binary!;
+  }
+
+  Future<ProcessResult> _run(List<String> args, {void Function(String line)? onLine}) async {
+    final String bin = binaryPath();
+    AppLogger.instance.info('yt-dlp run: $bin ${args.join(' ')}');
+    if (onLine == null) {
+      final ProcessResult result = await Process.run(bin, args);
+      AppLogger.instance.info(
+          'yt-dlp exit=${result.exitCode} stderr=${(result.stderr as String).trim()}');
+      return result;
+    }
+    final Process process = await Process.start(bin, args);
+    final StringBuffer out = StringBuffer();
+    final StringBuffer err = StringBuffer();
+    final Future<void> outDone = process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((String line) {
+      out.writeln(line);
+      onLine(line);
+    }).asFuture<void>();
+    final Future<void> errDone = process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((String line) {
+      err.writeln(line);
+      onLine(line);
+    }).asFuture<void>();
+    final int code = await process.exitCode;
+    await outDone;
+    await errDone;
+    AppLogger.instance.info('yt-dlp exit=$code stderr=${err.toString().trim()}');
+    return ProcessResult(process.pid, code, out.toString(), err.toString());
+  }
+
+  Future<String> version() async {
+    if (_version.isNotEmpty) {
+      return _version;
+    }
+    try {
+      final ProcessResult result = await _run(<String>['--version']);
+      _version = (result.stdout as String).trim();
+    } catch (error) {
+      AppLogger.instance.error('yt-dlp version failed', error);
+      _version = 'unavailable';
+    }
+    return _version;
+  }
+
+  Future<YtdlpVideo> extract(String url, {bool audioOnly = false}) async {
+    final StringBuffer report = StringBuffer();
+    report.writeln('yt-dlp ${await version()}');
+    final List<List<String>> attempts = <List<String>>[
+      <String>['-f', audioOnly ? _audioSelector : 'b[ext=mp4]/b'],
+      <String>['-f', audioOnly ? _audioSelector : _videoSelector],
+      <String>[],
+    ];
+    String lastError = 'no attempt ran';
+    for (final List<String> extra in attempts) {
+      final List<String> args = <String>[
+        url,
+        '--no-playlist',
+        '--no-warnings',
+        '--no-mtime',
+        '--no-cache-dir',
+        '-J',
+        ...extra,
+      ];
+      final ProcessResult result = await _run(args);
+      final String out = (result.stdout as String).trim();
+      final String err = (result.stderr as String).trim();
+      if (result.exitCode != 0 || out.isEmpty) {
+        report.writeln('--- ${extra.join(' ')} exit=${result.exitCode}\n$err');
+        lastError = err.isEmpty ? 'exit=${result.exitCode}' : err;
+        continue;
+      }
+      Map<String, dynamic> info;
+      try {
+        info = jsonDecode(out) as Map<String, dynamic>;
+      } catch (error) {
+        report.writeln('--- ${extra.join(' ')} unparseable json');
+        lastError = 'unparseable yt-dlp output';
+        continue;
+      }
+      final List<String>? picked = _pickStreams(info, audioOnly);
+      if (picked == null) {
+        report.writeln('--- ${extra.join(' ')} no stream url');
+        lastError = 'no playable format in yt-dlp output';
+        continue;
+      }
+      return _video(info, picked[0], picked.length > 1 ? picked[1] : '', url);
+    }
+    throw StateError('$lastError\n\n$report');
+  }
+
+  List<String>? _pickStreams(Map<String, dynamic> info, bool audioOnly) {
+    final String direct = (info['url'] ?? '').toString();
+    if (direct.isNotEmpty) {
+      return <String>[direct];
+    }
+    final List<dynamic> requested = (info['requested_formats'] as List<dynamic>?) ?? <dynamic>[];
+    String video = '';
+    String audio = '';
+    for (final dynamic raw in requested) {
+      final Map<String, dynamic> f = raw as Map<String, dynamic>;
+      final String u = (f['url'] ?? '').toString();
+      if (u.isEmpty) {
+        continue;
+      }
+      final bool hasVideo = (f['vcodec'] ?? 'none').toString() != 'none';
+      if (hasVideo && video.isEmpty) {
+        video = u;
+      } else if (!hasVideo && audio.isEmpty) {
+        audio = u;
+      }
+    }
+    if (video.isNotEmpty) {
+      return <String>[video, audio];
+    }
+    if (audio.isNotEmpty && audioOnly) {
+      return <String>[audio];
+    }
+    final List<dynamic> formats = (info['formats'] as List<dynamic>?) ?? <dynamic>[];
+    String bestMuxed = '';
+    int bestMuxedScore = -1;
+    String bestVideo = '';
+    int bestVideoScore = -1;
+    String bestAudio = '';
+    double bestAudioScore = -1;
+    for (final dynamic raw in formats) {
+      final Map<String, dynamic> f = raw as Map<String, dynamic>;
+      final String u = (f['url'] ?? '').toString();
+      if (u.isEmpty) {
+        continue;
+      }
+      final bool hasVideo = (f['vcodec'] ?? 'none').toString() != 'none';
+      final bool hasAudio = (f['acodec'] ?? 'none').toString() != 'none';
+      final int height = (f['height'] as num?)?.toInt() ?? 0;
+      final double tbr = (f['tbr'] as num?)?.toDouble() ?? 0;
+      if (hasVideo && hasAudio) {
+        if (height > bestMuxedScore) {
+          bestMuxedScore = height;
+          bestMuxed = u;
+        }
+      } else if (hasVideo) {
+        if (height > bestVideoScore) {
+          bestVideoScore = height;
+          bestVideo = u;
+        }
+      } else if (hasAudio) {
+        if (tbr > bestAudioScore) {
+          bestAudioScore = tbr;
+          bestAudio = u;
+        }
+      }
+    }
+    if (audioOnly) {
+      return bestAudio.isEmpty ? null : <String>[bestAudio];
+    }
+    if (bestMuxed.isNotEmpty) {
+      return <String>[bestMuxed];
+    }
+    if (bestVideo.isNotEmpty) {
+      return <String>[bestVideo, bestAudio];
+    }
+    return null;
+  }
+
+  YtdlpVideo _video(Map<String, dynamic> info, String streamUrl, String audioUrl, String url) {
+    String thumbnail = (info['thumbnail'] ?? '').toString();
+    if (thumbnail.isEmpty) {
+      final List<dynamic> thumbs = (info['thumbnails'] as List<dynamic>?) ?? <dynamic>[];
+      if (thumbs.isNotEmpty) {
+        thumbnail = ((thumbs.last as Map<String, dynamic>)['url'] ?? '').toString();
+      }
+    }
+    return YtdlpVideo.fromMap(<String, dynamic>{
+      'url': streamUrl,
+      'audioUrl': audioUrl,
+      'id': (info['id'] ?? '').toString(),
+      'title': (info['title'] ?? '').toString(),
+      'uploader': (info['uploader'] ?? info['channel'] ?? '').toString(),
+      'durationSeconds': (info['duration'] as num?)?.toDouble() ?? 0,
+      'thumbnail': thumbnail,
+      'ext': (info['ext'] ?? 'mp4').toString(),
+      'filesize': (info['filesize'] as num?)?.toInt() ??
+          (info['filesize_approx'] as num?)?.toInt() ??
+          0,
+      'ageLimit': (info['age_limit'] as num?)?.toInt() ?? 0,
+      'isLive': info['is_live'] == true,
+      'webpageUrl': (info['webpage_url'] ?? url).toString(),
+      'description': (info['description'] ?? '').toString(),
+    });
+  }
+
+  Future<List<YtdlpVideo>> search(String query, {int limit = 20}) async {
+    final ProcessResult result = await _run(<String>[
+      'ytsearch$limit:$query',
+      '--flat-playlist',
+      '--no-warnings',
+      '-J',
+    ]);
+    final String out = (result.stdout as String).trim();
+    if (result.exitCode != 0 || out.isEmpty) {
+      throw StateError('yt-dlp search failed: ${(result.stderr as String).trim()}');
+    }
+    final Map<String, dynamic> info = jsonDecode(out) as Map<String, dynamic>;
+    final List<dynamic> entries = (info['entries'] as List<dynamic>?) ?? <dynamic>[];
+    final List<YtdlpVideo> videos = <YtdlpVideo>[];
+    for (final dynamic raw in entries) {
+      final Map<String, dynamic> entry = raw as Map<String, dynamic>;
+      final String id = (entry['id'] ?? '').toString();
+      final String page = (entry['url'] ?? entry['webpage_url'] ?? '').toString();
+      videos.add(_video(entry, '', '', page.isNotEmpty
+          ? page
+          : 'https://www.youtube.com/watch?v=$id'));
+    }
+    return videos;
+  }
+
+  Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
+    final String template = '$directory${Platform.pathSeparator}%(title).80s [%(id)s].%(ext)s';
+    final List<String> args = <String>[
+      url,
+      '--no-playlist',
+      '--no-warnings',
+      '--no-mtime',
+      '-f',
+      audioOnly ? _audioSelector : _videoSelector,
+      '-o',
+      template,
+      '--newline',
+    ];
+    String destination = '';
+    final ProcessResult result = await _run(args, onLine: (String line) {
+      final RegExpMatch? match = RegExp(r'\[download\]\s+(\d+(?:\.\d+)?)%').firstMatch(line);
+      if (match != null) {
+        _progress.add(YtdlpProgress(
+          url: url,
+          percent: double.tryParse(match.group(1) ?? '') ?? 0,
+          etaSeconds: 0,
+        ));
+      }
+      if (line.contains('Destination:')) {
+        destination = line.split('Destination:').last.trim();
+      }
+      final RegExpMatch? merge = RegExp(r'Merging formats into "(.+)"').firstMatch(line);
+      if (merge != null) {
+        destination = merge.group(1) ?? destination;
+      }
+    });
+    final String out = (result.stdout as String).trim();
+    final String err = (result.stderr as String).trim();
+    String publicPath = '';
+    if (result.exitCode == 0 && destination.isNotEmpty && File(destination).existsSync()) {
+      publicPath = _copyToDownloads(destination);
+    }
+    return YtdlpDownloadResult(
+      exitCode: result.exitCode,
+      path: destination,
+      publicPath: publicPath,
+      output: out.length > 800 ? out.substring(out.length - 800) : out,
+      error: err,
+    );
+  }
+
+  /// Desktop already writes into a real folder; also drop a copy in the user's
+  /// Downloads folder so it is where people look for it.
+  String _copyToDownloads(String source) {
+    try {
+      final String home = Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? '';
+      if (home.isEmpty) {
+        return '';
+      }
+      final Directory target = Directory(
+          '$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}JoeTube');
+      target.createSync(recursive: true);
+      final File file = File(source);
+      final String name = file.uri.pathSegments.last;
+      final File copy = File('${target.path}${Platform.pathSeparator}$name');
+      file.copySync(copy.path);
+      return copy.path;
+    } catch (error) {
+      AppLogger.instance.warning('could not copy the download to Downloads: $error');
+      return '';
+    }
+  }
+
+  Future<String> probe(String url) async {
+    final StringBuffer report = StringBuffer();
+    report.writeln('version=${await version()}');
+    report.writeln('binary=${binaryPath()}');
+    report.writeln('url=$url');
+    final List<List<String>> attempts = <List<String>>[
+      <String>['-f', 'b[ext=mp4]/b'],
+      <String>['-f', _videoSelector],
+      <String>[],
+    ];
+    for (final List<String> extra in attempts) {
+      final Stopwatch watch = Stopwatch()..start();
+      final ProcessResult result = await _run(<String>[
+        url,
+        '--no-playlist',
+        '--no-warnings',
+        '-J',
+        ...extra,
+      ]);
+      watch.stop();
+      final String out = (result.stdout as String).trim();
+      bool stream = false;
+      if (result.exitCode == 0 && out.isNotEmpty) {
+        try {
+          final Map<String, dynamic> info = jsonDecode(out) as Map<String, dynamic>;
+          stream = _pickStreams(info, false) != null;
+        } catch (_) {
+          stream = false;
+        }
+      }
+      report.writeln('=== ${extra.join(' ')} exit=${result.exitCode} '
+          'ms=${watch.elapsedMilliseconds} stream=${stream ? 'yes' : 'no'}');
+      final String err = (result.stderr as String).trim();
+      if (err.isNotEmpty) {
+        report.writeln(err.length > 1200 ? err.substring(0, 1200) : err);
+      }
+    }
+    return report.toString();
   }
 }

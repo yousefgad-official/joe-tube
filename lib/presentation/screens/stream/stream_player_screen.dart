@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
@@ -132,6 +133,21 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       if (resolved.audioUrl.isNotEmpty) {
         // Video-only stream: play it, but say so instead of pretending it has sound.
         _audioMissing = true;
+      }
+      // The bundled video_player has no Windows/Linux/macOS implementation, so
+      // on desktop the resolved stream is handed to the system player.
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        final bool opened =
+            await launchUrl(Uri.parse(resolved.streamUrl), mode: LaunchMode.externalApplication);
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _status = resolved.title.isEmpty ? widget.video.title : resolved.title;
+          _error = opened ? null : 'The system player did not accept the stream.';
+          _errorDetails = opened ? '' : 'launchUrl returned false for ${resolved.streamUrl}';
+        });
+        return;
       }
       await _controller?.dispose();
       final VideoPlayerController controller =
