@@ -1,0 +1,81 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:joetube/app.dart';
+import 'package:joetube/app_services.dart';
+import 'package:joetube/data/database/app_database.dart';
+import 'package:joetube/data/platform/app_paths.dart';
+import 'package:joetube/presentation/providers/download_provider.dart';
+import 'package:joetube/presentation/providers/library_provider.dart';
+import 'package:joetube/presentation/providers/settings_provider.dart';
+import 'package:joetube/presentation/screens/settings/settings_screen.dart';
+import 'package:joetube/presentation/widgets/brand_logo.dart';
+import 'package:provider/provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Boots the real application graph (providers, theme, localisation, shell)
+/// against an in-memory database: the closest thing to "does the app start"
+/// that runs without a device.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(sqfliteFfiInit);
+
+  late Directory tempRoot;
+  late AppServices services;
+
+  setUp(() async {
+    tempRoot = await Directory.systemTemp.createTemp('joetube_boot');
+    final AppDatabase database = AppDatabase(factory: databaseFactoryFfi, overridePath: inMemoryDatabasePath);
+    await database.init();
+    services = AppServices(database: database, paths: AppPaths(downloadRootOverride: tempRoot.path));
+  });
+
+  tearDown(() async {
+    await services.database.close();
+    if (tempRoot.existsSync()) {
+      await tempRoot.delete(recursive: true);
+    }
+  });
+
+  /// Pumps the app and lets real (non-fake) async work - the SQLite calls in
+  /// initState - finish before the frame is inspected.
+  Future<void> boot(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await tester.pumpWidget(JoeTubeApp(services: services));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
+  testWidgets('the app boots, shows the shell and reaches Settings', (WidgetTester tester) async {
+    await boot(tester);
+
+    expect(find.byType(BrandLogo), findsWidgets);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    final SettingsProvider settings = tester.element(find.byType(NavigationBar)).read<SettingsProvider>();
+    expect(settings.settings.localeCode, 'ar');
+    expect(find.text('الرئيسية'), findsWidgets);
+
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('المظهر'), findsOneWidget);
+
+    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
+  });
+
+  testWidgets('providers are wired to the database and start empty', (WidgetTester tester) async {
+    await boot(tester);
+
+    final BuildContext context = tester.element(find.byType(NavigationBar));
+    expect(context.read<LibraryProvider>().items, isEmpty);
+    expect(context.read<DownloadProvider>().tasks, isEmpty);
+    expect(context.read<SettingsProvider>().loaded, isTrue);
+
+    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
+  });
+}

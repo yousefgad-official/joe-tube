@@ -1,0 +1,60 @@
+/// Static application identity and limits.
+class AppConstants {
+  const AppConstants._();
+
+  static const String appName = 'Joe Tube';
+  static const String appTagline = 'Video, audio and media, on your terms.';
+  static const String version = '2.0.0';
+  static const int buildNumber = 200;
+  static const String releaseName = 'JOE TUBE v2.0 - Universal Download Engine';
+
+  static const String databaseName = 'joetube.db';
+  static const int databaseVersion = 3;
+
+  static const int maxConcurrentDownloadsDefault = 3;
+  static const int maxConcurrentDownloadsLimit = 8;
+  static const int downloadChunkSizeBytes = 64 * 1024;
+
+  static const Duration searchDebounce = Duration(milliseconds: 350);
+  static const Duration speedSampleWindow = Duration(seconds: 2);
+
+  static const String youtubeEmbedBase = 'https://www.youtube.com/embed/';
+  static const String youtubeWatchBase = 'https://www.youtube.com/watch?v=';
+  static const String youtubeApiBase = 'https://www.googleapis.com/youtube/v3';
+
+  /// Folder layout used by the automatic file organiser.
+  static const List<String> videoQualityFolders = <String>[
+    'HD',
+    'Full_HD',
+    '2K',
+    '4K',
+    '8K',
+  ];
+
+  static const List<String> audioFormatFolders = <String>[
+    'MP3',
+    'FLAC',
+    'M4A',
+    'AAC',
+    'WAV',
+    'OPUS',
+  ];
+
+  /// Container formats the download engine can write without re-encoding.
+  static const List<String> supportedVideoContainers = <String>[
+    'mp4',
+    'webm',
+    'mkv',
+    'mov',
+  ];
+
+  static const List<String> supportedAudioContainers = <String>[
+    'mp3',
+    'm4a',
+    'aac',
+    'wav',
+    'flac',
+    'opus',
+    'ogg',
+  ];
+}

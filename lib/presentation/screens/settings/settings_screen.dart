@@ -1,0 +1,368 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../app_services.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/utils/logger.dart';
+import '../../providers/library_provider.dart';
+import '../../providers/settings_provider.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key, required this.onOpenAbout});
+
+  final VoidCallback onOpenAbout;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final SettingsProvider settings = context.watch<SettingsProvider>();
+    final AppServices services = context.read<AppServices>();
+    final ThemeData theme = Theme.of(context);
+
+    Widget section(String title, List<Widget> children) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+              child: Text(title, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+            ),
+            ...children,
+            const Divider(height: 24),
+          ],
+        );
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 30),
+      children: <Widget>[
+        section(l10n.t('settings.appearance'), <Widget>[
+          ListTile(
+            title: Text(l10n.t('settings.theme')),
+            subtitle: Text(
+              switch (settings.settings.themeMode) {
+                'light' => l10n.t('settings.themeLight'),
+                'system' => l10n.t('settings.themeSystem'),
+                _ => l10n.t('settings.themeDark'),
+              },
+            ),
+            trailing: SegmentedButton<String>(
+              segments: <ButtonSegment<String>>[
+                ButtonSegment<String>(value: 'dark', label: Text(l10n.t('settings.themeDark'))),
+                ButtonSegment<String>(value: 'light', label: Text(l10n.t('settings.themeLight'))),
+                ButtonSegment<String>(value: 'system', label: Text(l10n.t('settings.themeSystem'))),
+              ],
+              selected: <String>{settings.settings.themeMode},
+              onSelectionChanged: (Set<String> value) => settings.setThemeMode(value.first),
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.language')),
+            trailing: SegmentedButton<String>(
+              segments: <ButtonSegment<String>>[
+                ButtonSegment<String>(value: 'ar', label: Text(l10n.t('settings.arabic'))),
+                ButtonSegment<String>(value: 'en', label: Text(l10n.t('settings.english'))),
+              ],
+              selected: <String>{settings.settings.localeCode},
+              onSelectionChanged: (Set<String> value) => settings.setLocale(value.first),
+            ),
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('library.hideThumbnails')),
+            subtitle: Text(l10n.t('library.hideThumbnailsBody')),
+            value: settings.settings.hideThumbnails,
+            onChanged: settings.setHideThumbnails,
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('settings.dataSaver')),
+            subtitle: Text(l10n.t('settings.dataSaverBody')),
+            value: settings.settings.dataSaver,
+            onChanged: settings.setDataSaver,
+          ),
+        ]),
+        section(l10n.t('settings.playback'), <Widget>[
+          SwitchListTile(
+            title: Text(l10n.t('player.autoNext')),
+            value: settings.settings.autoPlayNext,
+            onChanged: settings.setAutoPlayNext,
+          ),
+          ListTile(
+            title: Text(l10n.t('player.speed')),
+            subtitle: Text('${settings.settings.playbackSpeed}x'),
+            trailing: SizedBox(
+              width: 180,
+              child: Slider(
+                value: settings.settings.playbackSpeed.clamp(0.5, 3.0),
+                min: 0.5,
+                max: 3.0,
+                divisions: 10,
+                onChanged: settings.setPlaybackSpeed,
+              ),
+            ),
+          ),
+        ]),
+        section(l10n.t('settings.downloads'), <Widget>[
+          ListTile(
+            title: Text(l10n.t('downloads.folder')),
+            subtitle: Text(settings.settings.downloadFolder ?? 'Downloads'),
+            trailing: IconButton(
+              icon: const Icon(Icons.folder_open),
+              onPressed: () async {
+                final String? path = await FilePicker.getDirectoryPath();
+                if (path != null) {
+                  await settings.setDownloadFolder(path);
+                  services.paths.setDownloadRoot(path);
+                }
+              },
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.t('downloads.concurrent')),
+            subtitle: Text('${settings.settings.concurrentDownloads}'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  onPressed: settings.settings.concurrentDownloads <= 1
+                      ? null
+                      : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads - 1),
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                IconButton(
+                  onPressed: settings.settings.concurrentDownloads >= 8
+                      ? null
+                      : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads + 1),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.t('downloads.speedLimit')),
+            subtitle: Text(
+              settings.settings.speedLimitKbps == 0
+                  ? l10n.t('common.off')
+                  : '${settings.settings.speedLimitKbps} kbps',
+            ),
+            trailing: SizedBox(
+              width: 200,
+              child: Slider(
+                value: settings.settings.speedLimitKbps.toDouble().clamp(0, 20000),
+                max: 20000,
+                divisions: 20,
+                onChanged: (double value) => settings.setSpeedLimitKbps((value / 1000).round() * 1000),
+              ),
+            ),
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('downloads.wifiOnly')),
+            value: settings.settings.wifiOnly,
+            onChanged: settings.setWifiOnly,
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('downloads.askQuality')),
+            value: settings.settings.askQuality,
+            onChanged: settings.setAskQuality,
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('downloads.autoRename')),
+            value: settings.settings.autoRename,
+            onChanged: settings.setAutoRename,
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('downloads.skipDuplicates')),
+            value: settings.settings.skipDuplicates,
+            onChanged: settings.setSkipDuplicates,
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('downloads.organize')),
+            value: settings.settings.organizeFolders,
+            onChanged: settings.setOrganizeFolders,
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('settings.notifications')),
+            value: settings.settings.notificationsEnabled,
+            onChanged: settings.setNotifications,
+          ),
+        ]),
+        section(l10n.t('settings.privacy'), <Widget>[
+          SwitchListTile(
+            title: Text(l10n.t('settings.privateMode')),
+            subtitle: Text(l10n.t('settings.privateModeBody')),
+            value: settings.settings.privateMode,
+            onChanged: settings.setPrivateMode,
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.youtubeKey')),
+            subtitle: Text(l10n.t('settings.youtubeKeyBody')),
+            trailing: IconButton(
+              icon: const Icon(Icons.key_outlined),
+              onPressed: () => _youtubeKeyDialog(context, settings, l10n),
+            ),
+          ),
+          SwitchListTile(
+            title: Text(l10n.t('explore.youtube')),
+            subtitle: Text(l10n.t('search.localOnly')),
+            value: settings.settings.searchYoutube,
+            onChanged: settings.settings.hasYoutubeApiKey ? settings.setSearchYoutube : null,
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.backup')),
+            subtitle: Text(l10n.t('settings.exportBackup')),
+            trailing: IconButton(
+              icon: const Icon(Icons.save_alt),
+              onPressed: () async {
+                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+                try {
+                  final result = await services.backupRepository.export();
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('${l10n.t('msg.saved')}: ${result.path}')),
+                  );
+                } catch (error) {
+                  messenger.showSnackBar(SnackBar(content: Text('${l10n.t('msg.failed')}: $error')));
+                }
+              },
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.importBackup')),
+            trailing: IconButton(
+              icon: const Icon(Icons.restore),
+              onPressed: () async {
+                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+                final LibraryProvider library = context.read<LibraryProvider>();
+                final List<PlatformFile> picked = await FilePicker.pickFiles();
+                final String? path = picked.isEmpty ? null : picked.first.path;
+                if (path == null) {
+                  return;
+                }
+                try {
+                  final result = await services.backupRepository.restore(path);
+                  await library.refresh();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(l10n.n('library.imported', <String, Object>{'count': result.items})),
+                    ),
+                  );
+                } catch (error) {
+                  messenger.showSnackBar(SnackBar(content: Text('${l10n.t('msg.failed')}: $error')));
+                }
+              },
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.logs')),
+            trailing: IconButton(
+              icon: const Icon(Icons.receipt_long_outlined),
+              onPressed: () {
+                final List<String> lines = AppLogger.instance.recentLines(limit: 120);
+                showDialog<void>(
+                  context: context,
+                  builder: (BuildContext ctx) => AlertDialog(
+                    title: Text(l10n.t('settings.logs')),
+                    content: SizedBox(
+                      width: 560,
+                      height: 380,
+                      child: SingleChildScrollView(
+                        child: Text(
+                          lines.isEmpty ? l10n.t('common.empty') : lines.join('\n'),
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                        ),
+                      ),
+                    ),
+                    actions: <Widget>[
+                      TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.close'))),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ]),
+        section(l10n.t('settings.about'), <Widget>[
+          ListTile(
+            title: Text(l10n.t('settings.version')),
+            subtitle: Text('${AppConstants.version} (${AppConstants.buildNumber})'),
+          ),
+          ListTile(
+            title: Text(l10n.t('nav.about')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onOpenAbout,
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.reset')),
+            trailing: IconButton(
+              icon: const Icon(Icons.restart_alt),
+              onPressed: () async {
+                final bool? confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (BuildContext ctx) => AlertDialog(
+                    title: Text(l10n.t('settings.resetConfirm')),
+                    actions: <Widget>[
+                      TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.t('common.cancel'))),
+                      FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(l10n.t('common.reset'))),
+                    ],
+                  ),
+                );
+                if (confirmed ?? false) {
+                  await settings.resetAll();
+                }
+              },
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.t('settings.keyboard')),
+            subtitle: Text(l10n.t('settings.keyboardBody')),
+          ),
+        ]),
+      ],
+    );
+  }
+
+  Future<void> _youtubeKeyDialog(
+    BuildContext context,
+    SettingsProvider settings,
+    AppLocalizations l10n,
+  ) async {
+    final AppServices services = context.read<AppServices>();
+    final String? existing = await services.youtubeClient.readApiKey();
+    final TextEditingController controller = TextEditingController(text: existing ?? '');
+    if (!context.mounted) {
+      return;
+    }
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l10n.t('settings.youtubeKey')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(l10n.t('settings.youtubeKeyBody'), style: Theme.of(ctx).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              decoration: const InputDecoration(hintText: 'AIza...'),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.cancel'))),
+          FilledButton(
+            onPressed: () async {
+              final bool ok = await settings.saveYoutubeKey(controller.text);
+              if (ctx.mounted) {
+                Navigator.of(ctx).pop();
+              }
+              messenger.showSnackBar(
+                SnackBar(content: Text(ok ? l10n.t('settings.youtubeKeySaved') : l10n.t('msg.failed'))),
+              );
+            },
+            child: Text(l10n.t('common.save')),
+          ),
+        ],
+      ),
+    );
+  }
+}

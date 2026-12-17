@@ -1,0 +1,42 @@
+name: joetube
+description: "Joe Tube - Advanced Video, Audio & Media Management Platform."
+publish_to: 'none'
+version: 2.0.0+200
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  provider: ^6.1.6
+  sqflite: ^2.4.7
+  sqflite_common_ffi: ^2.4.8
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  shared_preferences: ^2.5.6
+  video_player: ^2.14.1
+  just_audio: ^0.10.6
+  audio_session: ^0.2.4
+  audio_service: ^0.18.19
+  just_audio_background: ^0.0.1-beta.17
+  file_picker: ^13.6.3
+  url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
+  crypto: ^3.0.8
+  convert: ^3.1.2
+  intl: any
+  flutter_secure_storage: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
