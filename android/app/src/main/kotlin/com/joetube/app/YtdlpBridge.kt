@@ -383,6 +383,7 @@ class YtdlpBridge(private val context: Context) :
         val clients = listOf<String?>(
             null,
             "tv_samsung,visionos,mweb,android,ios",
+            "tv",
         )
         val formats = if (audioOnly) {
             listOf(AUDIO_SELECTOR)
