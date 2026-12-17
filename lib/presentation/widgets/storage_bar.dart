@@ -57,6 +57,9 @@ class StorageBar extends StatelessWidget {
   }
 
   int _flex(int value, int total) {
+    if (total <= 0) {
+      return 1;
+    }
     final int flex = ((value / total) * 1000).round();
     return flex <= 0 ? 1 : flex;
   }

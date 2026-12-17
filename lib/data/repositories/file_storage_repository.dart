@@ -59,6 +59,12 @@ class FileStorageRepository implements StorageRepository {
       final Map<String, List<StorageFile>> byHash = <String, List<StorageFile>>{};
       for (final StorageFile file in entry.value) {
         final String hash = file.checksum.isNotEmpty ? file.checksum : await _hash(file.path);
+        // Only a real hash can prove two files are the same. Files we could not
+        // read, and files too large to hash, share a placeholder; grouping them
+        // would offer to delete files that are not duplicates at all.
+        if (hash == 'unreadable' || hash.startsWith('skipped:')) {
+          continue;
+        }
         byHash.putIfAbsent(hash, () => <StorageFile>[]).add(file);
       }
       for (final List<StorageFile> group in byHash.values) {
