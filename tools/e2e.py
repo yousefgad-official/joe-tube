@@ -69,6 +69,20 @@ def tap(bounds):
     return None
 
 
+def wait_for(predicate, timeout, step=10, label=''):
+    """Polls the UI until predicate(nodes) returns a truthy value or time runs out."""
+    deadline = time.time() + timeout
+    attempt = 0
+    while time.time() < deadline:
+        attempt += 1
+        rows = nodes(f'{label}_poll{attempt:02d}')
+        found = predicate(rows)
+        if found:
+            return found, rows
+        time.sleep(step)
+    return None, []
+
+
 def logcat(name):
     text = adb('logcat', '-d', '-v', 'time')
     with open(os.path.join(OUT, name), 'w') as handle:
@@ -85,42 +99,54 @@ def main():
     adb('logcat', '-c')
     adb('shell', 'pm', 'clear', PKG)
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-    print('[step] launched, waiting for the feed')
-    time.sleep(45)
-    shot('01_feed')
-    rows = nodes('01_feed')
+    print('[step] launched, waiting for the feed (yt-dlp search can take a minute or two)')
+    time.sleep(20)
+    shot('01_feed_start')
 
-    # The first result card: a clickable node carrying a title, below the chips.
-    candidates = [r for r in rows if r['clickable'] and len(r['text']) > 12]
-    if not candidates:
-        print('[step] no feed item found - stopping, see 01_feed.png')
+    def has_items(rows):
+        return [r for r in rows if r['clickable'] and len(r['text']) > 12]
+
+    items, _ = wait_for(has_items, timeout=300, step=15, label='01_feed')
+    shot('01_feed')
+    if not items:
+        print('[step] feed never populated within 5 minutes')
         logcat('logcat-feed.txt')
         return 1
-    target = candidates[0]
-    print(f"[step] tapping feed item {target['text'][:60]!r}")
+    target = items[0]
+    print(f"[step] feed populated with {len(items)} items, tapping {target['text'][:60]!r}")
     tap(target['bounds'])
-    time.sleep(50)
-    shot('02_player')
-    rows = nodes('02_player')
 
-    download = [r for r in rows if r['clickable'] and (r['desc'] or '').lower().startswith('download')]
+    def has_player(rows):
+        return [r for r in rows if r['clickable'] and 'download' in (r['desc'] or '').lower()]
+
+    download, _ = wait_for(has_player, timeout=240, step=15, label='02_player')
+    shot('02_player')
     if not download:
-        print('[step] no download button found on the player screen')
+        print('[step] player screen with a download button never appeared')
         logcat('logcat-player.txt')
         return 1
-    print('[step] tapping download')
+    print('[step] player is up, starting a screen recording and tapping download')
+    recorder = subprocess.Popen(
+        ['adb', 'shell', 'screenrecord', '--time-limit', '180', '--bit-rate', '2000000', '/sdcard/download.mp4'],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    time.sleep(3)
     tap(download[0]['bounds'])
-    for i in range(12):
-        time.sleep(10)
-        shot(f'03_download_{i:02d}')
-        rows = nodes(f'03_download_{i:02d}')
-        saved = [r for r in rows if r['text'].startswith('Saved')]
-        if saved:
-            print(f"[step] saved: {saved[0]['text']}")
-            break
-        progress = [r for r in rows if r['clickable'] and 'download' in (r['desc'] or '').lower()]
-        print(f'[step] waiting, download button present={bool(progress)}')
+
+    def is_saved(rows):
+        return [r for r in rows if r['text'].startswith('Saved') or 'Download failed' in r['text']]
+
+    result, _ = wait_for(is_saved, timeout=300, step=15, label='03_download')
     shot('04_final')
+    if result:
+        print(f"[step] download result: {result[0]['text'][:200]!r}")
+    else:
+        print('[step] download did not report a result within 5 minutes')
+    time.sleep(5)
+    recorder.terminate()
+    adb('shell', 'pkill', '-INT', 'screenrecord')
+    time.sleep(3)
+    adb('pull', '/sdcard/download.mp4', os.path.join(OUT, 'download.mp4'))
     logcat('logcat-final.txt')
     files = adb('shell', 'run-as', PKG, 'ls', '-l', 'files/JoeTube')
     print('[files] ' + files.strip())

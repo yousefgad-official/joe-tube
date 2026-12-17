@@ -33,7 +33,7 @@ class FeedProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await ContentFilter.instance.load();
-      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 25);
+      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
       _items = results
           .where((YtdlpVideo v) => ContentFilter.instance
               .allowsVideo(webpageUrl: v.webpageUrl, ageLimit: v.ageLimit))
