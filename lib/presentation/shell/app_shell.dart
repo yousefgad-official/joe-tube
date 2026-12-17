@@ -8,7 +8,6 @@ import '../../core/theme/app_colors.dart';
 import '../providers/notification_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
-import '../screens/about/about_screen.dart';
 import '../screens/audio/audio_center_screen.dart';
 import '../screens/downloads/downloads_screen.dart';
 import '../screens/explore/explore_screen.dart';
@@ -47,7 +46,6 @@ const List<_Destination> _destinations = <_Destination>[
   _Destination(labelKey: 'nav.favorites', icon: Icons.favorite_border, selectedIcon: Icons.favorite),
   _Destination(labelKey: 'nav.storage', icon: Icons.storage_outlined, selectedIcon: Icons.storage),
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
-  _Destination(labelKey: 'nav.about', icon: Icons.info_outline, selectedIcon: Icons.info),
 ];
 
 const int _playerIndex = 3;
@@ -133,9 +131,7 @@ class _AppShellState extends State<AppShell> {
       case 10:
         return const StorageScreen();
       case 11:
-        return SettingsScreen(onOpenAbout: () => _go(12));
-      case 12:
-        return const AboutScreen();
+        return const SettingsScreen();
       default:
         return FeedScreen(onOpenVideo: _openVideo);
     }

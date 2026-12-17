@@ -10,9 +10,7 @@ import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.onOpenAbout});
-
-  final VoidCallback onOpenAbout;
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -280,11 +278,6 @@ class SettingsScreen extends StatelessWidget {
           ),
         ]),
         section(l10n.t('settings.about'), <Widget>[
-          ListTile(
-            title: Text(l10n.t('nav.about')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onOpenAbout,
-          ),
           ListTile(
             title: Text(l10n.t('settings.reset')),
             trailing: IconButton(
