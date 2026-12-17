@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/data/platform/app_paths.dart';
 import 'package:joetube/data/repositories/file_storage_repository.dart';
@@ -17,6 +18,13 @@ void main() {
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('joetube_storage');
+    // The storage walk asks the platform for the cache folder; point that at the
+    // temp directory so the test exercises the real code path.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (MethodCall call) async => root.path,
+    );
   });
 
   tearDown(() async {
