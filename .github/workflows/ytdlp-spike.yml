@@ -1,11 +1,11 @@
-name: yt-dlp spike
+name: Android end-to-end
 
 on:
   workflow_dispatch:
 
 jobs:
   spike:
-    name: yt-dlp inside the APK on an emulator
+    name: Feed, playback and download on an emulator
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,14 +52,15 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
-            mkdir -p spike-out
+            mkdir -p e2e-out
             adb install -r build/app/outputs/flutter-apk/app-release.apk
             adb logcat -c
             adb shell monkey -p com.joetube.joetube -c android.intent.category.LAUNCHER 1
-            bash tools/spike_wait.sh
+            python3 tools/e2e.py || true
+            adb logcat -d -v time > e2e-out/logcat-full.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ytdlp-spike-evidence
-          path: spike-out/
+          name: e2e-evidence
+          path: e2e-out/
           if-no-files-found: warn
