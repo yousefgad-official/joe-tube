@@ -184,7 +184,9 @@ class AppSettings {
 
     return AppSettings(
       themeMode: map['themeMode'] ?? defaults.themeMode,
-      textScale: (double.tryParse(map['textScale'] ?? '') ?? defaults.textScale).clamp(0.85, 1.4),
+      textScale: (double.tryParse(map['textScale'] ?? '') ?? defaults.textScale)
+          .clamp(0.85, 1.4)
+          .toDouble(),
       localeCode: map['localeCode'] ?? defaults.localeCode,
       hideThumbnails: readBool('hideThumbnails', defaults.hideThumbnails),
       dataSaver: readBool('dataSaver', defaults.dataSaver),

@@ -56,7 +56,7 @@ class SettingsProvider extends ChangeNotifier {
   double get textScale => _settings.textScale;
 
   Future<void> setTextScale(double value) =>
-      _update(_settings.copyWith(textScale: value.clamp(0.85, 1.4)));
+      _update(_settings.copyWith(textScale: value.clamp(0.85, 1.4).toDouble()));
 
   Future<void> setLocale(String code) => _update(_settings.copyWith(localeCode: code));
 
