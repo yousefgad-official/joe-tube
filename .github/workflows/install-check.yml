@@ -1,0 +1,52 @@
+name: Install check
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: APK to install
+        required: true
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Download the APK
+        run: |
+          curl -sL -o app.apk "${{ inputs.apk_url }}"
+          ls -l app.apk
+          sha256sum app.apk
+      - name: Install it on a clean emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -no-snapshot
+          script: |
+            echo "=== pm install"
+            adb install -r app.apk
+            echo "=== packages"
+            adb shell pm list packages | grep -i joetube
+            echo "=== launch"
+            adb shell monkey -p com.joetube.joetube -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb exec-out screencap -p > launched.png
+            ls -l launched.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-evidence
+          path: launched.png
+          if-no-files-found: warn
