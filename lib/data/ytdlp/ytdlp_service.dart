@@ -54,10 +54,17 @@ class YtdlpVideo {
 }
 
 class YtdlpDownloadResult {
-  const YtdlpDownloadResult({required this.exitCode, required this.path, required this.output, required this.error});
+  const YtdlpDownloadResult({
+    required this.exitCode,
+    required this.path,
+    required this.output,
+    required this.error,
+    this.publicPath = '',
+  });
 
   final int exitCode;
   final String path;
+  final String publicPath;
   final String output;
   final String error;
 
@@ -67,6 +74,7 @@ class YtdlpDownloadResult {
     return YtdlpDownloadResult(
       exitCode: (map['exitCode'] as num?)?.toInt() ?? -1,
       path: (map['path'] ?? '').toString(),
+      publicPath: (map['publicPath'] ?? '').toString(),
       output: (map['output'] ?? '').toString(),
       error: (map['error'] ?? '').toString(),
     );

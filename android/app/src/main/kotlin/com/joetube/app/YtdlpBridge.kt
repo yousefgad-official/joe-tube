@@ -1,7 +1,11 @@
 package com.joetube.app
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
+import android.os.Environment
 import android.os.Handler
+import android.provider.MediaStore
 import android.os.Looper
 import android.util.Log
 import com.yausername.youtubedl_android.YoutubeDL
@@ -10,6 +14,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.Executors
 
 /**
@@ -35,17 +40,28 @@ class YtdlpBridge(private val context: Context) :
     private val main = Handler(Looper.getMainLooper())
     private var sink: EventChannel.EventSink? = null
     private var initialized = false
+    private var ready = false
 
+    /**
+     * Initialise and self-update exactly once, and hold every other call until
+     * that finishes. Without the gate a search that starts while the update is
+     * swapping the yt-dlp zip dies with "zipimport.ZipImportError: bad local
+     * file header".
+     */
+    @Synchronized
     private fun initOnce() {
-        if (initialized) {
+        if (ready) {
             return
         }
-        YoutubeDL.getInstance().init(context)
-        initialized = true
-        Log.i(TAG, "yt-dlp initialised")
-        Log.i(TAG, "UPDATE bundled=${safeVersion()}")
-        Log.i(TAG, "UPDATE result=${updateYtdlp()}")
-        Log.i(TAG, "UPDATE now=${safeVersion()}")
+        if (!initialized) {
+            YoutubeDL.getInstance().init(context)
+            initialized = true
+            Log.i(TAG, "yt-dlp initialised")
+            Log.i(TAG, "UPDATE bundled=${safeVersion()}")
+            Log.i(TAG, "UPDATE result=${updateYtdlp()}")
+            Log.i(TAG, "UPDATE now=${safeVersion()}")
+        }
+        ready = true
     }
 
     private fun safeVersion(): String = try {
@@ -205,6 +221,51 @@ class YtdlpBridge(private val context: Context) :
         }
     }
 
+
+    /**
+     * Copy a finished download into the phone's shared Downloads/JoeTube
+     * folder, so the file is visible in Files/Gallery and in any player, not
+     * only inside the app.
+     */
+    private fun publish(localPath: String): String {
+        return try {
+            val file = File(localPath)
+            if (!file.isFile || file.length() <= 0L) {
+                return ""
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                return ""
+            }
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeFor(file.name))
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/JoeTube")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return ""
+            resolver.openOutputStream(uri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out, 256 * 1024) }
+            }
+            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            uri.toString()
+        } catch (t: Throwable) {
+            Log.e(TAG, "PUBLISH failed: ${t.javaClass.simpleName}: ${t.message}")
+            ""
+        }
+    }
+
+    private fun mimeFor(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+        "mp4", "m4v" -> "video/mp4"
+        "mkv" -> "video/x-matroska"
+        "webm" -> "video/webm"
+        "m4a" -> "audio/mp4"
+        "mp3" -> "audio/mpeg"
+        "opus" -> "audio/opus"
+        else -> "application/octet-stream"
+    }
+
     private fun baseRequest(url: String, audioOnly: Boolean): YoutubeDLRequest {
         val request = YoutubeDLRequest(url)
         request.addOption("--no-playlist")
@@ -322,9 +383,13 @@ class YtdlpBridge(private val context: Context) :
             ?.substringAfter("\"")
             ?.substringBefore("\"")
             ?: ""
+        val localPath = if (merged.isNotEmpty()) merged else destination
+        val publicPath = if (response.exitCode == 0 && localPath.isNotEmpty()) publish(localPath) else ""
+        Log.i(TAG, "PUBLISH local=$localPath public=$publicPath")
         return mapOf(
             "exitCode" to response.exitCode,
-            "path" to if (merged.isNotEmpty()) merged else destination,
+            "path" to localPath,
+            "publicPath" to publicPath,
             "output" to out.takeLast(800),
             "error" to (response.err ?: "").takeLast(800),
         )

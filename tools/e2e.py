@@ -131,111 +131,48 @@ def main():
     print(f'[step] opening {url} through a VIEW intent so the player is reached deterministically')
     adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url,
         '-n', f'{PKG}/com.joetube.app.MainActivity')
-    time.sleep(50)
+    time.sleep(55)
     shot('02_player')
     rows = nodes('02_player')
     download = [r for r in rows if 'download' in (r['desc'] or '').lower()]
     if download:
         print('[step] download button found by description, tapping it')
-        tap(download[0]['bounds'])
     else:
-        # Flutter often exposes no labels: the player app bar holds download,
-        # floating window, audio-only and reload. Try the outer corners of it.
-        for point in ((285, 45), (35, 45), (250, 45), (70, 45)):
-            print(f'[step] tapping app bar corner {point}')
-            adb('shell', 'input', 'tap', str(point[0]), str(point[1]))
-            time.sleep(4)
-            shot(f'02b_tap_{point[0]}_{point[1]}')
-            if 'RESULT download:' in adb('logcat', '-d'):
-                print('[step] download started from a coordinate tap')
-                break
-    for i in range(15):
+        print('[step] no download node; tapping the app-bar slot that holds it')
+        download = [{'bounds': '[268,24][302,66]'}]
+    adb('shell', 'screenrecord', '--time-limit', '90', '--size', '480x854', '/sdcard/download.mp4')
+    time.sleep(2)
+    tap(download[0]['bounds'])
+    started = False
+    for i in range(72):
         time.sleep(10)
         log = adb('logcat', '-d')
-        if 'RESULT download:' in log:
+        if 'RESULT download:' in log and not started:
+            started = True
+            print('[step] download call returned')
             shot(f'03_download_{i:02d}')
             nodes(f'03_download_{i:02d}')
-            saved = [l for l in log.splitlines() if 'Saved:' in l]
-            if saved:
-                print(f'[step] saved line: {saved[-1][-160:]}')
-                break
+        if 'PUBLISH local=' in log:
+            print('[step] publish line seen')
+            break
+        if i in (3, 6, 9, 12):
+            shot(f'02b_progress_{i:02d}')
+    time.sleep(3)
     shot('04_final')
     nodes('04_final')
     logcat('logcat-final.txt')
-    files = adb('shell', 'run-as', PKG, 'ls', '-l', 'files/JoeTube')
-    print('[files] ' + files.strip())
-    with open(os.path.join(OUT, 'files.txt'), 'w') as handle:
-        handle.write(files)
+    listing = adb('shell', 'ls', '-l', '/sdcard/Download/JoeTube')
+    print('[public] ' + listing.strip())
+    with open(os.path.join(OUT, 'public.txt'), 'w') as handle:
+        handle.write(listing)
+    private = adb('shell', 'ls', '-l', '/data/data/%s/app_flutter/JoeTube' % PKG)
+    with open(os.path.join(OUT, 'private.txt'), 'w') as handle:
+        handle.write(private)
+    for line in listing.splitlines():
+        name = line.split()[-1] if line.split() else ''
+        if '.' in name:
+            adb('pull', '/sdcard/Download/JoeTube/' + name, os.path.join(OUT, 'downloaded_' + name))
+            break
+    adb('pull', '/sdcard/download.mp4', os.path.join(OUT, 'download-recording.mp4'))
+    print('[step] evidence written to ' + OUT)
     return 0
-
-    print('[step] launched, waiting for the feed (yt-dlp search can take a minute or two)')
-    time.sleep(20)
-    shot('01_feed_start')
-
-    def has_items(rows):
-        # Flutter exposes a result row as separate text nodes plus a clickable
-        # container without text, so tap the title text itself.
-        titles = [r for r in rows if len(r['text']) > 18 and r['bounds']]
-        return titles
-
-    items, _ = wait_for(has_items, timeout=300, step=15, label='01_feed')
-    shot('01_feed')
-    if not items:
-        print('[step] feed never populated within 5 minutes')
-        logcat('logcat-feed.txt')
-        return 1
-    target = items[0]
-    print(f"[step] feed populated with {len(items)} items, tapping {target['text'][:60]!r}")
-    tap(target['bounds'])
-
-    def has_player(rows):
-        return [r for r in rows if r['clickable'] and 'download' in (r['desc'] or '').lower()]
-
-    download, _ = wait_for(has_player, timeout=180, step=15, label='02_player')
-    shot('02_player')
-    if not download:
-        print('[step] no player from the YouTube result (expected on CI: bot check). Trying a direct link.')
-        logcat('logcat-player-youtube.txt')
-        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-        time.sleep(3)
-        if not open_direct_link(os.environ.get('DIRECT_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8')):
-            logcat('logcat-link.txt')
-            return 1
-        download, _ = wait_for(has_player, timeout=240, step=15, label='02b_player')
-        shot('02b_player')
-        if not download:
-            print('[step] the direct link did not reach the player either')
-            logcat('logcat-player-direct.txt')
-            return 1
-    print('[step] player is up, starting a screen recording and tapping download')
-    recorder = subprocess.Popen(
-        ['adb', 'shell', 'screenrecord', '--time-limit', '180', '--bit-rate', '2000000', '/sdcard/download.mp4'],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    time.sleep(3)
-    tap(download[0]['bounds'])
-
-    def is_saved(rows):
-        return [r for r in rows if r['text'].startswith('Saved') or 'Download failed' in r['text']]
-
-    result, _ = wait_for(is_saved, timeout=300, step=15, label='03_download')
-    shot('04_final')
-    if result:
-        print(f"[step] download result: {result[0]['text'][:200]!r}")
-    else:
-        print('[step] download did not report a result within 5 minutes')
-    time.sleep(5)
-    recorder.terminate()
-    adb('shell', 'pkill', '-INT', 'screenrecord')
-    time.sleep(3)
-    adb('pull', '/sdcard/download.mp4', os.path.join(OUT, 'download.mp4'))
-    logcat('logcat-final.txt')
-    files = adb('shell', 'run-as', PKG, 'ls', '-l', 'files/JoeTube')
-    print('[files] ' + files.strip())
-    with open(os.path.join(OUT, 'files.txt'), 'w') as handle:
-        handle.write(files)
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

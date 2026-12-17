@@ -63,7 +63,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       }
       setState(() {
         _downloadPercent = -1;
-        _downloadedPath = result.succeeded ? result.path : null;
+        _downloadedPath = result.succeeded
+            ? (result.publicPath.isNotEmpty ? 'Downloads/JoeTube/${result.path.split('/').last}' : result.path)
+            : null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
