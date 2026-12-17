@@ -457,6 +457,10 @@ def main():
         adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
         time.sleep(30)
         grant_notifications()
+        # The app resumes on whatever screen it was left on; go back to the shell
+        # so the screenshot shows the layout the user actually lands on.
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        time.sleep(4)
         shot(f'12_tablet_{label}_home')
         nodes(f'12_tablet_{label}_home')
         if open_search('quran'):
