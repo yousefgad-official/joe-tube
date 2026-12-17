@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/filter/content_filter.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
@@ -89,11 +92,18 @@ class FeedProvider extends ChangeNotifier {
     _query = trimmed;
     _loading = true;
     _error = null;
+    // Show what we had last time straight away: yt-dlp takes seconds, and a
+    // blank screen for half a minute is what "slow" feels like.
+    final List<YtdlpVideo> cached = await _readCache(trimmed);
+    if (cached.isNotEmpty && _query == trimmed) {
+      _items = cached;
+      notifyListeners();
+    }
     notifyListeners();
     try {
       await ContentFilter.instance.load();
       final Stopwatch watch = Stopwatch()..start();
-      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 20);
+      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
       watch.stop();
       // ignore: avoid_print
       print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${results.length}');
@@ -118,12 +128,62 @@ class FeedProvider extends ChangeNotifier {
                 requireArabic: home,
               ))
           .toList(growable: false);
+      await _writeCache(trimmed, _items);
     } catch (error) {
       _error = error.toString();
-      _items = const <YtdlpVideo>[];
+      if (_items.isEmpty) {
+        _items = const <YtdlpVideo>[];
+      }
     } finally {
       _loading = false;
       notifyListeners();
+    }
+  }
+
+  static String _cacheKey(String query) => 'feed_cache_${query.hashCode}';
+
+  Future<List<YtdlpVideo>> _readCache(String query) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_cacheKey(query));
+      if (raw == null || raw.isEmpty) {
+        return const <YtdlpVideo>[];
+      }
+      final List<dynamic> rows = jsonDecode(raw) as List<dynamic>;
+      return rows
+          .whereType<Map<dynamic, dynamic>>()
+          .map(YtdlpVideo.fromMap)
+          .toList(growable: false);
+    } catch (_) {
+      return const <YtdlpVideo>[];
+    }
+  }
+
+  Future<void> _writeCache(String query, List<YtdlpVideo> items) async {
+    if (items.isEmpty) {
+      return;
+    }
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final List<Map<String, Object?>> rows = items
+          .map((YtdlpVideo v) => <String, Object?>{
+                'id': v.id,
+                'title': v.title,
+                'uploader': v.uploader,
+                'durationSeconds': v.durationSeconds,
+                'thumbnail': v.thumbnail,
+                'webpageUrl': v.webpageUrl,
+                'url': v.streamUrl,
+                'ext': v.ext,
+                'filesize': v.filesize,
+                'ageLimit': v.ageLimit,
+                'isLive': v.isLive,
+                'description': v.description,
+              })
+          .toList(growable: false);
+      await prefs.setString(_cacheKey(query), jsonEncode(rows));
+    } catch (_) {
+      // A cache miss is not worth an error.
     }
   }
 }

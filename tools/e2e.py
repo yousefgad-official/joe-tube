@@ -191,7 +191,8 @@ def main():
     time.sleep(55)
     shot('02_player')
     rows = nodes('02_player')
-    download = [r for r in rows if 'download' in (r['desc'] or '').lower()]
+    download = [r for r in rows
+                if 'download' in (r['desc'] or '').lower() or 'تنزيل' in (r['desc'] or '')]
     if download:
         print('[step] download button found by description, tapping it')
     else:
@@ -271,7 +272,8 @@ def main():
     time.sleep(60)
     shot('07_fb_player')
     fbrows = nodes('07_fb_player')
-    fbtn = [r for r in fbrows if 'download' in (r['desc'] or '').lower()]
+    fbtn = [r for r in fbrows
+            if 'download' in (r['desc'] or '').lower() or 'تنزيل' in (r['desc'] or '')]
     if fbtn:
         tap(fbtn[0]['bounds'])
         print('[step] facebook download tapped')
