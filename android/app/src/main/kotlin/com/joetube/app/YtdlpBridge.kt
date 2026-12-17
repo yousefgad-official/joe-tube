@@ -71,7 +71,7 @@ class YtdlpBridge(private val context: Context) :
      * directly and dies with "library libavdevice.so.61 not found".
      */
     private fun initFfmpeg(): String = try {
-        val clazz = Class.forName("com.yausername.ffmpeg.FFMpeg")
+        val clazz = Class.forName("com.yausername.ffmpeg.FFmpeg")
         val instance = clazz.getMethod("getInstance").invoke(null)
         clazz.getMethod("init", Context::class.java).invoke(instance, context)
         "ok"
@@ -116,7 +116,8 @@ class YtdlpBridge(private val context: Context) :
                 Log.i(TAG, "UPDATE used $className.$fieldName")
                 return status?.toString() ?: "null"
             } catch (t: Throwable) {
-                Log.i(TAG, "UPDATE attempt $className.$fieldName failed: ${t.javaClass.simpleName}: ${t.message}")
+                val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+                Log.i(TAG, "UPDATE attempt $className.$fieldName failed: ${cause.javaClass.simpleName}: ${cause.message}")
             }
         }
         return "failed: no usable UpdateChannel member"

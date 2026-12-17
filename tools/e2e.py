@@ -131,7 +131,7 @@ def main():
     adb('logcat', '-c')
     adb('shell', 'pm', 'clear', PKG)
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-    url = os.environ.get('DIRECT_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8')
+    url = os.environ.get('DIRECT_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4')
     print(f'[step] opening {url} through a VIEW intent so the player is reached deterministically')
     adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url,
         '-n', f'{PKG}/com.joetube.app.MainActivity')
