@@ -13,6 +13,7 @@ class YtdlpVideo {
     required this.thumbnail,
     required this.webpageUrl,
     required this.streamUrl,
+    this.audioUrl = '',
     required this.ext,
     required this.filesize,
     required this.ageLimit,
@@ -27,6 +28,7 @@ class YtdlpVideo {
   final String thumbnail;
   final String webpageUrl;
   final String streamUrl;
+  final String audioUrl;
   final String ext;
   final int filesize;
   final int ageLimit;
@@ -44,6 +46,7 @@ class YtdlpVideo {
       thumbnail: (map['thumbnail'] ?? '').toString(),
       webpageUrl: (map['webpageUrl'] ?? '').toString(),
       streamUrl: (map['url'] ?? '').toString(),
+      audioUrl: (map['audioUrl'] ?? '').toString(),
       ext: (map['ext'] ?? 'mp4').toString(),
       filesize: (map['filesize'] as num?)?.toInt() ?? 0,
       ageLimit: (map['ageLimit'] as num?)?.toInt() ?? 0,
@@ -128,6 +131,14 @@ class YtdlpService {
       throw StateError('yt-dlp returned nothing for $url');
     }
     return YtdlpVideo.fromMap(map);
+  }
+
+  /// Runs a matrix of yt-dlp attempts on the device and returns the full
+  /// report: version, update status, JavaScript runtime and every attempt's
+  /// stderr, so a failure can be read instead of guessed.
+  Future<String> probe(String url) async {
+    final String? value = await _channel.invokeMethod<String>('probe', <String, dynamic>{'url': url});
+    return value ?? '';
   }
 
   Future<List<YtdlpVideo>> search(String query, {int limit = 20}) async {

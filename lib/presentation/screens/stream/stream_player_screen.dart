@@ -28,6 +28,8 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   VideoPlayerController? _controller;
   String _status = 'Resolving stream…';
   String? _error;
+  String _errorDetails = '';
+  bool _audioMissing = false;
   bool _audioOnly = false;
   StreamSubscription<YtdlpProgress>? _progressSub;
   double _downloadPercent = -1;
@@ -104,6 +106,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     setState(() {
       _status = 'Resolving stream…';
       _error = null;
+      _errorDetails = '';
     });
     try {
       await ContentFilter.instance.load();
@@ -115,8 +118,15 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       final YtdlpVideo resolved =
           await _service.extract(widget.video.webpageUrl, audioOnly: _audioOnly);
       if (resolved.streamUrl.isEmpty) {
-        setState(() => _error = 'yt-dlp did not return a playable stream.');
+        setState(() {
+          _error = 'yt-dlp did not return a playable stream.';
+          _errorDetails = 'yt-dlp returned no stream URL for ${widget.video.webpageUrl}';
+        });
         return;
+      }
+      if (resolved.audioUrl.isNotEmpty) {
+        // Video-only stream: play it, but say so instead of pretending it has sound.
+        _audioMissing = true;
       }
       await _controller?.dispose();
       final VideoPlayerController controller =
@@ -133,8 +143,60 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         _status = resolved.title.isEmpty ? widget.video.title : resolved.title;
       });
     } catch (error) {
-      setState(() => _error = error.toString());
+      setState(() {
+        _error = 'Could not resolve this link.';
+        _errorDetails = error.toString();
+      });
     }
+  }
+
+  Future<void> _diagnose() async {
+    setState(() {
+      _status = 'Running diagnostics, this takes a minute…';
+      _errorDetails = '';
+    });
+    String report;
+    try {
+      report = await _service.probe(widget.video.webpageUrl);
+    } catch (error) {
+      report = 'diagnostics failed: $error';
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _status = widget.video.title;
+      _errorDetails = report;
+    });
+    await _showReport('yt-dlp diagnostics', report);
+  }
+
+  Future<void> _showReport(String title, String body) {
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: SelectableText(body, style: const TextStyle(fontSize: 12)),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: body));
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Copied. Paste it anywhere to send it.')),
+              );
+            },
+            child: const Text('Copy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _onTick() {
@@ -196,9 +258,37 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _error!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      if (_errorDetails.isNotEmpty)
+                        OutlinedButton(
+                          onPressed: () => _showReport('yt-dlp details', _errorDetails),
+                          child: const Text('Show details'),
+                        ),
+                      OutlinedButton(
+                        onPressed: _diagnose,
+                        child: const Text('Run diagnostics'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          if (_audioMissing)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                'This stream is video only, so there is no sound. Download it to get the full file.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           if (controller != null && controller.value.isInitialized)

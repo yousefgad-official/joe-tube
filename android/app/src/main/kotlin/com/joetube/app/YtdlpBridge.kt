@@ -41,6 +41,9 @@ class YtdlpBridge(private val context: Context) :
     private var sink: EventChannel.EventSink? = null
     private var initialized = false
     private var ready = false
+    private var quickjsPath: String? = null
+    private var quickjsScanned = false
+    private var lastUpdate: String = "unknown"
 
     /**
      * Initialise and self-update exactly once, and hold every other call until
@@ -58,9 +61,11 @@ class YtdlpBridge(private val context: Context) :
             initialized = true
             Log.i(TAG, "yt-dlp initialised")
             Log.i(TAG, "UPDATE bundled=${safeVersion()}")
-            Log.i(TAG, "UPDATE result=${updateYtdlp()}")
+            lastUpdate = updateYtdlp()
+            Log.i(TAG, "UPDATE result=$lastUpdate")
             Log.i(TAG, "UPDATE now=${safeVersion()}")
             Log.i(TAG, "FFMPEG init=${initFfmpeg()}")
+            Log.i(TAG, "JS verify=${verifyJs()}")
         }
         ready = true
     }
@@ -123,6 +128,27 @@ class YtdlpBridge(private val context: Context) :
         return "failed: no usable UpdateChannel member"
     }
 
+    /** Disable the bundled QuickJS if yt-dlp refuses the runtime flag. */
+    private fun verifyJs(): String {
+        val path = quickjs() ?: return "none"
+        return try {
+            val request = YoutubeDLRequest("")
+            request.addOption("--no-warnings")
+            request.addOption("--js-runtimes", "quickjs:$path")
+            request.addOption("--version")
+            val response = YoutubeDL.getInstance().execute(request)
+            if (response.exitCode == 0) {
+                "ok"
+            } else {
+                quickjsPath = null
+                "disabled exit=${response.exitCode}"
+            }
+        } catch (t: Throwable) {
+            quickjsPath = null
+            "disabled ${t.message?.take(140)}"
+        }
+    }
+
     /** Timed checks logged on every launch, so a device log alone is evidence. */
     fun diagnose() {
         Thread {
@@ -181,6 +207,21 @@ class YtdlpBridge(private val context: Context) :
                     ok(result, versionRaw())
                 } catch (t: Throwable) {
                     fail(result, t)
+                }
+            }
+
+            "probe" -> {
+                val url = call.argument<String>("url")
+                if (url.isNullOrBlank()) {
+                    result.error("bad_args", "url is required", null)
+                    return
+                }
+                pool.execute {
+                    try {
+                        ok(result, probe(url))
+                    } catch (t: Throwable) {
+                        fail(result, t)
+                    }
                 }
             }
 
@@ -288,22 +329,217 @@ class YtdlpBridge(private val context: Context) :
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
         request.addOption("--no-warnings")
-        request.addOption("-f", if (audioOnly) AUDIO_SELECTOR else VIDEO_SELECTOR)
+        quickjs()?.let { request.addOption("--js-runtimes", "quickjs:$it") }
+        if (audioOnly) {
+            request.addOption("-f", AUDIO_SELECTOR)
+        }
+        return request
+    }
+
+    /**
+     * yt-dlp 2026 needs a JavaScript runtime to solve YouTube's player JS.
+     * youtubedl-android ships QuickJS as libqjs.so inside its python package.
+     */
+    private fun quickjs(): String? {
+        if (quickjsScanned) {
+            return quickjsPath
+        }
+        quickjsScanned = true
+        val roots = listOfNotNull(context.noBackupFilesDir, context.filesDir)
+        for (root in roots) {
+            val hit = findFile(root, "libqjs.so", 6)
+            if (hit != null) {
+                quickjsPath = hit.absolutePath
+                Log.i(TAG, "JS quickjs=${hit.absolutePath}")
+                return quickjsPath
+            }
+        }
+        Log.i(TAG, "JS quickjs=not found")
+        return null
+    }
+
+    private fun findFile(dir: File, name: String, depth: Int): File? {
+        if (depth < 0 || !dir.isDirectory) {
+            return null
+        }
+        val direct = File(dir, name)
+        if (direct.isFile) {
+            return direct
+        }
+        for (child in dir.listFiles() ?: emptyArray<File>()) {
+            if (child.isDirectory) {
+                val hit = findFile(child, name, depth - 1)
+                if (hit != null) {
+                    return hit
+                }
+            }
+        }
+        return null
+    }
+
+    private data class Attempt(val label: String, val format: String?, val clients: String?)
+
+    private fun attemptsFor(audioOnly: Boolean): List<Attempt> {
+        val clients = listOf<String?>(
+            null,
+            "tv_samsung,visionos,mweb,android,ios",
+        )
+        val formats = if (audioOnly) {
+            listOf(AUDIO_SELECTOR)
+        } else {
+            listOf("b[ext=mp4]/b", VIDEO_SELECTOR)
+        }
+        val rows = mutableListOf<Attempt>()
+        for (client in clients) {
+            for (format in formats) {
+                rows.add(Attempt("format=$format clients=${client ?: "default"}", format, client))
+            }
+        }
+        rows.add(Attempt("all formats", null, null))
+        rows.add(Attempt("all formats clients=tv_samsung,visionos,mweb,android,ios", null,
+            "tv_samsung,visionos,mweb,android,ios"))
+        return rows
+    }
+
+    private fun requestFor(url: String, attempt: Attempt, audioOnly: Boolean): YoutubeDLRequest {
+        val request = baseRequest(url, audioOnly)
+        attempt.format?.let { request.addOption("-f", it) }
+        attempt.clients?.let {
+            request.addOption("--extractor-args", "youtube:player_client=$it")
+        }
+        request.addOption("-J")
         return request
     }
 
     private fun extract(url: String, audioOnly: Boolean): Map<String, Any?> {
         initOnce()
-        val request = baseRequest(url, audioOnly)
-        request.addOption("-J")
-        val startedAt = System.currentTimeMillis()
-        val response = YoutubeDL.getInstance().execute(request)
-        logResponse("extract:$url", response, startedAt)
-        val raw = response.out?.trim()
-        if (raw.isNullOrEmpty()) {
-            throw IllegalStateException("yt-dlp returned no data (exit ${response.exitCode}): ${response.err?.take(400)}")
+        val report = StringBuilder()
+        report.append("yt-dlp ").append(safeVersion()).append('\n')
+        report.append("update=").append(lastUpdate).append('\n')
+        report.append("js=").append(quickjs() ?: "none").append("\n\n")
+        var lastError = "no attempt ran"
+        for (attempt in attemptsFor(audioOnly)) {
+            val request = requestFor(url, attempt, audioOnly)
+            val startedAt = System.currentTimeMillis()
+            var raw = ""
+            var exit = -1
+            try {
+                val response = YoutubeDL.getInstance().execute(request)
+                exit = response.exitCode
+                raw = response.out?.trim().orEmpty()
+                if (exit != 0 || raw.isEmpty()) {
+                    val err = (response.err ?: "").trim()
+                    report.append("--- ").append(attempt.label).append(" exit=").append(exit)
+                        .append("\n").append(err.take(1500)).append("\n\n")
+                    lastError = err.take(600).ifEmpty { "exit=$exit with no output" }
+                    continue
+                }
+            } catch (t: Throwable) {
+                report.append("--- ").append(attempt.label).append(" threw: ")
+                    .append(t.message?.take(1500)).append("\n\n")
+                lastError = t.message ?: t.javaClass.simpleName
+                continue
+            }
+            val info = try {
+                JSONObject(raw)
+            } catch (t: Throwable) {
+                report.append("--- ").append(attempt.label).append(" unparseable json\n\n")
+                lastError = "unparseable yt-dlp output"
+                continue
+            }
+            val picked = pickStreams(info, audioOnly)
+            if (picked == null) {
+                val formatCount = info.optJSONArray("formats")?.length() ?: 0
+                report.append("--- ").append(attempt.label)
+                    .append(" exit=0 but no stream url (formats=").append(formatCount).append(")\n\n")
+                lastError = "no playable format in yt-dlp output (formats=$formatCount)"
+                continue
+            }
+            Log.i(TAG, "EXTRACT ok attempt=${attempt.label} ms=${System.currentTimeMillis() - startedAt}")
+            report.append("--- ").append(attempt.label).append(" OK\n")
+            return videoMap(info, picked.first, picked.second, url) + ("diagnostics" to report.toString())
         }
-        val info = JSONObject(raw)
+        Log.e(TAG, "EXTRACT failed for $url")
+        throw IllegalStateException("$lastError\n\n$report")
+    }
+
+    /** Returns the playable video URL and, when the format is video-only, an audio URL. */
+    private fun pickStreams(info: JSONObject, audioOnly: Boolean): Pair<String, String>? {
+        val direct = info.optString("url")
+        if (direct.isNotEmpty()) {
+            return Pair(direct, "")
+        }
+        val requested = info.optJSONArray("requested_formats")
+        if (requested != null && requested.length() > 0) {
+            var video = ""
+            var audio = ""
+            for (i in 0 until requested.length()) {
+                val f = requested.optJSONObject(i) ?: continue
+                val u = f.optString("url")
+                if (u.isEmpty()) {
+                    continue
+                }
+                val hasVideo = f.optString("vcodec", "none") != "none"
+                if (hasVideo && video.isEmpty()) {
+                    video = u
+                } else if (!hasVideo && audio.isEmpty()) {
+                    audio = u
+                }
+            }
+            if (video.isNotEmpty()) {
+                return Pair(video, audio)
+            }
+            if (audio.isNotEmpty() && audioOnly) {
+                return Pair(audio, "")
+            }
+        }
+        val formats = info.optJSONArray("formats") ?: return null
+        var bestMuxed = ""
+        var bestMuxedScore = -1
+        var bestVideo = ""
+        var bestVideoScore = -1
+        var bestAudio = ""
+        var bestAudioScore = -1
+        for (i in 0 until formats.length()) {
+            val f = formats.optJSONObject(i) ?: continue
+            val u = f.optString("url")
+            if (u.isEmpty()) {
+                continue
+            }
+            val hasVideo = f.optString("vcodec", "none") != "none"
+            val hasAudio = f.optString("acodec", "none") != "none"
+            val height = f.optInt("height", 0)
+            val tbr = f.optDouble("tbr", 0.0).toInt()
+            if (hasVideo && hasAudio) {
+                if (height > bestMuxedScore) {
+                    bestMuxedScore = height
+                    bestMuxed = u
+                }
+            } else if (hasVideo) {
+                if (height > bestVideoScore) {
+                    bestVideoScore = height
+                    bestVideo = u
+                }
+            } else if (hasAudio) {
+                if (tbr > bestAudioScore) {
+                    bestAudioScore = tbr
+                    bestAudio = u
+                }
+            }
+        }
+        if (audioOnly) {
+            return if (bestAudio.isNotEmpty()) Pair(bestAudio, "") else null
+        }
+        if (bestMuxed.isNotEmpty()) {
+            return Pair(bestMuxed, "")
+        }
+        if (bestVideo.isNotEmpty()) {
+            return Pair(bestVideo, bestAudio)
+        }
+        return null
+    }
+
+    private fun videoMap(info: JSONObject, streamUrl: String, audioUrl: String, url: String): Map<String, Any?> {
         val thumbnails = info.optJSONArray("thumbnails")
         val thumbnail = info.optString("thumbnail").ifEmpty {
             if (thumbnails != null && thumbnails.length() > 0) {
@@ -313,7 +549,8 @@ class YtdlpBridge(private val context: Context) :
             }
         }
         return mapOf(
-            "url" to info.optString("url"),
+            "url" to streamUrl,
+            "audioUrl" to audioUrl,
             "id" to info.optString("id"),
             "title" to info.optString("title"),
             "uploader" to info.optString("uploader", info.optString("channel")),
@@ -326,6 +563,41 @@ class YtdlpBridge(private val context: Context) :
             "webpageUrl" to info.optString("webpage_url", url),
             "description" to info.optString("description").take(600),
         )
+    }
+
+    /** Full report for the on-device diagnostics screen. */
+    private fun probe(url: String): String {
+        initOnce()
+        val report = StringBuilder()
+        report.append("version=").append(safeVersion()).append('\n')
+        report.append("update=").append(lastUpdate).append('\n')
+        report.append("js=").append(quickjs() ?: "none").append('\n')
+        report.append("url=").append(url).append("\n\n")
+        for (attempt in attemptsFor(false)) {
+            val request = requestFor(url, attempt, false)
+            val startedAt = System.currentTimeMillis()
+            try {
+                val response = YoutubeDL.getInstance().execute(request)
+                val out = response.out?.trim().orEmpty()
+                val picked = if (out.startsWith("{")) pickStreams(JSONObject(out), false) else null
+                report.append("=== ").append(attempt.label)
+                    .append(" exit=").append(response.exitCode)
+                    .append(" ms=").append(System.currentTimeMillis() - startedAt)
+                    .append(" stream=").append(if (picked == null) "no" else "yes").append('\n')
+                val err = (response.err ?: "").trim()
+                if (err.isNotEmpty()) {
+                    report.append(err.take(1200)).append('\n')
+                }
+                if (picked == null && out.isNotEmpty()) {
+                    report.append("stdout=").append(out.take(400)).append('\n')
+                }
+            } catch (t: Throwable) {
+                report.append("=== ").append(attempt.label).append(" threw: ")
+                    .append(t.message?.take(800)).append('\n')
+            }
+            report.append('\n')
+        }
+        return report.toString()
     }
 
     private fun search(query: String, limit: Int): List<Map<String, Any?>> {
