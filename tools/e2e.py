@@ -140,7 +140,10 @@ def main():
     else:
         print('[step] no download node; tapping the app-bar slot that holds it')
         download = [{'bounds': '[268,24][302,66]'}]
-    adb('shell', 'screenrecord', '--time-limit', '90', '--size', '480x854', '/sdcard/download.mp4')
+    adb('shell', 'rm', '-f', '/sdcard/download.mp4')
+    subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '120', '--bit-rate', '4000000',
+                      '--size', '540x960', '/sdcard/download.mp4'])
+    print('[step] screen recording started')
     time.sleep(2)
     tap(download[0]['bounds'])
     started = False
