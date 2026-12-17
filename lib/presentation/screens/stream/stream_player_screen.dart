@@ -11,6 +11,7 @@ import '../../../core/filter/content_filter.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
+import '../../../core/utils/formatters.dart';
 
 /// Resolves a video through yt-dlp and plays the direct stream with ExoPlayer
 /// (video_player). No WebView, no embedded site player, no ads.
@@ -454,7 +455,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                         },
                       ),
                       Text(
-                        '${_clock(controller.value.position)} / ${_clock(controller.value.duration)}',
+                        '${Formatters.duration(controller.value.position)} / ${Formatters.duration(controller.value.duration)}',
                       ),
                     ],
                   ),
@@ -474,13 +475,4 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     );
   }
 
-  String _clock(Duration d) {
-    final int minutes = d.inMinutes.remainder(60);
-    final int seconds = d.inSeconds.remainder(60).abs();
-    final String tail = seconds.toString().padLeft(2, '0');
-    if (d.inHours > 0) {
-      return '${d.inHours}:${minutes.toString().padLeft(2, '0')}:$tail';
-    }
-    return '$minutes:$tail';
-  }
 }

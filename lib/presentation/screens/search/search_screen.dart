@@ -8,6 +8,7 @@ import '../../providers/feed_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/empty_state.dart';
+import '../../../core/utils/formatters.dart';
 
 /// Searches YouTube through yt-dlp and shows the rows as they arrive: the first
 /// few land while the rest are still coming, so the screen is never blank for
@@ -56,12 +57,6 @@ class _SearchScreenState extends State<SearchScreen> {
     // Not awaited on purpose: the provider notifies after the first rows land
     // and again when the rest arrive.
     context.read<FeedProvider>().searchRemote(trimmed);
-  }
-
-  static String _duration(double seconds) {
-    final int total = seconds.round();
-    final String minutes = (total ~/ 60).toString();
-    return '$minutes:${(total % 60).toString().padLeft(2, '0')}';
   }
 
   static bool _hasArabic(String value) => RegExp(r'[\u0600-\u06FF]').hasMatch(value);
@@ -152,7 +147,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     final String uploader = _hasArabic(video.uploader) ? video.uploader.trim() : '';
                     final String meta = <String>[
                       if (uploader.isNotEmpty) uploader,
-                      if (video.durationSeconds > 0) _duration(video.durationSeconds),
+                      if (video.durationSeconds > 0) Formatters.duration(Duration(seconds: video.durationSeconds.round())),
                     ].join(' · ');
                     return ListTile(
                       leading: allowThumbnails && video.thumbnail.isNotEmpty

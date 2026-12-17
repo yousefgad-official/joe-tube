@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../domain/entities/media_item.dart';
 import '../../providers/player_provider.dart';
+import '../../../core/utils/formatters.dart';
 
 /// The one player surface for anything started from the library, search, the
 /// downloads list or a playlist. It renders whatever [PlayerProvider] is
@@ -149,13 +150,6 @@ class _Controls extends StatelessWidget {
   final MediaItem item;
   final AppLocalizations l10n;
 
-  static String _clock(Duration value) {
-    final int total = value.inSeconds;
-    final String minutes = (total ~/ 60).toString();
-    final String seconds = (total % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
-
   @override
   Widget build(BuildContext context) {
     final double max = player.duration.inMilliseconds.toDouble();
@@ -176,8 +170,8 @@ class _Controls extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(_clock(player.position)),
-            Text(_clock(player.duration)),
+            Text(Formatters.duration(player.position)),
+            Text(Formatters.duration(player.duration)),
           ],
         ),
         const SizedBox(height: 4),

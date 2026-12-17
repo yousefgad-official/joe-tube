@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
+import '../../../core/utils/formatters.dart';
 
 /// Reels: the short vertical videos, one per page, swiped between like a feed.
 /// Tapping one opens the same player everything else uses, so there is only one
@@ -110,7 +111,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                     Text(
                       <String>[
                         if (video.uploader.isNotEmpty) video.uploader,
-                        if (video.durationSeconds > 0) _duration(video.duration),
+                        if (video.durationSeconds > 0) Formatters.duration(video.duration),
                       ].join(' · '),
                       style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
@@ -124,9 +125,4 @@ class _ReelsScreenState extends State<ReelsScreen> {
     );
   }
 
-  String _duration(Duration d) {
-    final int minutes = d.inMinutes.remainder(60);
-    final int seconds = d.inSeconds.remainder(60).abs();
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
 }

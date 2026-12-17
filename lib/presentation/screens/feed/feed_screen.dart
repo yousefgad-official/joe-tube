@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
+import '../../../core/utils/formatters.dart';
 
 /// Home feed: a search box, a few starting points, and the results as cards.
 /// This is the app's front door now, not a URL field.
@@ -172,7 +173,7 @@ class _FeedScreenState extends State<FeedScreen> {
                         subtitle: Text(
                           <String>[
                             if (_sourceLabel(video.uploader).isNotEmpty) _sourceLabel(video.uploader),
-                            if (video.durationSeconds > 0) _duration(video.duration),
+                            if (video.durationSeconds > 0) Formatters.duration(video.duration),
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -222,13 +223,4 @@ class _FeedScreenState extends State<FeedScreen> {
     return '';
   }
 
-  String _duration(Duration d) {
-    final int minutes = d.inMinutes.remainder(60);
-    final int seconds = d.inSeconds.remainder(60).abs();
-    final String tail = seconds.toString().padLeft(2, '0');
-    if (d.inHours > 0) {
-      return '${d.inHours}:${minutes.toString().padLeft(2, '0')}:$tail';
-    }
-    return '$minutes:$tail';
-  }
 }

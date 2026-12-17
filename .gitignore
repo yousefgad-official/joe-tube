@@ -19,3 +19,10 @@ apktest/
 e2e*/
 spike-ev/
 *.log
+
+# Evidence bundles and build output never belong in the source tree
+*.zip
+/build/
+node_modules/
+*.db
+*.apk
