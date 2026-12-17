@@ -18,9 +18,13 @@ import 'presentation/providers/storage_provider.dart';
 import 'presentation/shell/app_shell.dart';
 
 class JoeTubeApp extends StatelessWidget {
-  const JoeTubeApp({super.key, required this.services});
+  const JoeTubeApp({super.key, required this.services, this.feedProvider});
 
   final AppServices services;
+
+  /// Lets a widget test supply a feed provider that never touches the network,
+  /// so booting the app in a test does not spawn yt-dlp.
+  final FeedProvider Function()? feedProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,7 @@ class JoeTubeApp extends StatelessWidget {
         ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider(services)),
         ChangeNotifierProvider<PlaylistProvider>(create: (_) => PlaylistProvider(services)),
         ChangeNotifierProvider<DownloadProvider>(create: (_) => DownloadProvider(services)),
-        ChangeNotifierProvider<FeedProvider>(create: (_) => FeedProvider()),
+        ChangeNotifierProvider<FeedProvider>(create: (_) => (feedProvider ?? FeedProvider.new)()),
         ChangeNotifierProvider<StorageProvider>(create: (_) => StorageProvider(services)),
         ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(services)),
         ChangeNotifierProxyProvider2<SettingsProvider, LibraryProvider, PlayerProvider>(

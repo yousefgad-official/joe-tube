@@ -6,6 +6,8 @@ import 'package:joetube/app.dart';
 import 'package:joetube/app_services.dart';
 import 'package:joetube/data/database/app_database.dart';
 import 'package:joetube/data/platform/app_paths.dart';
+import 'package:joetube/data/ytdlp/ytdlp_service.dart';
+import 'package:joetube/presentation/providers/feed_provider.dart';
 import 'package:joetube/presentation/providers/download_provider.dart';
 import 'package:joetube/presentation/providers/library_provider.dart';
 import 'package:joetube/presentation/providers/settings_provider.dart';
@@ -17,6 +19,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// Boots the real application graph (providers, theme, localisation, shell)
 /// against an in-memory database: the closest thing to "does the app start"
 /// that runs without a device.
+/// No network, no yt-dlp process: the home feed returns nothing in tests.
+class _OfflineYtdlp extends YtdlpService {
+  @override
+  Future<List<YtdlpVideo>> search(String query, {int limit = 20}) async => <YtdlpVideo>[];
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(sqfliteFfiInit);
@@ -42,7 +50,7 @@ void main() {
   /// initState - finish before the frame is inspected.
   Future<void> boot(WidgetTester tester) async {
     await tester.runAsync(() async {
-      await tester.pumpWidget(JoeTubeApp(services: services));
+      await tester.pumpWidget(JoeTubeApp(services: services, feedProvider: () => FeedProvider(service: _OfflineYtdlp())));
       await Future<void>.delayed(const Duration(milliseconds: 400));
     });
     await tester.pump();

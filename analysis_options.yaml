@@ -6,6 +6,11 @@ analyzer:
     strict-raw-types: true
   errors:
     invalid_annotation_target: ignore
+    # 2026-12-17: Flutter is moving Material out of the SDK into package
+    # material_ui. The migration is prepared on the sdk/material-ui branch; until
+    # it lands, this one rule is exempt so every other analyzer finding still
+    # fails the build. Remove this line when that branch is merged.
+    deprecated_member_use: ignore
   exclude:
     - build/**
     - android/**
