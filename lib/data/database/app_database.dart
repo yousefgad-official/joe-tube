@@ -30,12 +30,27 @@ class AppDatabase {
   Database? _db;
   bool _initialised = false;
 
+  /// In-flight open. Two callers that arrive before the first open finishes
+  /// must share it: two concurrent openDatabase calls on the same file make
+  /// sqflite fail with "database is locked (code 5 SQLITE_BUSY)" on Android.
+  Future<Database>? _opening;
+
   Future<Database> get database async {
     final Database? existing = _db;
     if (existing != null && existing.isOpen) {
       return existing;
     }
-    return _open();
+    final Future<Database>? inFlight = _opening;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final Future<Database> pending = _open();
+    _opening = pending;
+    try {
+      return await pending;
+    } finally {
+      _opening = null;
+    }
   }
 
   Future<void> init() async {
