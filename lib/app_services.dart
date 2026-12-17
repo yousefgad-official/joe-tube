@@ -14,7 +14,6 @@ import 'data/repositories/sqlite_local_media_repository.dart';
 import 'data/repositories/sqlite_media_repository.dart';
 import 'data/repositories/sqlite_playlist_repository.dart';
 import 'data/repositories/sqlite_settings_repository.dart';
-import 'data/youtube/youtube_client.dart';
 import 'data/youtube/youtube_playback.dart';
 import 'domain/repositories/backup_repository.dart';
 import 'domain/repositories/download_repository.dart';
@@ -42,7 +41,6 @@ class AppServices {
     DownloadEngine? downloadEngine,
     MediaImportService? importService,
     SourceResolver? sourceResolver,
-    YoutubeClient? youtubeClient,
     AudioExtractor? audioExtractor,
     NotificationService? notificationService,
     DiskInfo? diskInfo,
@@ -75,7 +73,6 @@ class AppServices {
           localMediaRepository: this.localMediaRepository,
         );
     this.sourceResolver = sourceResolver ?? SourceResolver();
-    this.youtubeClient = youtubeClient ?? YoutubeClient();
     this.audioExtractor = audioExtractor ?? AudioExtractor.create();
     this.youtubePlayback = youtubePlayback ?? const YoutubePlayback();
     this.downloadEngine = downloadEngine ??
@@ -99,7 +96,6 @@ class AppServices {
   late final DownloadEngine downloadEngine;
   late final MediaImportService importService;
   late final SourceResolver sourceResolver;
-  late final YoutubeClient youtubeClient;
   late final AudioExtractor audioExtractor;
   late final NotificationService notificationService;
   late final DiskInfo diskInfo;

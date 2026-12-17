@@ -110,13 +110,6 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setSearchYoutube(bool value) => _update(_settings.copyWith(searchYoutube: value));
 
-  Future<bool> saveYoutubeKey(String key) async {
-    final bool saved = await _services.youtubeClient.saveApiKey(key);
-    if (saved) {
-      await _update(_settings.copyWith(hasYoutubeApiKey: key.trim().isNotEmpty));
-    }
-    return saved;
-  }
 
   Future<void> refreshExtractionCapability() async {
     _extraction = await _services.audioExtractor.capability();

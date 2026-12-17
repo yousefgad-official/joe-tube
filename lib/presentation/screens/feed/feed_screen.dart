@@ -5,6 +5,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/text_script.dart';
 
 /// Home feed: a search box, a few starting points, and the results as cards.
 /// This is the app's front door now, not a URL field.
@@ -215,7 +216,7 @@ class _FeedScreenState extends State<FeedScreen> {
         .split(RegExp(r'[-|•·–—]'))
         .map((String part) => part.trim())
         .where((String part) =>
-            part.isNotEmpty && RegExp(r'[\u0600-\u06FF]').hasMatch(part))
+            part.isNotEmpty && TextScript.hasArabic(part))
         .toList(growable: false);
     if (arabicParts.isNotEmpty) {
       return arabicParts.join(' ');

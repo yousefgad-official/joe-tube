@@ -9,6 +9,7 @@ import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/text_script.dart';
 
 /// Searches YouTube through yt-dlp and shows the rows as they arrive: the first
 /// few land while the rest are still coming, so the screen is never blank for
@@ -58,8 +59,6 @@ class _SearchScreenState extends State<SearchScreen> {
     // and again when the rest arrive.
     context.read<FeedProvider>().searchRemote(trimmed);
   }
-
-  static bool _hasArabic(String value) => RegExp(r'[\u0600-\u06FF]').hasMatch(value);
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +143,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   itemCount: feed.searchItems.length,
                   itemBuilder: (BuildContext context, int index) {
                     final YtdlpVideo video = feed.searchItems[index];
-                    final String uploader = _hasArabic(video.uploader) ? video.uploader.trim() : '';
+                    final String uploader = TextScript.hasArabic(video.uploader) ? video.uploader.trim() : '';
                     final String meta = <String>[
                       if (uploader.isNotEmpty) uploader,
                       if (video.durationSeconds > 0) Formatters.duration(Duration(seconds: video.durationSeconds.round())),

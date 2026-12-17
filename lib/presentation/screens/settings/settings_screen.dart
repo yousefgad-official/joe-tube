@@ -287,20 +287,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: settings.settings.privateMode,
             onChanged: settings.setPrivateMode,
           ),
-          ListTile(
-            title: Text(l10n.t('settings.youtubeKey')),
-            subtitle: Text(l10n.t('settings.youtubeKeyBody')),
-            trailing: IconButton(
-              tooltip: l10n.t('settings.youtubeKey'),
-              icon: const Icon(Icons.key_outlined),
-              onPressed: () => _youtubeKeyDialog(context, settings, l10n),
-            ),
-          ),
           SwitchListTile(
             title: Text(l10n.t('explore.youtube')),
-            subtitle: Text(l10n.t('search.localOnly')),
+            subtitle: Text(l10n.t('settings.searchYoutubeBody')),
             value: settings.settings.searchYoutube,
-            onChanged: settings.settings.hasYoutubeApiKey ? settings.setSearchYoutube : null,
+            onChanged: settings.setSearchYoutube,
           ),
           ListTile(
             title: Text(l10n.t('settings.backup')),
@@ -430,50 +421,5 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _youtubeKeyDialog(
-    BuildContext context,
-    SettingsProvider settings,
-    AppLocalizations l10n,
-  ) async {
-    final AppServices services = context.read<AppServices>();
-    final String? existing = await services.youtubeClient.readApiKey();
-    final TextEditingController controller = TextEditingController(text: existing ?? '');
-    if (!context.mounted) {
-      return;
-    }
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: Text(l10n.t('settings.youtubeKey')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(l10n.t('settings.youtubeKeyBody'), style: Theme.of(ctx).textTheme.bodySmall),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              obscureText: true,
-              decoration: const InputDecoration(hintText: 'AIza...'),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.cancel'))),
-          FilledButton(
-            onPressed: () async {
-              final bool ok = await settings.saveYoutubeKey(controller.text);
-              if (ctx.mounted) {
-                Navigator.of(ctx).pop();
-              }
-              messenger.showSnackBar(
-                SnackBar(content: Text(ok ? l10n.t('settings.youtubeKeySaved') : l10n.t('msg.failed'))),
-              );
-            },
-            child: Text(l10n.t('common.save')),
-          ),
-        ],
-      ),
-    );
-  }
+
 }
