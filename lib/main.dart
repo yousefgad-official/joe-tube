@@ -14,14 +14,16 @@ Future<void> main() async {
 
   // Background audio on Android needs the media session registered before any
   // player is created. On desktop it is a no-op.
+  // Background audio must never take the app down with it: if the media
+  // browser cannot bind, the app still starts and plays in the foreground.
   try {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.joetube.app.channel.audio',
       androidNotificationChannelName: 'Joe Tube playback',
       androidNotificationOngoing: true,
     );
-  } catch (error) {
-    AppLogger.instance.warning('Background audio unavailable', error);
+  } catch (error, stack) {
+    AppLogger.instance.warning('Background audio unavailable: $error\n$stack');
   }
 
   final AppServices services = AppServices();

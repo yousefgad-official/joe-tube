@@ -11,6 +11,24 @@
         android:label="Joe Tube"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+    <!-- Background audio: the media browser service and the media button
+         receiver that just_audio_background binds to. Without these the
+         background player fails to connect and the app can crash on launch. -->
+    <service
+        android:name="com.ryanheise.audioservice.AudioService"
+        android:foregroundServiceType="mediaPlayback"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent-filter>
+    </service>
+    <receiver
+        android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+        </intent-filter>
+    </receiver>
         <activity
             android:name="com.joetube.app.MainActivity"
             android:supportsPictureInPicture="true"
