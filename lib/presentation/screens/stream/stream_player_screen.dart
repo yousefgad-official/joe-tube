@@ -176,13 +176,31 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     await _showReport('yt-dlp diagnostics', report);
   }
 
+  /// Build details stay out of the visible dialog but stay in the copied text,
+  /// so a paste still names the exact yt-dlp build being debugged.
+  static String _visibleReport(String body) {
+    return body
+        .split('\n')
+        .where((String line) =>
+            !line.startsWith('yt-dlp ') &&
+            !line.startsWith('version=') &&
+            !line.startsWith('update=') &&
+            !line.startsWith('js='))
+        .join('\n')
+        .trim();
+  }
+
   Future<void> _showReport(String title, String body) {
+    final String visible = _visibleReport(body);
     return showDialog<void>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
         title: Text(title),
         content: SingleChildScrollView(
-          child: SelectableText(body, style: const TextStyle(fontSize: 12)),
+          child: SelectableText(
+            visible.isEmpty ? body : visible,
+            style: const TextStyle(fontSize: 12),
+          ),
         ),
         actions: <Widget>[
           TextButton(

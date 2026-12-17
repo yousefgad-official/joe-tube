@@ -60,6 +60,23 @@ class ContentFilter {
     'محاضرة', 'تفسير', 'حديث', 'الكريم', 'الكريمه',
   ];
 
+  /// Uploaders known to publish Quran, tilawah and tafsir. A hit here is a
+  /// positive signal on its own, so a transliterated title from a trusted
+  /// channel still passes while an unknown uploader does not.
+  static const List<String> _trustedUploaders = <String>[
+    'مشاري العفاسي', 'مشاري راشد العفاسي', 'العفاسي',
+    'عبد الباسط عبد الصمد', 'عبدالباسط عبدالصمد',
+    'محمد صديق المنشاوي', 'المنشاوي',
+    'محمود خليل الحصري', 'الحصري',
+    'ماهر المعيقلي', 'المعيقلي',
+    'ياسر الدوسري', 'سعد الغامدي', 'أحمد العجمي', 'احمد العجمي',
+    'عبد الرحمن السديس', 'السديس', 'سعود الشريم', 'الشريم',
+    'خالد الجليل', 'فارس عباد', 'إسلام صبحي', 'اسلام صبحي',
+    'محمد اللحيدان', 'عبد الله بصفر', 'عبدالله بصفر',
+    'quran', 'qur’an', 'quran radio', 'al quran', 'zad al quran',
+    'islamic relief', 'bayyinah', 'qalam institute',
+  ];
+
   static final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
 
   final Set<String> _blocked = <String>{};
@@ -157,6 +174,12 @@ class ContentFilter {
     }
     for (final String token in _safeTokens) {
       if (text.contains(token)) {
+        return ContentVerdict.safe;
+      }
+    }
+    final String uploaderLower = uploader.toLowerCase();
+    for (final String trusted in _trustedUploaders) {
+      if (uploaderLower.contains(trusted)) {
         return ContentVerdict.safe;
       }
     }
