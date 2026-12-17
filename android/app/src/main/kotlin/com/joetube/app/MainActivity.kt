@@ -29,6 +29,8 @@ class MainActivity : FlutterActivity() {
         val ytdlp = YtdlpBridge(applicationContext)
         MethodChannel(messenger, YtdlpBridge.METHOD_CHANNEL).setMethodCallHandler(ytdlp)
         EventChannel(messenger, YtdlpBridge.EVENT_CHANNEL).setStreamHandler(ytdlp)
+        // Device-side diagnostics: every run logs what yt-dlp actually returns.
+        ytdlp.diagnose()
 
         MethodChannel(messenger, "$channelPrefix/pip").setMethodCallHandler { call, result ->
             if (call.method == "enter") {

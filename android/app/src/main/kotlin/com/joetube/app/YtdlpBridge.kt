@@ -45,6 +45,56 @@ class YtdlpBridge(private val context: Context) :
         Log.i(TAG, "yt-dlp initialised")
     }
 
+    private fun logResponse(label: String, response: com.yausername.youtubedl_android.YoutubeDLResponse, startedAt: Long) {
+        val ms = System.currentTimeMillis() - startedAt
+        val out = (response.out ?: "").trim()
+        val err = (response.err ?: "").trim()
+        Log.i(TAG, "RESULT $label exit=${response.exitCode} ms=$ms")
+        if (out.isNotEmpty()) {
+            Log.i(TAG, "STDOUT $label ${out.take(400).replace("\n", " | ")}")
+        }
+        if (err.isNotEmpty()) {
+            Log.i(TAG, "STDERR $label ${err.take(700).replace("\n", " | ")}")
+        }
+    }
+
+    /** Runs a few timed checks and logs everything, so a device log alone is enough evidence. */
+    fun diagnose() {
+        Thread {
+            try {
+                initOnce()
+                Log.i(TAG, "DIAG init ok")
+            } catch (t: Throwable) {
+                Log.e(TAG, "DIAG init failed: ${t.javaClass.simpleName}: ${t.message}", t)
+                return@Thread
+            }
+            val checks = listOf(
+                "version" to "",
+                "direct_mp4" to "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+                "youtube" to "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+            )
+            for ((label, url) in checks) {
+                try {
+                    val request = YoutubeDLRequest(url)
+                    when (label) {
+                        "version" -> request.addOption("--version")
+                        else -> {
+                            request.addOption("--no-playlist")
+                            request.addOption("-f", "best")
+                            request.addOption("-g")
+                        }
+                    }
+                    val startedAt = System.currentTimeMillis()
+                    val response = YoutubeDL.getInstance().execute(request)
+                    logResponse(label, response, startedAt)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "DIAG $label failed: ${t.javaClass.simpleName}: ${t.message}", t)
+                }
+            }
+            Log.i(TAG, "DIAG done")
+        }.start()
+    }
+
     private fun version(): String {
         initOnce()
         val request = YoutubeDLRequest("")
@@ -130,7 +180,9 @@ class YtdlpBridge(private val context: Context) :
         initOnce()
         val request = baseRequest(url, audioOnly)
         request.addOption("-J")
+        val startedAt = System.currentTimeMillis()
         val response = YoutubeDL.getInstance().execute(request)
+        logResponse("extract:$url", response, startedAt)
         val raw = response.out?.trim()
         if (raw.isNullOrEmpty()) {
             throw IllegalStateException("yt-dlp returned no data (exit ${response.exitCode}): ${response.err?.take(400)}")
@@ -164,7 +216,9 @@ class YtdlpBridge(private val context: Context) :
         request.addOption("--flat-playlist")
         request.addOption("--no-warnings")
         request.addOption("-J")
+        val startedAt = System.currentTimeMillis()
         val response = YoutubeDL.getInstance().execute(request)
+        logResponse("search:$query", response, startedAt)
         val raw = response.out?.trim()
         if (raw.isNullOrEmpty()) {
             throw IllegalStateException("yt-dlp search returned nothing (exit ${response.exitCode}): ${response.err?.take(400)}")
