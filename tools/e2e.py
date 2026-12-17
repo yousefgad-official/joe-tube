@@ -136,7 +136,8 @@ def main():
     shot('01_home')
     nodes('01_home')
     print('[step] opening Settings and scrolling to the credit line')
-    adb('shell', 'input', 'tap', '292', '592')
+    # The bottom bar is right-to-left, so Settings is the leftmost item.
+    adb('shell', 'input', 'tap', '32', '600')
     time.sleep(7)
     shot('01b_settings_top')
     nodes('01b_settings_top')
@@ -145,7 +146,7 @@ def main():
         time.sleep(1)
     shot('01c_settings_bottom')
     nodes('01c_settings_bottom')
-    adb('shell', 'input', 'tap', '32', '600')
+    adb('shell', 'input', 'tap', '288', '600')
     time.sleep(4)
     url = os.environ.get('DIRECT_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4')
     print(f'[step] opening {url} through a VIEW intent so the player is reached deterministically')
