@@ -52,8 +52,14 @@ void main() {
   testWidgets('the app boots, shows the shell and reaches Settings', (WidgetTester tester) async {
     await boot(tester);
 
-    expect(find.byType(BrandLogo), findsWidgets);
     expect(find.byType(NavigationBar), findsOneWidget);
+    // The brand mark lives in the drawer on a phone layout, so open it to see it
+    // rather than asserting on a widget that is not built until then.
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BrandLogo), findsWidgets);
+    Navigator.of(tester.element(find.byType(BrandLogo).first)).pop();
+    await tester.pump(const Duration(milliseconds: 400));
 
     final SettingsProvider settings = tester.element(find.byType(NavigationBar)).read<SettingsProvider>();
     expect(settings.settings.localeCode, 'ar');
