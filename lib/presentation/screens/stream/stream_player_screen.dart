@@ -138,7 +138,12 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     _resolve();
   }
 
+  /// Bumped on every resolve. A resolve that finishes after a newer one started
+  /// throws its result away instead of overwriting the screen.
+  int _resolveGeneration = 0;
+
   Future<void> _resolve() async {
+    final int generation = ++_resolveGeneration;
     if (!UrlGuard.isAllowed(widget.video.webpageUrl)) {
       setState(() {
         _error = 'الرابط ده مش لينك http أو https، فمش هنجرّب نشغّله.';
@@ -223,7 +228,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
           'size=${controller.value.size} duration=${controller.value.duration.inSeconds}s');
       controller.addListener(_onTick);
       await controller.play();
-      if (!mounted) {
+      if (!mounted || generation != _resolveGeneration) {
         await controller.dispose();
         return;
       }
@@ -237,7 +242,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       final bool timedOut = error is TimeoutException;
       // ignore: avoid_print
       print('JOETUBE_PERF resolve_fail ms=${watch.elapsedMilliseconds} bot=$botCheck timeout=$timedOut');
-      if (!mounted) {
+      if (!mounted || generation != _resolveGeneration) {
         return;
       }
       setState(() {
@@ -350,8 +355,10 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   void dispose() {
     _ticker?.cancel();
     _progressSub?.cancel();
-    _controller?.removeListener(_onTick);
-    _controller?.dispose();
+    final VideoPlayerController? controller = _controller;
+    _controller = null;
+    controller?.removeListener(_onTick);
+    controller?.dispose();
     super.dispose();
   }
 

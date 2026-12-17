@@ -169,6 +169,10 @@ class DownloadEngine {
   }
 
   Future<void> _execute(DownloadTask task) async {
+    // The newest state this run knows about. A failure must persist that state,
+    // not the snapshot from before the run, or the partial file and the bytes
+    // already on disk are forgotten and the retry starts a second file.
+    DownloadTask latest = task;
     try {
       final Directory dir = await _organizer.targetDirectory(task: task);
       // A task that already owns a partial file keeps writing to it, otherwise a
@@ -181,11 +185,13 @@ class DownloadEngine {
           ? File(existingPath)
           : await _organizer.uniqueFile(dir, task.title, task.container);
       DownloadTask working = task.copyWith(filePath: target.path, updatedAt: DateTime.now());
+      latest = working;
       await _repository.upsert(working);
       onChanged?.call(working);
 
       final bool isHls = working.url.toLowerCase().contains('.m3u8');
       working = isHls ? await _downloadHls(working, target) : await _downloadHttp(working, target);
+      latest = working;
       if (working.status == DownloadStatus.completed && onCompleted != null) {
         await onCompleted!(working);
       }
@@ -205,7 +211,7 @@ class DownloadEngine {
       }
     } catch (error) {
       AppLogger.instance.error('Download failed: ${task.id}', error);
-      final DownloadTask failed = task.copyWith(
+      final DownloadTask failed = latest.copyWith(
         status: DownloadStatus.failed,
         errorMessage: _describe(error),
         updatedAt: DateTime.now(),
