@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../data/ytdlp/ytdlp_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../providers/notification_provider.dart';
 import '../providers/player_provider.dart';
@@ -12,7 +13,9 @@ import '../screens/downloads/downloads_screen.dart';
 import '../screens/explore/explore_screen.dart';
 import '../screens/favorites/favorites_screen.dart';
 import '../screens/history/history_screen.dart';
+import '../screens/feed/feed_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/stream/stream_player_screen.dart';
 import '../screens/library/library_screen.dart';
 import '../screens/player/player_screen.dart';
 import '../screens/playlists/playlists_screen.dart';
@@ -108,12 +111,14 @@ class _AppShellState extends State<AppShell> {
       case 12:
         return const AboutScreen();
       default:
-        return HomeScreen(
-          onOpenDownloads: () => _go(_downloadsIndex),
-          onOpenLibrary: () => _go(5),
-          onOpenPlayer: () => _go(_playerIndex),
-        );
+        return FeedScreen(onOpenVideo: _openVideo);
     }
+  }
+
+  void _openVideo(YtdlpVideo video) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => StreamPlayerScreen(video: video)),
+    );
   }
 
   String _title(int index, AppLocalizations l10n) => l10n.t(_destinations[index].labelKey);

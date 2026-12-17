@@ -8,6 +8,7 @@ import 'core/constants/app_constants.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/providers/download_provider.dart';
+import 'presentation/providers/feed_provider.dart';
 import 'presentation/providers/library_provider.dart';
 import 'presentation/providers/notification_provider.dart';
 import 'presentation/providers/player_provider.dart';
@@ -32,6 +33,7 @@ class JoeTubeApp extends StatelessWidget {
         ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider(services)),
         ChangeNotifierProvider<PlaylistProvider>(create: (_) => PlaylistProvider(services)),
         ChangeNotifierProvider<DownloadProvider>(create: (_) => DownloadProvider(services)),
+        ChangeNotifierProvider<FeedProvider>(create: (_) => FeedProvider()),
         ChangeNotifierProvider<StorageProvider>(create: (_) => StorageProvider(services)),
         ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(services)),
         ChangeNotifierProxyProvider2<SettingsProvider, LibraryProvider, PlayerProvider>(
