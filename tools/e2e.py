@@ -104,7 +104,12 @@ def main():
     shot('01_feed_start')
 
     def has_items(rows):
-        return [r for r in rows if r['clickable'] and len(r['text']) > 12]
+        # Flutter merges a ListTile into one semantics node on most builds, but
+        # not always: accept any node that carries a long text and tap it.
+        clickable = [r for r in rows if r['clickable'] and len(r['text']) > 12]
+        if clickable:
+            return clickable
+        return [r for r in rows if len(r['text']) > 20]
 
     items, _ = wait_for(has_items, timeout=300, step=15, label='01_feed')
     shot('01_feed')

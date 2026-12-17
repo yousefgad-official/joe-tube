@@ -43,6 +43,33 @@ class YtdlpBridge(private val context: Context) :
         YoutubeDL.getInstance().init(context)
         initialized = true
         Log.i(TAG, "yt-dlp initialised")
+        // The bundled yt-dlp ages quickly and YouTube rejects old builds. Update
+        // it once per process; done through reflection so a library API change
+        // cannot break the build.
+        Log.i(TAG, "UPDATE bundled version=${runCatching { versionRaw() }.getOrElse { "unknown: ${it.message}" }}")
+        val status = updateYtdlp()
+        Log.i(TAG, "UPDATE result=$status")
+        Log.i(TAG, "UPDATE version now=${runCatching { versionRaw() }.getOrElse { "unknown: ${it.message}" }}")
+    }
+
+    private fun versionRaw(): String {
+        val request = YoutubeDLRequest("")
+        request.addOption("--version")
+        return YoutubeDL.getInstance().execute(request).out?.trim() ?: ""
+    }
+
+    private fun updateYtdlp(): String {
+        return try {
+            val clazz = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
+            val instance = clazz.getMethod("getInstance").invoke(null)
+            val channelClass = Class.forName("com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel")
+            @Suppress("UNCHECKED_CAST")
+            val stable = java.lang.Enum.valueOf(channelClass as Class<out Enum<*>>, "STABLE")
+            val method = clazz.getMethod("updateYoutubeDL", Context::class.java, channelClass)
+            method.invoke(instance, context, stable)?.toString() ?: "null"
+        } catch (t: Throwable) {
+            "failed: ${t.javaClass.simpleName}: ${t.message}"
+        }
     }
 
     private fun logResponse(label: String, response: com.yausername.youtubedl_android.YoutubeDLResponse, startedAt: Long) {
