@@ -12,31 +12,53 @@ class FeedProvider extends ChangeNotifier {
 
   final YtdlpService _service;
 
+  /// The home surface is Quran content, always. Nothing else is ever
+  /// suggested, and nothing is recommended that the user did not ask for.
+  static const String quranHomeQuery = 'تلاوة القرآن الكريم';
+
   List<YtdlpVideo> _items = const <YtdlpVideo>[];
   bool _loading = false;
   String? _error;
   String _query = '';
+  bool _home = true;
 
   List<YtdlpVideo> get items => _items;
   bool get loading => _loading;
   String? get error => _error;
   String get query => _query;
+  bool get isHome => _home;
 
-  Future<void> search(String query) async {
+  /// Home is always Quran: one fixed Arabic query, no trending, no picks.
+  Future<void> loadHome() => _run(quranHomeQuery, home: true);
+
+  Future<void> search(String query) => _run(query, home: false);
+
+  Future<void> _run(String query, {required bool home}) async {
     final String trimmed = query.trim();
     if (trimmed.isEmpty) {
       return;
     }
+    _home = home;
     _query = trimmed;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       await ContentFilter.instance.load();
-      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
+      final List<YtdlpVideo> results = await _service.search(trimmed, limit: 20);
+      // Fail closed: only results the filter can positively vouch for survive.
+      // On the home surface the title also has to be Arabic, so no foreign
+      // material can leak into the Quran rows.
       _items = results
-          .where((YtdlpVideo v) => ContentFilter.instance
-              .allowsVideo(webpageUrl: v.webpageUrl, ageLimit: v.ageLimit))
+          .where((YtdlpVideo v) => ContentFilter.instance.allowsResult(
+                webpageUrl: v.webpageUrl,
+                title: v.title,
+                uploader: v.uploader,
+                description: v.description,
+                ageLimit: v.ageLimit,
+                query: trimmed,
+                requireArabic: home,
+              ))
           .toList(growable: false);
     } catch (error) {
       _error = error.toString();

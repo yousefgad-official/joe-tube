@@ -16,14 +16,6 @@ class FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<FeedScreen> {
-  static const List<String> _suggestions = <String>[
-    'trending music videos',
-    'Arabic songs 2026',
-    'documentary',
-    'football highlights',
-    'tech reviews',
-  ];
-
   final TextEditingController _controller = TextEditingController();
 
   @override
@@ -32,7 +24,9 @@ class _FeedScreenState extends State<FeedScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final FeedProvider feed = context.read<FeedProvider>();
       if (feed.items.isEmpty && !feed.loading) {
-        feed.search(_suggestions.first);
+        // Home is Quran. Nothing is suggested and nothing is recommended:
+        // anything else only appears when the user searches for it.
+        feed.loadHome();
       }
     });
   }
@@ -106,7 +100,7 @@ class _FeedScreenState extends State<FeedScreen> {
               onSubmitted: _submit,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'Search videos',
+                hintText: 'ابحث',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.arrow_forward),
@@ -126,22 +120,17 @@ class _FeedScreenState extends State<FeedScreen> {
               ),
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _suggestions.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (BuildContext context, int index) {
-                final String label = _suggestions[index];
-                return ActionChip(
-                  label: Text(label),
-                  onPressed: () => _submit(label),
-                );
-              },
+          if (feed.isHome)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'القرآن الكريم',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+              ),
             ),
-          ),
           if (feed.loading) const LinearProgressIndicator(),
           if (feed.error != null)
             Padding(
@@ -155,7 +144,7 @@ class _FeedScreenState extends State<FeedScreen> {
             child: feed.items.isEmpty && !feed.loading
                 ? Center(
                     child: Text(
-                      'Search for something to watch.',
+                      feed.isHome ? 'لا توجد نتائج' : 'ابحث عن فيديو', 
                       style: theme.textTheme.bodyLarge,
                     ),
                   )

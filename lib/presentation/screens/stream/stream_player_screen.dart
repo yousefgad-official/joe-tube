@@ -110,8 +110,13 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     });
     try {
       await ContentFilter.instance.load();
-      if (!ContentFilter.instance
-          .allowsVideo(webpageUrl: widget.video.webpageUrl, ageLimit: widget.video.ageLimit)) {
+      if (ContentFilter.instance.blocksContent(
+        webpageUrl: widget.video.webpageUrl,
+        title: widget.video.title,
+        uploader: widget.video.uploader,
+        description: widget.video.description,
+        ageLimit: widget.video.ageLimit,
+      )) {
         setState(() => _error = 'This video is blocked by the content filter.');
         return;
       }

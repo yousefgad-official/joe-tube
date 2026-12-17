@@ -281,10 +281,6 @@ class SettingsScreen extends StatelessWidget {
         ]),
         section(l10n.t('settings.about'), <Widget>[
           ListTile(
-            title: Text(l10n.t('settings.version')),
-            subtitle: Text('${AppConstants.version} (${AppConstants.buildNumber})'),
-          ),
-          ListTile(
             title: Text(l10n.t('nav.about')),
             trailing: const Icon(Icons.chevron_right),
             onTap: onOpenAbout,
