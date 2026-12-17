@@ -4,6 +4,7 @@
 Every step saves a screenshot and a uiautomator dump, and the yt-dlp logcat is
 kept, so the result can be inspected without trusting the script's own claims.
 """
+import hashlib
 import os
 import re
 import subprocess
@@ -13,6 +14,9 @@ import xml.etree.ElementTree as ET
 
 OUT = os.environ.get('OUT', 'e2e-out')
 PKG = 'com.joetube.joetube'
+# Every file this run writes carries the commit it came from, so a screenshot can
+# never be mistaken for one from an older build.
+TAG = (os.environ.get('BUILD_TAG') or 'local')[:8]
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -23,14 +27,14 @@ def adb(*args, binary=False):
 
 def shot(name):
     data = adb('exec-out', 'screencap', '-p', binary=True)
-    with open(os.path.join(OUT, name + '.png'), 'wb') as handle:
+    with open(os.path.join(OUT, f'{name}__{TAG}.png'), 'wb') as handle:
         handle.write(data)
-    print(f'[shot] {name}.png {len(data)} bytes')
+    print(f'[shot] {name}__{TAG}.png {len(data)} bytes')
 
 
 def nodes(name):
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
-    path = os.path.join(OUT, name + '.xml')
+    path = os.path.join(OUT, f'{name}__{TAG}.xml')
     adb('pull', '/sdcard/ui.xml', path)
     rows = []
     try:
@@ -131,7 +135,7 @@ def grant_notifications():
         buttons = []
         for row in rows:
             label = ((row['text'] or '') + ' ' + (row['desc'] or '')).lower()
-            if 'button' not in row['class']:
+            if 'button' not in row['class'].lower():
                 continue
             if 'allow' not in label or 'don' in label:
                 continue
@@ -207,12 +211,33 @@ def search_first_rows(timeout=90):
     return None, []
 
 
+def manifest():
+    apk = os.environ.get('APK_PATH', 'build/app/outputs/flutter-apk/app-release.apk')
+    digest = ''
+    if os.path.exists(apk):
+        with open(apk, 'rb') as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+    lines = [
+        'commit=' + TAG,
+        'version=' + os.environ.get('APP_VERSION', ''),
+        'apk=' + apk,
+        'apk_sha256=' + digest,
+        'run=' + os.environ.get('GITHUB_RUN_ID', ''),
+        'started=' + time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+    ]
+    with open(os.path.join(OUT, f'manifest__{TAG}.txt'), 'w') as handle:
+        handle.write('\n'.join(lines) + '\n')
+    print('[manifest] ' + ' '.join(lines))
+
+
 def main():
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except Exception:
         pass
+    manifest()
     adb('logcat', '-c')
+    # A clean install state: no database, no cache, nothing carried over.
     adb('shell', 'pm', 'clear', PKG)
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     # Android 13 asks for POST_NOTIFICATIONS right after the first frame. Answer
@@ -415,6 +440,10 @@ def main():
         nodes(f'12_tablet_{label}_settings_check')
     adb('shell', 'wm', 'size', 'reset')
     adb('shell', 'density', 'reset')
+    print('[step] exiting the app')
+    adb('shell', 'am', 'force-stop', PKG)
+    time.sleep(3)
+    print('[step] app stopped, run finished')
     print('[step] evidence written to ' + OUT)
     return 0
 

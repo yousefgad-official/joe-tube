@@ -25,6 +25,8 @@ jobs:
           flutter-version: '3.50.3'
           cache: true
       - run: flutter pub get
+      - name: Unit and widget tests
+        run: flutter test --reporter expanded 2>&1 | tee /tmp/tests.log && grep -E '^[0-9]+:[0-9]+ ' -c /tmp/tests.log | sed 's/^/tests_run=/'
       - name: Build release APK with yt-dlp
         run: |
           mkdir -p "$HOME/.gradle/init.d"
@@ -54,6 +56,12 @@ jobs:
           script: |
             mkdir -p e2e-out
             adb install -r build/app/outputs/flutter-apk/app-release.apk
+            # Every screenshot and dump this run writes is named after the commit
+            # it came from, and manifest__<commit>.txt records the version and the
+            # APK hash, so evidence can never be attributed to another build.
+            export BUILD_TAG="${GITHUB_SHA}"
+            export APP_VERSION="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+            export APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
             adb logcat -c
             adb shell monkey -p com.joetube.joetube -c android.intent.category.LAUNCHER 1
             python3 -u tools/e2e.py || true

@@ -413,7 +413,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ShaderMask(
             shaderCallback: (Rect bounds) => AppColors.brandGradient.createShader(bounds),
             child: const Text(
-              'Programmed by Eng. Youssef Gad',
+              AppConstants.creditLine,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,

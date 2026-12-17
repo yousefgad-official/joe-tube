@@ -8,6 +8,10 @@ class AppConstants {
   static const int buildNumber = 200;
   static const String releaseName = 'JOE TUBE v2.0 - Universal Download Engine';
 
+  /// The credit line the client asked for, word for word. It lives here so it
+  /// exists once and a test can hold it to the exact wording.
+  static const String creditLine = 'Programmed by Eng. Youssef Gad';
+
   static const String databaseName = 'joetube.db';
   static const int databaseVersion = 3;
 
