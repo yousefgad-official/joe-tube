@@ -16,12 +16,20 @@ class StorageProvider extends ChangeNotifier {
 
   bool get loading => _loading;
 
+  String? _error;
+
+  String? get error => _error;
+
   Future<void> refresh() async {
     _loading = true;
     notifyListeners();
     try {
       _report = await _services.storageRepository.report();
+      _error = null;
     } catch (error) {
+      // Keep the numbers we already had: showing zeros would read as "your disk
+      // is empty" instead of "the scan failed".
+      _error = 'مش قادر أقرا مساحة التخزين. جرّب تحديث تاني.';
       AppLogger.instance.error('Storage report failed', error);
     } finally {
       _loading = false;

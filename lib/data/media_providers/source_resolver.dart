@@ -34,6 +34,13 @@ class SourceResolver {
     if (uri == null) {
       return null;
     }
+    // Shared text can carry any scheme; only the ones we can actually open are
+    // considered, so smb:// or javascript: never reach a provider.
+    final String scheme = uri.scheme.toLowerCase();
+    const Set<String> allowed = <String>{'http', 'https', 'file'};
+    if (scheme.isNotEmpty && !allowed.contains(scheme)) {
+      return null;
+    }
     for (final MediaSourceProvider provider in _providers) {
       if (provider.canHandle(uri)) {
         return provider;

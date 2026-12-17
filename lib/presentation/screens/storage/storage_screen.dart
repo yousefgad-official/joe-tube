@@ -28,6 +28,14 @@ class _StorageScreenState extends State<StorageScreen> {
     final StorageProvider provider = context.watch<StorageProvider>();
     final ThemeData theme = Theme.of(context);
     final StorageReport? report = provider.report;
+    if (provider.error != null && report == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(provider.error!, textAlign: TextAlign.center),
+        ),
+      );
+    }
 
     if (provider.loading && report == null) {
       return const Center(child: CircularProgressIndicator());

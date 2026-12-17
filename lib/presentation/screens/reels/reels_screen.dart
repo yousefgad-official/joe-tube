@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../../core/utils/formatters.dart';
 
 /// Reels: the short vertical videos, one per page, swiped between like a feed.
@@ -38,6 +39,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
   Widget build(BuildContext context) {
     final FeedProvider feed = context.watch<FeedProvider>();
     final ThemeData theme = Theme.of(context);
+    // The same thumbnail setting the rest of the app honours.
+    final bool allowThumbnails = context.watch<SettingsProvider>().settings.thumbnailsAllowed;
 
     if (feed.reelsLoading && feed.reels.isEmpty) {
       return const Center(child: CircularProgressIndicator());
@@ -69,7 +72,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              if (video.thumbnail.isNotEmpty)
+              if (video.thumbnail.isNotEmpty && allowThumbnails)
                 Image.network(video.thumbnail, fit: BoxFit.cover)
               else
                 const ColoredBox(color: Colors.black),
