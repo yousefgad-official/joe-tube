@@ -152,19 +152,21 @@ class MainActivity : FlutterActivity() {
 
     /** granted / denied / blocked, the three states the UI has to tell apart. */
     private fun notificationState(): String {
-        val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.areNotificationsEnabled()
-        } else {
-            true
-        }
-        if (!enabled) {
-            return "blocked"
-        }
+        // Ask first, block second: on Android 13 and later areNotificationsEnabled
+        // is already false while POST_NOTIFICATIONS has never been requested, and
+        // calling that "blocked" made the app skip the request it needed to make.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
-            return if (granted) "granted" else "denied"
+            if (!granted) {
+                return "denied"
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (!manager.areNotificationsEnabled()) {
+                return "blocked"
+            }
         }
         return "granted"
     }

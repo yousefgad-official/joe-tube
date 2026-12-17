@@ -51,7 +51,7 @@ Future<void> main() async {
     // granted, so ask once, right after the first frame instead of at the moment
     // a download finishes (a post before the answer would be lost).
     services.notificationService.permissionState().then((String state) {
-      if (state == 'denied') {
+      if (state != 'granted') {
         services.notificationService.requestPermission();
       }
     });
