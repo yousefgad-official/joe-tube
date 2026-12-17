@@ -84,7 +84,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         return;
       }
       setState(() => _downloadPercent = -1);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التحميل: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('التحميل فشل: $error')));
     } finally {
       await _progressSub?.cancel();
       _progressSub = null;
@@ -109,7 +109,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     final Stopwatch watch = Stopwatch()..start();
     _ticker?.cancel();
     setState(() {
-      _status = 'جارٍ التحضير… 0 ثانية';
+      _status = 'بنجهز الفيديو… 0 ثانية';
       _error = null;
       _errorDetails = '';
       _canOpenExternally = false;
@@ -118,7 +118,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       if (!mounted) {
         return;
       }
-      setState(() => _status = 'جارٍ التحضير… ${watch.elapsed.inSeconds} ثانية');
+      setState(() => _status = 'بنجهز الفيديو… ${watch.elapsed.inSeconds} ثانية');
     });
     // ignore: avoid_print
     print('JOETUBE_PERF resolve_start url=${widget.video.webpageUrl}');
@@ -201,10 +201,10 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       }
       setState(() {
         _error = botCheck
-            ? 'يوتيوب رفض تشغيل الفيديو من الشبكة الحالية (فحص بوت). يمكنك فتحه في يوتيوب.'
+            ? 'يوتيوب رافض يشغّل الفيديو من الشبكة دي (فحص بوت). تقدر تفتحه في يوتيوب.'
             : timedOut
-                ? 'استغرق التحضير وقتًا طويلًا وتم إيقافه.'
-                : 'تعذر تشغيل هذا الرابط.';
+                ? 'التجهيز خد وقت طويل فوقفناه.'
+                : 'مش قادر أشغّل الرابط ده.';
         _errorDetails = raw;
         _canOpenExternally = true;
       });
@@ -225,7 +225,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     }
     if (!opened) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم أجد تطبيقًا يفتح هذا الرابط.')),
+        const SnackBar(content: Text('مفيش تطبيق بيفتح الرابط ده.')),
       );
     }
   }
@@ -283,7 +283,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
               Clipboard.setData(ClipboardData(text: body));
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم النسخ. الصقه في أي مكان لإرساله.')),
+                const SnackBar(content: Text('اتنسخ. الصقه في أي مكان وابعته.')),
               );
             },
             child: const Text('نسخ'),
@@ -322,7 +322,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         title: Text(_status, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: <Widget>[
           IconButton(
-            tooltip: 'Download',
+            tooltip: 'تنزيل',
             icon: _downloading
                 ? SizedBox(
                     width: 20,
@@ -333,12 +333,12 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             onPressed: _download,
           ),
           IconButton(
-            tooltip: 'Floating window',
+            tooltip: 'نافذة عائمة',
             icon: const Icon(Icons.picture_in_picture_alt),
             onPressed: _enterPip,
           ),
           IconButton(
-            tooltip: _audioOnly ? 'Video' : 'Audio only',
+            tooltip: _audioOnly ? 'فيديو' : 'صوت بس',
             icon: Icon(_audioOnly ? Icons.videocam : Icons.headphones),
             onPressed: () {
               setState(() => _audioOnly = !_audioOnly);
@@ -346,7 +346,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             },
           ),
           IconButton(
-            tooltip: 'Reload',
+            tooltip: 'جرّب تاني',
             icon: const Icon(Icons.refresh),
             onPressed: _resolve,
           ),
@@ -375,17 +375,17 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                         ),
                       OutlinedButton(
                         onPressed: _diagnose,
-                        child: const Text('تشغيل التشخيص'),
+                        child: const Text('شغّل التشخيص'),
                       ),
                       if (_canOpenExternally)
                         FilledButton.icon(
                           onPressed: _openExternally,
                           icon: const Icon(Icons.open_in_new, size: 18),
-                          label: const Text('فتح في يوتيوب'),
+                          label: const Text('افتحه في يوتيوب'),
                         ),
                       OutlinedButton(
                         onPressed: _resolve,
-                        child: const Text('إعادة المحاولة'),
+                        child: const Text('جرّب تاني'),
                       ),
                     ],
                   ),
@@ -396,7 +396,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'هذا البث فيديو فقط بدون صوت. نزّله للحصول على الملف كاملًا.',
+                'الفيديو ده من غير صوت. نزّله عشان تجيب الملف كامل.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -433,7 +433,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                   if (_downloadedPath != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('تم الحفظ: $_downloadedPath', style: Theme.of(context).textTheme.bodySmall),
+                      child: Text('اتحفظ: $_downloadedPath', style: Theme.of(context).textTheme.bodySmall),
                     ),
                   if (widget.video.uploader.isNotEmpty)
                     Text(widget.video.uploader, style: Theme.of(context).textTheme.bodySmall),

@@ -3,6 +3,7 @@
 class AppSettings {
   const AppSettings({
     this.themeMode = 'dark',
+    this.textScale = 1.0,
     this.localeCode = 'ar',
     this.hideThumbnails = false,
     this.dataSaver = false,
@@ -32,6 +33,9 @@ class AppSettings {
   });
 
   final String themeMode;
+
+  /// 0.85 to 1.4: the whole app scales with this.
+  final double textScale;
   final String localeCode;
   final bool hideThumbnails;
   final bool dataSaver;
@@ -63,6 +67,7 @@ class AppSettings {
 
   AppSettings copyWith({
     String? themeMode,
+    double? textScale,
     String? localeCode,
     bool? hideThumbnails,
     bool? dataSaver,
@@ -92,6 +97,7 @@ class AppSettings {
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
+      textScale: textScale ?? this.textScale,
       localeCode: localeCode ?? this.localeCode,
       hideThumbnails: hideThumbnails ?? this.hideThumbnails,
       dataSaver: dataSaver ?? this.dataSaver,
@@ -123,6 +129,7 @@ class AppSettings {
 
   Map<String, String> toMap() => <String, String>{
         'themeMode': themeMode,
+        'textScale': '$textScale',
         'localeCode': localeCode,
         'hideThumbnails': '$hideThumbnails',
         'dataSaver': '$dataSaver',
@@ -177,6 +184,7 @@ class AppSettings {
 
     return AppSettings(
       themeMode: map['themeMode'] ?? defaults.themeMode,
+      textScale: (double.tryParse(map['textScale'] ?? '') ?? defaults.textScale).clamp(0.85, 1.4),
       localeCode: map['localeCode'] ?? defaults.localeCode,
       hideThumbnails: readBool('hideThumbnails', defaults.hideThumbnails),
       dataSaver: readBool('dataSaver', defaults.dataSaver),

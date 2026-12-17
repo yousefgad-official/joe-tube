@@ -245,6 +245,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           if (Platform.isAndroid) _notificationStatus(context, services),
         ]),
+        section('حجم الخط', <Widget>[
+          ListTile(
+            title: const Text('كبّر أو صغّر خط التطبيق كله'),
+            subtitle: Text('${(settings.textScale * 100).round()}%'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: <Widget>[
+                const Text('أ', style: TextStyle(fontSize: 14)),
+                Expanded(
+                  child: Slider(
+                    value: settings.textScale,
+                    min: 0.85,
+                    max: 1.4,
+                    divisions: 11,
+                    label: '${(settings.textScale * 100).round()}%',
+                    onChanged: settings.setTextScale,
+                  ),
+                ),
+                const Text('أ', style: TextStyle(fontSize: 22)),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              'المقاس ده بيتطبق على كل الشاشات.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        ]),
         section(l10n.t('settings.privacy'), <Widget>[
           SwitchListTile(
             title: Text(l10n.t('settings.privateMode')),

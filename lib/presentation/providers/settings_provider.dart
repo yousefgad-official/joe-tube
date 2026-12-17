@@ -53,6 +53,11 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setThemeMode(String value) => _update(_settings.copyWith(themeMode: value));
 
+  double get textScale => _settings.textScale;
+
+  Future<void> setTextScale(double value) =>
+      _update(_settings.copyWith(textScale: value.clamp(0.85, 1.4)));
+
   Future<void> setLocale(String code) => _update(_settings.copyWith(localeCode: code));
 
   Future<void> setHideThumbnails(bool value) => _update(_settings.copyWith(hideThumbnails: value));

@@ -46,11 +46,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('لا توجد ريلز الآن', style: theme.textTheme.bodyLarge),
+            Text('مفيش ريلز دلوقتي', style: theme.textTheme.bodyLarge),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => context.read<FeedProvider>().loadReels(force: true),
-              child: const Text('إعادة المحاولة'),
+              child: const Text('جرّب تاني'),
             ),
           ],
         ),
@@ -83,7 +83,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
                 ),
               ),
               const Center(
-                child: Icon(Icons.play_circle_fill, size: 64, color: Colors.white70),
+                child: Semantics(
+                  label: 'تشغيل الريل',
+                  button: true,
+                  child: Icon(Icons.play_circle_fill, size: 64, color: Colors.white70),
+                ),
               ),
               Positioned(
                 left: 16,

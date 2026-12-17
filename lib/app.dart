@@ -67,6 +67,17 @@ class JoeTubeApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
+            // One text scale for the whole app: every screen follows the
+            // user's choice without each one having to know about it.
+            builder: (BuildContext context, Widget? appChild) {
+              final MediaQueryData media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  textScaler: TextScaler.linear(settings.textScale),
+                ),
+                child: appChild ?? const SizedBox.shrink(),
+              );
+            },
             home: child,
           );
         },

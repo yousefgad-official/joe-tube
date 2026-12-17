@@ -49,7 +49,7 @@ class _FeedScreenState extends State<FeedScreen> {
     final String? url = await showDialog<String>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('فتح رابط'),
+        title: const Text('افتح رابط'),
         content: TextField(
           controller: linkController,
           autofocus: true,
@@ -59,7 +59,7 @@ class _FeedScreenState extends State<FeedScreen> {
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('إلغاء')),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(linkController.text.trim()),
-            child: const Text('فتح'),
+            child: const Text('افتح'),
           ),
         ],
       ),
@@ -100,7 +100,7 @@ class _FeedScreenState extends State<FeedScreen> {
               onSubmitted: _submit,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'ابحث',
+                hintText: 'دوّر',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.arrow_forward),
@@ -116,7 +116,7 @@ class _FeedScreenState extends State<FeedScreen> {
               child: TextButton.icon(
                 onPressed: _openLink,
                 icon: const Icon(Icons.link),
-                label: const Text('فتح رابط'),
+                label: const Text('افتح رابط'),
               ),
             ),
           ),
@@ -136,7 +136,7 @@ class _FeedScreenState extends State<FeedScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'تعذر تحميل النتائج.\n${feed.error}',
+                'مش قادر أجيب النتائج.\n${feed.error}',
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
               ),
             ),
@@ -144,7 +144,7 @@ class _FeedScreenState extends State<FeedScreen> {
             child: feed.items.isEmpty && !feed.loading
                 ? Center(
                     child: Text(
-                      feed.isHome ? 'لا توجد نتائج' : 'ابحث عن فيديو', 
+                      feed.isHome ? 'مفيش نتائج' : 'دوّر على فيديو', 
                       style: theme.textTheme.bodyLarge,
                     ),
                   )
