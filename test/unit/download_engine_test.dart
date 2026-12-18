@@ -533,4 +533,50 @@ void main() {
         reason: 'a deleted task must not be written back when its bytes finish');
     await server.close(force: true);
   });
+
+  test('an HLS download counts bytes, not segments, and never claims to resume', () async {
+    final HttpServer server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final List<int> first = List<int>.generate(1000, (int i) => i % 251);
+    final List<int> second = List<int>.generate(500, (int i) => i % 251);
+    server.listen((HttpRequest request) async {
+      final String path = request.uri.path;
+      if (path.endsWith('.m3u8')) {
+        request.response.headers.contentType = ContentType.parse('application/vnd.apple.mpegurl');
+        request.response.write('#EXTM3U\n#EXTINF:1,\nseg0.ts\n#EXTINF:1,\nseg1.ts\n');
+        await request.response.close();
+        return;
+      }
+      final List<int> body = path.endsWith('seg0.ts') ? first : second;
+      request.response.headers.contentType = ContentType.binary;
+      request.response.add(body);
+      await request.response.close();
+    });
+
+    await repository.upsert(DownloadTask(
+      id: 'dl_hls',
+      url: 'http://127.0.0.1:${server.port}/list.m3u8',
+      title: 'hls clip',
+      status: DownloadStatus.queued,
+      container: 'ts',
+      createdAt: DateTime.now(),
+    ));
+
+    await engine.pump();
+    final Stopwatch watch = Stopwatch()..start();
+    DownloadTask? task;
+    while (watch.elapsed < const Duration(seconds: 20)) {
+      task = await repository.byId('dl_hls');
+      if (task != null && task.status.isFinished) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(task!.status, DownloadStatus.completed);
+    expect(task.bytesDownloaded, first.length + second.length,
+        reason: 'the counter is bytes on disk, not the number of segments');
+    expect(task.supportsResume, isFalse, reason: 'a playlist cannot be resumed by byte');
+    expect(task.totalBytes, task.bytesDownloaded);
+    await server.close(force: true);
+  });
 }

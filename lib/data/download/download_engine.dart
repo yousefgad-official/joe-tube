@@ -598,8 +598,15 @@ class DownloadEngine {
       if (segmentUrls.isEmpty) {
         throw const FormatException('The playlist has no segments');
       }
+      // A playlist is a list of separate files, so there is no byte offset to
+      // resume from: the task says so instead of pretending, and a restart
+      // writes the file again from the first segment.
+      if (task.bytesDownloaded > 0 && target.existsSync()) {
+        await target.delete();
+      }
       final IOSink sink = target.openWrite(mode: FileMode.write);
-      int done = 0;
+      int written = 0;
+      int segments = 0;
       final _Sha256Stream hasher = _Sha256Stream();
       try {
         for (final String segment in segmentUrls) {
@@ -612,11 +619,16 @@ class DownloadEngine {
           final List<int> bytes = await _getBytes(client, segment);
           sink.add(bytes);
           hasher.add(bytes);
-          done++;
+          written += bytes.length;
+          segments++;
           final DownloadTask current = task.copyWith(
             status: DownloadStatus.running,
-            bytesDownloaded: done,
-            totalBytes: segmentUrls.length,
+            bytesDownloaded: written,
+            // The playlist does not say how large the whole thing is, so the
+            // counter stays unknown instead of reporting a segment count as if
+            // it were bytes.
+            totalBytes: 0,
+            supportsResume: false,
             updatedAt: DateTime.now(),
           );
           await _repository.upsert(current);
@@ -627,6 +639,7 @@ class DownloadEngine {
         await sink.close();
       }
       final String digest = hasher.close();
+      AppLogger.instance.info('HLS finished: $segments segments, $written bytes');
       final int size = target.existsSync() ? target.lengthSync() : 0;
       final DownloadTask completed = task.copyWith(
         status: DownloadStatus.completed,
