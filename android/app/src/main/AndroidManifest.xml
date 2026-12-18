@@ -51,13 +51,67 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Open a link in Joe Tube, and accept links shared from other apps -->
+            <!-- Open a link in Joe Tube. The host list is limited to the sites
+                 the app actually handles, so Joe Tube does not claim every link
+                 in the system. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="http"/>
-                <data android:scheme="https"/>
+                <data android:scheme="http" android:host="youtube.com"/>
+                <data android:scheme="https" android:host="youtube.com"/>
+                <data android:scheme="http" android:host="www.youtube.com"/>
+                <data android:scheme="https" android:host="www.youtube.com"/>
+                <data android:scheme="http" android:host="m.youtube.com"/>
+                <data android:scheme="https" android:host="m.youtube.com"/>
+                <data android:scheme="http" android:host="youtu.be"/>
+                <data android:scheme="https" android:host="youtu.be"/>
+                <data android:scheme="http" android:host="instagram.com"/>
+                <data android:scheme="https" android:host="instagram.com"/>
+                <data android:scheme="http" android:host="www.instagram.com"/>
+                <data android:scheme="https" android:host="www.instagram.com"/>
+                <data android:scheme="http" android:host="tiktok.com"/>
+                <data android:scheme="https" android:host="tiktok.com"/>
+                <data android:scheme="http" android:host="www.tiktok.com"/>
+                <data android:scheme="https" android:host="www.tiktok.com"/>
+                <data android:scheme="http" android:host="vm.tiktok.com"/>
+                <data android:scheme="https" android:host="vm.tiktok.com"/>
+                <data android:scheme="http" android:host="facebook.com"/>
+                <data android:scheme="https" android:host="facebook.com"/>
+                <data android:scheme="http" android:host="www.facebook.com"/>
+                <data android:scheme="https" android:host="www.facebook.com"/>
+                <data android:scheme="http" android:host="m.facebook.com"/>
+                <data android:scheme="https" android:host="m.facebook.com"/>
+                <data android:scheme="http" android:host="fb.watch"/>
+                <data android:scheme="https" android:host="fb.watch"/>
+                <data android:scheme="http" android:host="fb.com"/>
+                <data android:scheme="https" android:host="fb.com"/>
+                <data android:scheme="http" android:host="x.com"/>
+                <data android:scheme="https" android:host="x.com"/>
+                <data android:scheme="http" android:host="twitter.com"/>
+                <data android:scheme="https" android:host="twitter.com"/>
+                <data android:scheme="http" android:host="vimeo.com"/>
+                <data android:scheme="https" android:host="vimeo.com"/>
+                <data android:scheme="http" android:host="dailymotion.com"/>
+                <data android:scheme="https" android:host="dailymotion.com"/>
+                <data android:scheme="http" android:host="dai.ly"/>
+                <data android:scheme="https" android:host="dai.ly"/>
+                <data android:scheme="http" android:host="twitch.tv"/>
+                <data android:scheme="https" android:host="twitch.tv"/>
+                <data android:scheme="http" android:host="soundcloud.com"/>
+                <data android:scheme="https" android:host="soundcloud.com"/>
+                <data android:scheme="http" android:host="reddit.com"/>
+                <data android:scheme="https" android:host="reddit.com"/>
+            </intent-filter>
+            <!-- A local media file opened from a file manager or another app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="video/*"/>
+                <data android:mimeType="audio/*"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

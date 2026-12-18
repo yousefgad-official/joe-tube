@@ -86,7 +86,7 @@ class AppServices {
           ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async {
             final YtdlpDownloadResult result =
                 await YtdlpService().download(url, directory, audioOnly: audioOnly);
-            return YtdlpDownloadResult(
+            return YtdlpRunResult(
               exitCode: result.exitCode,
               path: result.path,
               output: result.output,

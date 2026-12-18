@@ -17,15 +17,15 @@ typedef DownloadTaskCallback = void Function(DownloadTask task);
 
 /// A yt-dlp download, injected so the engine stays testable without a Python
 /// runtime. Returns the path yt-dlp wrote.
-typedef YtdlpDownload = Future<YtdlpDownloadResult> Function(
+typedef YtdlpDownload = Future<YtdlpRunResult> Function(
   String url,
   String directory, {
   bool audioOnly,
 });
 
 /// What yt-dlp reported: exit code, the file it wrote, its output and its error.
-class YtdlpDownloadResult {
-  const YtdlpDownloadResult({
+class YtdlpRunResult {
+  const YtdlpRunResult({
     required this.exitCode,
     required this.path,
     this.output = '',
@@ -633,7 +633,7 @@ class DownloadEngine {
     if (download == null) {
       throw const YtdlpDownloadException('yt-dlp is not available on this device');
     }
-    final YtdlpDownloadResult result = await download(task.url, dir.path, audioOnly: task.isAudioOnly);
+    final YtdlpRunResult result = await download(task.url, dir.path, audioOnly: task.isAudioOnly);
     if (_cancelRequests.remove(task.id)) {
       throw const _CancelledException();
     }

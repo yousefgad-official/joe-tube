@@ -393,7 +393,7 @@ void main() {
         calls.add('$url|$audioOnly|$directory');
         final File file = File('$directory/talk.mp4');
         await file.writeAsBytes(<int>[1, 2, 3, 4, 5]);
-        return YtdlpDownloadResult(exitCode: 0, path: file.path, output: 'done');
+        return YtdlpRunResult(exitCode: 0, path: file.path, output: 'done');
       },
     );
     addTearDown(ytEngine.dispose);
@@ -432,7 +432,7 @@ void main() {
       repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
       ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async =>
-          const YtdlpDownloadResult(
+          const YtdlpRunResult(
         exitCode: 1,
         path: '',
         error: 'ERROR: [youtube] abc: Sign in to confirm you are not a bot.',
