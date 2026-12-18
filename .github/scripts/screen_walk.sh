@@ -236,8 +236,31 @@ sleep 4
 shot 28_mini_player
 
 say "notifications: a real one on the shade, not a claim"
+# The system's own record of posted notifications, not the app's word for it.
+notif_count() {
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -ci "com.joetube" || true
+}
+echo "joetube notification records before: $(notif_count)"
+if [ "$(notif_count)" -eq 0 ]; then
+  say "no notification yet: download one short item to make the system post one"
+  go "بحث"
+  tap "ابحث"
+  for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL > /dev/null 2>&1; done
+  adb shell input text "quran"
+  adb shell input keyevent KEYCODE_ENTER
+  sleep 18
+  python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600 \
+    || python3 .github/scripts/tap_text.py "تنزيل الصوت" --exact --min-y 380 --max-y 600 \
+    || echo "MISS quick download for the notification"
+  for i in $(seq 1 10); do
+    sleep 6
+    [ "$(notif_count)" -gt 0 ] && break
+  done
+fi
+echo "joetube notification records: $(notif_count)"
+adb shell dumpsys notification --noredact 2>/dev/null | grep -i "com.joetube" | head -12 || true
 adb shell cmd statusbar expand-notifications || true
-sleep 4
+sleep 5
 shot 29_notifications
 adb shell cmd statusbar collapse || true
 sleep 2
