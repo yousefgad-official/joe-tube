@@ -164,8 +164,8 @@ ensure_app
 # Typing a URL into the Flutter text field is unreliable on the emulator's
 # key map, so the link arrives the way a shared link does: a VIEW intent.
 adb shell am start -n "$PKG/com.joetube.app.MainActivity" \
-  -a android.intent.action.VIEW -d "https://download.samplelib.com/mp4/sample-5s.mp4"
-sleep 20
+  -a android.intent.action.VIEW -d "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+sleep 18
 shot 22_player_from_link
 adb shell input keyevent KEYCODE_BACK
 sleep 5
