@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
+import '../../../domain/entities/download_task.dart';
 import '../../../domain/entities/library_entities.dart';
 import '../../providers/feed_provider.dart';
+import '../../providers/download_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/failure_state.dart';
@@ -31,6 +33,11 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
   bool _searched = false;
+
+  /// Batch download: long-press a row to start selecting, then one yellow pill
+  /// downloads everything selected at the default quality.
+  bool _selecting = false;
+  final Set<String> _selected = <String>{};
 
   @override
   void initState() {
@@ -172,8 +179,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   title: l10n.t('search.noResults'),
                   body: l10n.t('search.noResultsBody'),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+              : Stack(
+                  children: <Widget>[
+                    ListView.builder(
+                  padding: const EdgeInsets.only(top: 8, bottom: 72),
                   itemCount: feed.searchItems.length,
                   itemBuilder: (BuildContext context, int index) {
                     final YtdlpVideo video = feed.searchItems[index];
@@ -182,7 +191,12 @@ class _SearchScreenState extends State<SearchScreen> {
                       if (uploader.isNotEmpty) uploader,
                       if (video.durationSeconds > 0) Formatters.duration(Duration(seconds: video.durationSeconds.round())),
                     ].join(' · ');
+                    final bool picked = _selected.contains(video.id);
                     return ListTile(
+                      onLongPress: () => setState(() {
+                        _selecting = true;
+                        _selected.add(video.id);
+                      }),
                       leading: NetworkThumbnail(
                         url: allowThumbnails ? video.thumbnail : '',
                         width: 96,
@@ -194,13 +208,97 @@ class _SearchScreenState extends State<SearchScreen> {
                       subtitle: meta.isEmpty
                           ? null
                           : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      trailing: QuickDownloadButton(url: video.webpageUrl, title: video.title),
-                      onTap: () => widget.onOpenVideo(video),
+                      trailing: _selecting
+                          ? Icon(picked ? Icons.check_circle : Icons.radio_button_unchecked)
+                          : QuickDownloadButton(url: video.webpageUrl, title: video.title),
+                      onTap: () {
+                        if (_selecting) {
+                          setState(() {
+                            if (picked) {
+                              _selected.remove(video.id);
+                            } else {
+                              _selected.add(video.id);
+                            }
+                            if (_selected.isEmpty) {
+                              _selecting = false;
+                            }
+                          });
+                          return;
+                        }
+                        widget.onOpenVideo(video);
+                      },
                     );
                   },
+                    ),
+                    if (_selecting)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 16,
+                        child: Center(
+                          child: Material(
+                            color: Theme.of(context).colorScheme.primary,
+                            borderRadius: BorderRadius.circular(28),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(28),
+                              onTap: () => _downloadSelected(feed.searchItems),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Text(
+                                      l10n.n('search.downloadSelected', <String, Object>{'count': _selected.length}),
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.onPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(Icons.download, color: Theme.of(context).colorScheme.onPrimary),
+                                    IconButton(
+                                      tooltip: l10n.t('common.cancel'),
+                                      icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onPrimary, size: 18),
+                                      onPressed: () => setState(() {
+                                        _selecting = false;
+                                        _selected.clear();
+                                      }),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
         ),
       ],
+    );
+  }
+
+  /// One quality for the whole selection: the saved default, which is what the
+  /// single-row button uses too, so a batch and a single download agree.
+  Future<void> _downloadSelected(List<YtdlpVideo> videos) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final DownloadProvider downloads = context.read<DownloadProvider>();
+    final List<YtdlpVideo> chosen =
+        videos.where((YtdlpVideo video) => _selected.contains(video.id)).toList(growable: false);
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+    int started = 0;
+    for (final YtdlpVideo video in chosen) {
+      final DownloadTask? task = await downloads.quickDownload(url: video.webpageUrl, title: video.title);
+      if (task != null) {
+        started++;
+      }
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.n('search.downloadedCount', <String, Object>{'count': started}))),
     );
   }
 }
