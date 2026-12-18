@@ -114,19 +114,21 @@ class YtdlpProgress {
 /// Dart side of the bundled yt-dlp. Nothing here talks to the network itself:
 /// the native side runs yt-dlp, which does the extraction and the download.
 class YtdlpService {
-  YtdlpService({MethodChannel? channel, EventChannel? progress})
+  YtdlpService({MethodChannel? channel, EventChannel? progress, bool? native})
       : _channel = channel ?? const MethodChannel('joetube/ytdlp'),
-        _progressChannel = progress ?? const EventChannel('joetube/ytdlp/progress');
+        _progressChannel = progress ?? const EventChannel('joetube/ytdlp/progress'),
+        _nativeOverride = native;
 
   final MethodChannel _channel;
   final EventChannel _progressChannel;
+  final bool? _nativeOverride;
 
   Stream<YtdlpProgress>? _progressStream;
 
   /// Windows, Linux and macOS have no MethodChannel implementation: there the
-  /// app runs a real yt-dlp binary next to the executable.
-  static bool get isDesktop =>
-      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  /// app runs a real yt-dlp binary next to the executable. A test can say which
+  /// side it wants to exercise instead of depending on the host platform.
+  bool get isDesktop => !(_nativeOverride ?? (Platform.isAndroid || Platform.isIOS));
 
   Stream<YtdlpProgress> get progress {
     if (isDesktop) {

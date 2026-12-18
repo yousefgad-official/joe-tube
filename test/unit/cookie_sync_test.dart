@@ -26,7 +26,7 @@ void main() {
   });
 
   test('the cookie sync reaches the native side and reports what it wrote', () async {
-    final YtdlpService service = YtdlpService(channel: channel);
+    final YtdlpService service = YtdlpService(channel: channel, native: true);
 
     final String result = await service.syncCookies();
 
@@ -39,7 +39,7 @@ void main() {
         .setMockMethodCallHandler(channel, (MethodCall call) async {
       throw PlatformException(code: 'boom');
     });
-    final YtdlpService service = YtdlpService(channel: channel);
+    final YtdlpService service = YtdlpService(channel: channel, native: true);
 
     expect(await service.syncCookies(), 'failed');
   });
