@@ -101,11 +101,22 @@ class _AppShellState extends State<AppShell> {
 
   static const int _vaultIndex = 12;
 
+  bool _askingForLock = false;
+
   Future<void> _go(int index) async {
     // The vault asks the phone's own lock first: a vault that opens for anyone
-    // holding the phone is not a vault.
-    if (index == _vaultIndex && _index != _vaultIndex) {
-      final bool allowed = await const DeviceLock().authenticate();
+    // holding the phone is not a vault. A second tap while the prompt is up is
+    // ignored instead of leaving a second answer waiting forever.
+    if (index == _vaultIndex && _index != _vaultIndex && !_askingForLock) {
+      _askingForLock = true;
+      bool allowed = false;
+      try {
+        allowed = await const DeviceLock()
+            .authenticate()
+            .timeout(const Duration(seconds: 60), onTimeout: () => false);
+      } finally {
+        _askingForLock = false;
+      }
       if (!allowed) {
         return;
       }

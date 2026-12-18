@@ -138,6 +138,9 @@ class PlayerProvider extends ChangeNotifier {
 
     try {
       if (item.sourceType == MediaSourceType.youtube) {
+        // A YouTube page is not a media URL: only the stream screen can resolve
+        // it. Saying so beats a player stuck at 0:00 with no explanation.
+        _error = 'الفيديو ده محتاج يتحل الأول. افتحه من البحث أو من الريلز.';
         _initialising = false;
         _playing = false;
         notifyListeners();
