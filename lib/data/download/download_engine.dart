@@ -177,13 +177,14 @@ class DownloadEngine {
       if (metered != false) {
         // Wi-Fi only is a promise about the user's data bill: hold the queue,
         // visibly, with the reason instead of spending their allowance. An
-        // unreadable connection is held too, and says so.
+        // unreadable connection is held too, and says so. The loop still runs:
+        // a task the user resumed by hand stays queued and must start.
         await _holdForWifi(metered == null);
         _scheduleWifiRecheck();
-        return;
+      } else {
+        await _releaseWifiHeld();
+        _cancelWifiRecheck();
       }
-      await _releaseWifiHeld();
-      _cancelWifiRecheck();
     }
     while (!_disposed && _running.length < _maxConcurrent) {
       final DownloadTask? next = await _repository.nextQueued();
