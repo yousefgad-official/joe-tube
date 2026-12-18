@@ -129,7 +129,7 @@ class PlayerProvider extends ChangeNotifier {
     await _library.saveProgress(
       mediaId: item.id,
       positionMs: 0,
-      durationMs: item.durationMs,
+      durationMs: item.durationMs ?? 0,
       privateMode: _settings.settings.privateMode,
     );
   }
