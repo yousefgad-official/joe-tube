@@ -34,7 +34,7 @@ class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStat
     if (!await ensureStoragePermission(context)) {
       return;
     }
-    final List<PlatformFile> picked = await FilePicker.pickFiles(allowMultiple: true);
+    final List<PlatformFile> picked = await FilePicker.pickFiles(type: FileType.media);
     if (picked.isEmpty) {
       return;
     }
