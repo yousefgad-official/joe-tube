@@ -8,6 +8,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_script.dart';
 import '../../widgets/failure_state.dart';
 import '../../widgets/media_thumbnail.dart';
+import '../../widgets/site_grid.dart';
+import '../browser/in_app_browser_screen.dart';
 import '../../widgets/quick_download_button.dart';
 
 /// Home feed: a search box, a few starting points, and the results as cards.
@@ -91,6 +93,12 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
+  void _openSite(String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => InAppBrowserScreen(initialUrl: url)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final FeedProvider feed = context.watch<FeedProvider>();
@@ -121,6 +129,14 @@ class _FeedScreenState extends State<FeedScreen> {
               ),
             ),
           ),
+          // Browser first, like the app this layout follows: the site shortcuts
+          // sit right under the search field, and each one opens the in-app
+          // browser on that site.
+          if (feed.isHome) ...<Widget>[
+            const SizedBox(height: 4),
+            SiteGrid(onOpen: (SiteShortcut site) => _openSite(site.url)),
+            const SizedBox(height: 10),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
