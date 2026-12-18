@@ -40,14 +40,21 @@ void main() {
     expect(find.byType(AppBar), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.fullscreen));
-    // Entering full screen awaits the platform channel first, so let it settle.
-    await tester.pumpAndSettle();
+    // The mode switches in the same frame as the tap; the platform call follows.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(AppBar), findsNothing);
+    // If the controls auto-hid, one tap brings them back.
+    if (find.byIcon(Icons.fullscreen_exit).evaluate().isEmpty) {
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pump();
+    }
     expect(find.byIcon(Icons.fullscreen_exit), findsWidgets);
 
     await tester.tap(find.byIcon(Icons.fullscreen_exit).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(AppBar), findsOneWidget);
   });

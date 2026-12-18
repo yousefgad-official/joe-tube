@@ -390,8 +390,8 @@ void main() {
     final DownloadEngine ytEngine = DownloadEngine(
       repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
-      onChanged: (DownloadTask task) {
-        if (task.id == 'dl_yt' && task.status.isFinished && !done.isCompleted) {
+      onCompleted: (DownloadTask task) async {
+        if (!done.isCompleted) {
           done.complete(task);
         }
       },
@@ -429,8 +429,8 @@ void main() {
     final DownloadEngine ytEngine = DownloadEngine(
       repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
-      onChanged: (DownloadTask task) {
-        if (task.id == 'dl_yt_blocked' && task.status.isFinished && !failedTask.isCompleted) {
+      onFailed: (DownloadTask task) {
+        if (!failedTask.isCompleted) {
           failedTask.complete(task);
         }
       },
