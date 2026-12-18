@@ -17,6 +17,8 @@ class DownloadTaskRow extends StatelessWidget {
     required this.onRetry,
     required this.onRemove,
     this.onOpen,
+    this.onShowLocation,
+    this.onRedownload,
     this.wide = false,
   });
 
@@ -27,6 +29,12 @@ class DownloadTaskRow extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onRemove;
   final VoidCallback? onOpen;
+
+  /// Where the file sits on the phone.
+  final VoidCallback? onShowLocation;
+
+  /// Fetch the same link again at another quality.
+  final VoidCallback? onRedownload;
   final bool wide;
 
   String _statusLabel(AppLocalizations l10n) => switch (task.status) {
@@ -140,6 +148,39 @@ class DownloadTaskRow extends StatelessWidget {
           onPressed: onRemove,
           icon: const Icon(Icons.delete_outline, size: 20),
         ),
+        if (onShowLocation != null || onRedownload != null)
+          PopupMenuButton<String>(
+            tooltip: l10n.t('common.more'),
+            onSelected: (String value) {
+              if (value == 'location') {
+                onShowLocation?.call();
+              } else if (value == 'again') {
+                onRedownload?.call();
+              }
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              if (onShowLocation != null)
+                PopupMenuItem<String>(
+                  value: 'location',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.folder_outlined, size: 20),
+                    title: Text(l10n.t('downloads.fileLocation')),
+                  ),
+                ),
+              if (onRedownload != null)
+                PopupMenuItem<String>(
+                  value: 'again',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.download_outlined, size: 20),
+                    title: Text(l10n.t('downloads.otherQuality')),
+                  ),
+                ),
+            ],
+          ),
       ],
     );
 

@@ -362,6 +362,25 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
               : () async {
                   await context.read<LibraryProvider>().refresh();
                 },
+          onShowLocation: task.filePath == null
+              ? null
+              : () => showDialog<void>(
+                    context: context,
+                    builder: (BuildContext ctx) => AlertDialog(
+                      title: Text(l10n.t('downloads.fileLocation')),
+                      content: SelectableText(task.filePath!),
+                      actions: <Widget>[
+                        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.close'))),
+                      ],
+                    ),
+                  ),
+          onRedownload: () async {
+            final SourceAnalysis again = await downloads.analyze(task.url);
+            if (!context.mounted) {
+              return;
+            }
+            await _pickFormat(context, downloads, again, l10n, audioOnly: task.isAudioOnly);
+          },
         );
       },
     );
