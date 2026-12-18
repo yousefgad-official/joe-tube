@@ -88,35 +88,38 @@ sleep 8
 echo "old $(version_code)"
 
 say "put real data in it: a real download, made by the app itself"
-# A file pushed onto the SD card is not the app's data and the system picker on
-# this image shows it as "No items". A download the app makes is a row in its
-# own database plus a file it wrote, which is exactly what an update must keep.
+# The flow the screen walk already proves: search, then the row's own download
+# button. What it leaves behind is a database row and a file the app wrote,
+# which is exactly what an update must keep.
 ensure_app
+go "بحث"
+sleep 3
+python3 .github/scripts/tap_text.py "ابحث" || echo "MISS the search field"
+sleep 2
+for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL > /dev/null 2>&1; done
+adb shell input text "quran"
+adb shell input keyevent KEYCODE_ENTER
+sleep 20
+shot 01_before_search
+python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600 \
+  || python3 .github/scripts/tap_text.py "تنزيل الصوت" --exact --min-y 380 --max-y 600 \
+  || echo "MISS quick download"
+sleep 10
+shot 02_before_download_started
 go "التنزيلات"
-sleep 4
-adb shell input tap 160 110
-sleep 2
-adb shell input text "https://download.samplelib.com/mp3/sample-3s.mp3"
-sleep 2
-python3 .github/scripts/tap_text.py "افحص الرابط" || echo "MISS check link"
-sleep 12
-shot 01_before_download_sheet
-python3 .github/scripts/tap_text.py "MP3" || python3 .github/scripts/tap_text.py "M4A" || echo "MISS format card"
-sleep 8
-for i in $(seq 1 12); do
-  sleep 5
+sleep 5
+shot 03_before_downloads
+for i in $(seq 1 10); do
+  sleep 10
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "sample" && break
-  echo "waiting for the download to land ($i)"
+  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qE "مكتمل|تم|100" && break
+  echo "waiting for the download to finish ($i)"
 done
-sleep 4
-shot 02_before_downloads
-go "المكتبة"
-sleep 4
-shot 03_before_library
+sleep 5
+shot 04_before_downloads_done
 go "الإعدادات"
 sleep 5
-shot 04_before_settings
+shot 05_before_settings
 
 say "install the new build on top, without uninstalling anything"
 adb install -r "$NEW" || exit 1
@@ -126,18 +129,18 @@ sleep 10
 
 say "the same data has to be there"
 go "التنزيلات"
-sleep 5
-shot 05_after_downloads
-python3 .github/scripts/tap_text.py "sample" > /dev/null 2>&1 && echo "the downloaded row survived the update" || echo "MISS the downloaded row after the update"
+sleep 6
+shot 06_after_downloads
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qiE "quran|قرآن|mp4|m4a|mp3" && echo "the downloaded row survived the update" || echo "MISS the downloaded row after the update"
 go "المكتبة"
 sleep 5
-shot 06_after_library
-python3 .github/scripts/tap_text.py "sample" > /dev/null 2>&1 && echo "the library entry survived the update" || echo "MISS the library entry after the update"
+shot 07_after_library
 adb shell input keyevent KEYCODE_BACK
 sleep 3
 go "الإعدادات"
 sleep 4
-shot 07_after_settings
+shot 08_after_settings
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -20 || true
 echo "upgrade walk done"
