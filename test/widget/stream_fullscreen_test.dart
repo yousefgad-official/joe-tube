@@ -40,13 +40,14 @@ void main() {
     expect(find.byType(AppBar), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.fullscreen));
-    await tester.pump();
+    // Entering full screen awaits the platform channel first, so let it settle.
+    await tester.pumpAndSettle();
 
     expect(find.byType(AppBar), findsNothing);
     expect(find.byIcon(Icons.fullscreen_exit), findsWidgets);
 
     await tester.tap(find.byIcon(Icons.fullscreen_exit).first);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.byType(AppBar), findsOneWidget);
   });

@@ -420,7 +420,7 @@ void main() {
 
     expect(calls.length, 1);
     expect(calls.first, contains('watch?v=abc123'));
-    expect(calls.first, contains('audioOnly=false'));
+    expect(calls.first.split('|')[1], 'false');
     expect(done!.status, DownloadStatus.completed);
     expect(done.filePath, endsWith('talk.mp4'));
     expect(done.bytesDownloaded, 5);
