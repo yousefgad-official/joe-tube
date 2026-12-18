@@ -1,7 +1,7 @@
 name: joetube
 description: "Joe Tube - Advanced Video, Audio & Media Management Platform."
 publish_to: 'none'
-version: 2.8.0+280
+version: 2.9.0+290
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
