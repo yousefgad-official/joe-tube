@@ -8,7 +8,12 @@ import 'package:flutter/services.dart';
 /// Desktop keeps them in the in-app notification centre, which the bell in the
 /// shell reads.
 class NotificationService {
-  NotificationService();
+  /// [android] exists so a test can act like the phone it is describing; on a
+  /// desktop test runner the real platform is not Android and every system
+  /// call would be skipped.
+  NotificationService({bool? android}) : _android = android ?? Platform.isAndroid;
+
+  final bool _android;
 
   static const MethodChannel _channel = MethodChannel('joetube/notifications');
 
@@ -18,7 +23,7 @@ class NotificationService {
 
   /// granted / denied / blocked: whether the system will actually show one.
   Future<String> permissionState() async {
-    if (!Platform.isAndroid) {
+    if (!_android) {
       return 'granted';
     }
     try {
@@ -33,7 +38,7 @@ class NotificationService {
 
   /// Asks the system for the notification permission (Android 13 and later).
   Future<String> requestPermission() async {
-    if (!Platform.isAndroid) {
+    if (!_android) {
       return 'granted';
     }
     try {
@@ -47,7 +52,7 @@ class NotificationService {
   }
 
   Future<void> openSystemSettings() async {
-    if (!Platform.isAndroid) {
+    if (!_android) {
       return;
     }
     try {
@@ -72,7 +77,7 @@ class NotificationService {
     if (_inApp.length > 50) {
       _inApp.removeLast();
     }
-    if (Platform.isAndroid) {
+    if (_android) {
       try {
         await _channel.invokeMethod<void>('show', <String, Object?>{
           'title': title,

@@ -28,7 +28,7 @@ void main() {
   });
 
   test('a finished download posts its title, path and task id', () async {
-    final NotificationService service = NotificationService();
+    final NotificationService service = NotificationService(android: true);
 
     await service.downloadFinished('clip.mp4', path: '/x/clip.mp4', taskId: 'dl_1');
 
@@ -40,7 +40,7 @@ void main() {
   });
 
   test('a failed download posts the reason and the task id', () async {
-    final NotificationService service = NotificationService();
+    final NotificationService service = NotificationService(android: true);
 
     await service.downloadFailed('clip.mp4', 'الشبكة مش متاحة دلوقتي.', taskId: 'dl_2');
 
