@@ -49,14 +49,14 @@ class SiteGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Wrap(
         spacing: 4,
         runSpacing: 12,
         children: <Widget>[
           for (final SiteShortcut site in sites)
             SizedBox(
-              width: (MediaQuery.sizeOf(context).width - 24) / 5,
+              width: (MediaQuery.sizeOf(context).width - 32) / 4,
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => onOpen(site),
@@ -64,8 +64,8 @@ class SiteGrid extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Container(
-                      width: 52,
-                      height: 52,
+                      width: 56,
+                      height: 56,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: site.color, shape: BoxShape.circle),
                       child: Text(
@@ -86,7 +86,7 @@ class SiteGrid extends StatelessWidget {
               ),
             ),
           SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 24) / 5,
+            width: (MediaQuery.sizeOf(context).width - 32) / 4,
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () => onOpen(
@@ -102,8 +102,8 @@ class SiteGrid extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 56,
+                    height: 56,
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(color: Color(0xFFFFC107), shape: BoxShape.circle),
                     child: const Icon(Icons.add, color: Colors.black87),

@@ -88,7 +88,7 @@ class AppTheme {
         color: scheme.surfaceContainerHighest,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: isDark ? SnapTokens.darkBar : SnapTokens.lightPage,

@@ -129,7 +129,7 @@ class _Surface extends StatelessWidget {
     final bool ready = video != null && video.value.isInitialized;
     if (ready) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         child: AspectRatio(
           aspectRatio: video.value.aspectRatio == 0 ? 16 / 9 : video.value.aspectRatio,
           child: VideoPlayer(video),
@@ -142,7 +142,7 @@ class _Surface extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Center(
           child: Icon(

@@ -252,7 +252,7 @@ class DownloadTaskRow extends StatelessWidget {
 
     if (wide) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
@@ -274,7 +274,7 @@ class DownloadTaskRow extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
       child: Row(
         children: <Widget>[
           if (poster != null) ...<Widget>[poster, const SizedBox(width: 12)],

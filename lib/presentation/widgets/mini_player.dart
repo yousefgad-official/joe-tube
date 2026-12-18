@@ -22,9 +22,16 @@ class MiniPlayerBar extends StatelessWidget {
     }
     final AppLocalizations l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: InkWell(
+    // A floating card, the way the reference keeps its mini bar: 22dp corners,
+    // a margin off the edges, and a shadow so it reads as a layer.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHighest,
+        elevation: 6,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
         onTap: onOpen,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -79,6 +86,7 @@ class MiniPlayerBar extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
