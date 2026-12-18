@@ -59,7 +59,14 @@ class NowPlayingScreen extends StatelessWidget {
                           flex: 2,
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.all(16),
-                            child: controls,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                controls,
+                                if (item.kind == MediaKind.audio)
+                                  LyricsCard(title: item.title, artist: item.author),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -69,7 +76,12 @@ class NowPlayingScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[surface, const SizedBox(height: 12), controls],
+                      children: <Widget>[
+                        surface,
+                        const SizedBox(height: 12),
+                        controls,
+                        if (item.kind == MediaKind.audio) LyricsCard(title: item.title, artist: item.author),
+                      ],
                     ),
                   );
                 },
