@@ -115,6 +115,16 @@ class UpdateProvider extends ChangeNotifier {
     if (file == null) {
       return;
     }
+    // The file was checked against the release's own sha256 when it was
+    // downloaded; this is the second lock: it has to be signed by the same key
+    // as the app already on the phone, or it is not an update of this app.
+    if (!await _installer.sameSignature(file.path)) {
+      _installMessage = 'wrong_signature';
+      _error = 'wrong_signature';
+      _stage = UpdateStage.failed;
+      notifyListeners();
+      return;
+    }
     _stage = UpdateStage.installing;
     notifyListeners();
     _installMessage = await _installer.install(file.path);

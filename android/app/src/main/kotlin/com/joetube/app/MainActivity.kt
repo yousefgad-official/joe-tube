@@ -174,6 +174,13 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "canInstall" -> result.success(canInstallPackages())
+                // An APK signed by anybody else would be a different app
+                // pretending to be this one: it is refused here, before the
+                // system installer ever sees it.
+                "sameSignature" -> {
+                    val path = call.argument<String>("path")
+                    result.success(path != null && sameSignatureAsUs(path))
+                }
                 else -> result.notImplemented()
             }
         }
@@ -723,6 +730,21 @@ class MainActivity : FlutterActivity() {
             startActivity(android.content.Intent.createChooser(send, null))
             true
         } catch (error: Exception) {
+            false
+        }
+    }
+
+    /** True when the APK at [path] is signed with this app's own certificate. */
+    private fun sameSignatureAsUs(path: String): Boolean {
+        return try {
+            val flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            val archive = packageManager.getPackageArchiveInfo(path, flags) ?: return false
+            val ours = packageManager.getPackageInfo(packageName, flags)
+            val theirSigners = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() } ?: return false
+            val ourSigners = ours.signingInfo?.apkContentsSigners?.map { it.toCharsString() } ?: return false
+            theirSigners.isNotEmpty() && theirSigners == ourSigners
+        } catch (error: Throwable) {
+            android.util.Log.e("JOETUBE_UPDATE", "signature check failed: ${error.javaClass.simpleName}")
             false
         }
     }

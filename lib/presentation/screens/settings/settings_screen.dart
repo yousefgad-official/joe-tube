@@ -582,6 +582,10 @@ class _UpdateTile extends StatelessWidget {
     }
     if (updates.error == 'needs_permission') {
       messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.needsPermission'))));
+    } else if (updates.error == 'wrong_signature') {
+      // A file that is not signed by our own key is not an update: it is a
+      // different app wearing our name.
+      messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.wrongSignature'))));
     }
   }
 

@@ -20,7 +20,21 @@ class AppInstaller {
     }
   }
 
-  /// started / needs_permission / missing_file / failed
+  /// True when the APK carries the same signing certificate as this build.
+  /// Anything else is not an update of this app, whatever it calls itself.
+  Future<bool> sameSignature(String path) async {
+    try {
+      return await _channel
+              .invokeMethod<bool>('sameSignature', <String, Object?>{'path': path}) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// started / needs_permission / missing_file / wrong_signature / failed
   Future<String> install(String path) async {
     try {
       return await _channel.invokeMethod<String>('install', <String, Object?>{'path': path}) ?? 'failed';
