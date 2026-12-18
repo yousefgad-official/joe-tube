@@ -25,7 +25,15 @@ class DownloadsScreen extends StatefulWidget {
 
 class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProviderStateMixin {
   final TextEditingController _linkController = TextEditingController();
-  late final TabController _tabController = TabController(length: 5, vsync: this);
+  late final TabController _tabController = TabController(length: 3, vsync: this);
+
+  /// The status filter the old tab bar carried; the tabs are now the file kinds,
+  /// so the states live in one chip row instead of five tabs.
+  DownloadStatus? _statusFilter;
+
+  List<DownloadTask> _byStatus(List<DownloadTask> tasks) => _statusFilter == null
+      ? tasks
+      : tasks.where((DownloadTask task) => task.status == _statusFilter).toList(growable: false);
 
   @override
   void initState() {
@@ -110,16 +118,38 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
         ),
         if (downloads.analysis != null) _analysisCard(context, downloads, l10n, theme),
         _dashboard(downloads, settings, l10n, theme),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: <Widget>[
+              for (final MapEntry<String, DownloadStatus?> entry in <String, DownloadStatus?>{
+                'common.all': null,
+                'downloads.active': DownloadStatus.running,
+                'downloads.completed': DownloadStatus.completed,
+                'downloads.failed': DownloadStatus.failed,
+                'downloads.paused': DownloadStatus.paused,
+              }.entries)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(l10n.t(entry.key)),
+                    selected: _statusFilter == entry.value,
+                    onSelected: (_) => setState(() => _statusFilter = entry.value),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        // My Files, the way the reference app splits it: everything that was
+        // downloaded, then the music, then the video.
         TabBar(
           controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
           tabs: <Widget>[
-            Tab(text: '${l10n.t('common.all')} (${downloads.tasks.length})'),
-            Tab(text: '${l10n.t('downloads.active')} (${downloads.active.length})'),
-            Tab(text: '${l10n.t('downloads.completed')} (${downloads.completed.length})'),
-            Tab(text: '${l10n.t('downloads.failed')} (${downloads.failed.length})'),
-            Tab(text: '${l10n.t('downloads.paused')} (${downloads.paused.length})'),
+            Tab(text: '${l10n.t('downloads.title')} (${downloads.tasks.length})'),
+            Tab(text: '${l10n.t('downloads.music')} (${downloads.tasks.where((DownloadTask t) => t.isAudioOnly).length})'),
+            Tab(text: '${l10n.t('downloads.videos')} (${downloads.tasks.where((DownloadTask t) => !t.isAudioOnly).length})'),
           ],
         ),
         SizedBox(
@@ -127,11 +157,21 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
           child: TabBarView(
             controller: _tabController,
             children: <Widget>[
-              _taskList(context, downloads, downloads.tasks, l10n, wide),
-              _taskList(context, downloads, downloads.active, l10n, wide),
-              _taskList(context, downloads, downloads.completed, l10n, wide),
-              _taskList(context, downloads, downloads.failed, l10n, wide),
-              _taskList(context, downloads, downloads.paused, l10n, wide),
+              _taskList(context, downloads, _byStatus(downloads.tasks), l10n, wide),
+              _taskList(
+                context,
+                downloads,
+                _byStatus(downloads.tasks.where((DownloadTask t) => t.isAudioOnly).toList(growable: false)),
+                l10n,
+                wide,
+              ),
+              _taskList(
+                context,
+                downloads,
+                _byStatus(downloads.tasks.where((DownloadTask t) => !t.isAudioOnly).toList(growable: false)),
+                l10n,
+                wide,
+              ),
             ],
           ),
         ),
