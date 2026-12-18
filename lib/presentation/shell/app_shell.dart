@@ -18,6 +18,7 @@ import '../screens/downloads/downloads_screen.dart';
 import '../screens/explore/explore_screen.dart';
 import '../screens/favorites/favorites_screen.dart';
 import '../screens/history/history_screen.dart';
+import '../screens/home/home_screen.dart';
 import '../screens/feed/feed_screen.dart';
 import '../screens/library/library_screen.dart';
 import '../screens/reels/reels_screen.dart';
@@ -41,28 +42,37 @@ class _Destination {
   final IconData selectedIcon;
 }
 
+/// Three items, the way the reference app's bar is built: the search-first
+/// download surface, the player, and settings. Everything else is one tap
+/// inside Settings rather than a fourth bar item.
 const List<_Destination> _destinations = <_Destination>[
-  _Destination(labelKey: 'nav.home', icon: Icons.home_outlined, selectedIcon: Icons.home),
-  _Destination(labelKey: 'nav.search', icon: Icons.search_outlined, selectedIcon: Icons.search),
-  _Destination(labelKey: 'nav.reels', icon: Icons.slideshow_outlined, selectedIcon: Icons.slideshow),
-  _Destination(labelKey: 'nav.explore', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
-  _Destination(labelKey: 'nav.audio', icon: Icons.graphic_eq, selectedIcon: Icons.graphic_eq),
-  _Destination(labelKey: 'nav.library', icon: Icons.video_library_outlined, selectedIcon: Icons.video_library),
-  _Destination(labelKey: 'nav.downloads', icon: Icons.download_outlined, selectedIcon: Icons.download),
-  _Destination(labelKey: 'nav.playlists', icon: Icons.queue_music_outlined, selectedIcon: Icons.queue_music),
-  _Destination(labelKey: 'nav.history', icon: Icons.history, selectedIcon: Icons.history),
-  _Destination(labelKey: 'nav.favorites', icon: Icons.favorite_border, selectedIcon: Icons.favorite),
-  _Destination(labelKey: 'nav.storage', icon: Icons.storage_outlined, selectedIcon: Icons.storage),
+  _Destination(labelKey: 'nav.downloads', icon: Icons.search, selectedIcon: Icons.search),
+  _Destination(labelKey: 'nav.play', icon: Icons.smart_display_outlined, selectedIcon: Icons.smart_display),
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
-  _Destination(labelKey: 'nav.vault', icon: Icons.lock_outline, selectedIcon: Icons.lock),
-  _Destination(labelKey: 'nav.battery', icon: Icons.battery_charging_full, selectedIcon: Icons.battery_charging_full),
-  _Destination(labelKey: 'nav.cleaner', icon: Icons.cleaning_services_outlined, selectedIcon: Icons.cleaning_services),
 ];
 
-const int _downloadsIndex = 6;
-const int _settingsIndex = 11;
+const int _downloadsIndex = 0;
+const int _playIndex = 1;
+const int _settingsIndex = 2;
 
-/// Shell with a rail on wide windows and a bottom bar plus drawer on phones.
+/// The screens that are not bar items any more.
+enum _ExtraScreen {
+  myFiles,
+  search,
+  reels,
+  explore,
+  audioCenter,
+  library,
+  playlists,
+  history,
+  favorites,
+  storage,
+  vault,
+  battery,
+  cleaner,
+}
+
+/// Shell with a rail on wide windows and a three-item bar on phones.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -133,37 +143,54 @@ class _AppShellState extends State<AppShell> {
 
   Widget _screen(int index) {
     switch (index) {
-      case 1:
-        return SearchScreen(onOpenVideo: _openVideo, onOpenSettings: () => _go(_settingsIndex));
-      case 2:
-        return ReelsScreen(onOpenVideo: _openVideo);
-      case 3:
-        return ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: _openNowPlaying);
-      case 4:
-        return AudioCenterScreen(onOpenPlayer: _openNowPlaying);
-      case 5:
-        return LibraryScreen(onOpenPlayer: _openNowPlaying, onOpenDownloads: () => _go(_downloadsIndex));
-      case 6:
-        return const DownloadsScreen();
-      case 7:
-        return PlaylistsScreen(onOpenPlayer: _openNowPlaying);
-      case 8:
-        return HistoryScreen(onOpenPlayer: _openNowPlaying);
-      case 9:
-        return FavoritesScreen(onOpenPlayer: _openNowPlaying);
-      case 10:
-        return const StorageScreen();
-      case 11:
-        return const SettingsScreen();
-      case 12:
-        return const VaultScreen();
-      case 13:
-        return const BatteryScreen();
-      case 14:
-        return const CleanerScreen();
+      case _playIndex:
+        return const NowPlayingScreen();
+      case _settingsIndex:
+        return SettingsScreen(onOpenScreen: _pushScreen);
       default:
-        return FeedScreen(onOpenVideo: _openVideo);
+        // The search-first surface: one search field, the tab strip, the site
+        // tiles and the feed, with My Files one tap away.
+        return HomeScreen(
+          onOpenDownloads: () => _pushScreen(_ExtraScreen.myFiles),
+          onOpenLibrary: () => _pushScreen(_ExtraScreen.myFiles),
+          onOpenPlayer: _openNowPlaying,
+        );
     }
+  }
+
+  /// The screens that used to be bar items. They are reached from Settings, so
+  /// nothing the app could do before became unreachable.
+  void _pushScreen(_ExtraScreen screen) {
+    final Widget page;
+    switch (screen) {
+      case _ExtraScreen.myFiles:
+        page = const DownloadsScreen();
+      case _ExtraScreen.search:
+        page = SearchScreen(onOpenVideo: _openVideo, onOpenSettings: () => _go(_settingsIndex));
+      case _ExtraScreen.reels:
+        page = ReelsScreen(onOpenVideo: _openVideo);
+      case _ExtraScreen.explore:
+        page = ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: _openNowPlaying);
+      case _ExtraScreen.audioCenter:
+        page = AudioCenterScreen(onOpenPlayer: _openNowPlaying);
+      case _ExtraScreen.library:
+        page = LibraryScreen(onOpenPlayer: _openNowPlaying, onOpenDownloads: () => _go(_downloadsIndex));
+      case _ExtraScreen.playlists:
+        page = PlaylistsScreen(onOpenPlayer: _openNowPlaying);
+      case _ExtraScreen.history:
+        page = HistoryScreen(onOpenPlayer: _openNowPlaying);
+      case _ExtraScreen.favorites:
+        page = FavoritesScreen(onOpenPlayer: _openNowPlaying);
+      case _ExtraScreen.storage:
+        page = const StorageScreen();
+      case _ExtraScreen.vault:
+        page = const VaultScreen();
+      case _ExtraScreen.battery:
+        page = const BatteryScreen();
+      case _ExtraScreen.cleaner:
+        page = const CleanerScreen();
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   /// The now-playing screen replaces the old player tab, which rendered a
@@ -318,27 +345,6 @@ class _AppShellState extends State<AppShell> {
         title: Text(_title(_index, l10n)),
         actions: _actions(context),
       ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: <Widget>[
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: BrandLogo(height: 26),
-              ),
-              for (int i = 0; i < _destinations.length; i++)
-                ListTile(
-                  selected: i == _index,
-                  selectedColor: AppColors.orange,
-                  leading: Icon(i == _index ? _destinations[i].selectedIcon : _destinations[i].icon),
-                  title: Text(l10n.t(_destinations[i].labelKey)),
-                  onTap: () => _go(i),
-                ),
-            ],
-          ),
-        ),
-      ),
       body: body,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _primaryIndex(_index),
@@ -357,7 +363,7 @@ class _AppShellState extends State<AppShell> {
 
   // Bottom bar: home, reels, library, downloads, settings. Everything else
   // lives in the drawer so the five that matter stay one tap away.
-  static const List<int> _primaryDestinations = <int>[0, 2, 5, 6, 11];
+  static const List<int> _primaryDestinations = <int>[0, 1, 2];
 
   int _primaryIndex(int index) {
     final int position = _primaryDestinations.indexOf(index);

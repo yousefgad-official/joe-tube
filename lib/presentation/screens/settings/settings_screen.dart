@@ -14,9 +14,13 @@ import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/update_provider.dart';
 import '../browser/in_app_browser_screen.dart';
+import '../../shell/app_shell.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.onOpenScreen});
+
+  /// The screens that used to live in the drawer and are now reached from here.
+  final void Function(_ExtraScreen screen)? onOpenScreen;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -106,6 +110,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 30),
       children: <Widget>[
+        if (widget.onOpenScreen != null)
+          section(l10n.t('settings.tools'), <Widget>[
+            _tool(l10n.t('nav.library'), Icons.video_library_outlined, _ExtraScreen.library),
+            _tool(l10n.t('nav.downloads'), Icons.download_outlined, _ExtraScreen.myFiles),
+            _tool(l10n.t('nav.search'), Icons.search, _ExtraScreen.search),
+            _tool(l10n.t('nav.reels'), Icons.slideshow_outlined, _ExtraScreen.reels),
+            _tool(l10n.t('nav.explore'), Icons.explore_outlined, _ExtraScreen.explore),
+            _tool(l10n.t('nav.audio'), Icons.graphic_eq, _ExtraScreen.audioCenter),
+            _tool(l10n.t('nav.playlists'), Icons.queue_music_outlined, _ExtraScreen.playlists),
+            _tool(l10n.t('nav.history'), Icons.history, _ExtraScreen.history),
+            _tool(l10n.t('nav.favorites'), Icons.favorite_border, _ExtraScreen.favorites),
+            _tool(l10n.t('nav.storage'), Icons.storage_outlined, _ExtraScreen.storage),
+            _tool(l10n.t('nav.vault'), Icons.lock_outline, _ExtraScreen.vault),
+            _tool(l10n.t('nav.battery'), Icons.battery_charging_full, _ExtraScreen.battery),
+            _tool(l10n.t('nav.cleaner'), Icons.cleaning_services_outlined, _ExtraScreen.cleaner),
+          ]),
         section(l10n.t('settings.appearance'), <Widget>[
           // The title sits above the buttons: side by side, three segments squeeze
           // an Arabic title into a column of single letters on a narrow phone.
@@ -487,6 +507,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 /// and the session is a credential: it must be reachable, not hidden.
 class _YouTubeSessionTile extends StatelessWidget {
   const _YouTubeSessionTile();
+
+  Widget _tool(String label, IconData icon, _ExtraScreen screen) => ListTile(
+        leading: Icon(icon, size: 22),
+        title: Text(label),
+        trailing: const Icon(Icons.chevron_right, size: 20),
+        onTap: () => widget.onOpenScreen?.call(screen),
+      );
 
   @override
   Widget build(BuildContext context) {
