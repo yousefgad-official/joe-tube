@@ -4,4 +4,8 @@
 <paths>
     <cache-path name="updates" path="." />
     <files-path name="files" path="." />
+    <!-- Downloads land in shared storage; sharing one hands the other app a
+         content:// URI for exactly that file. -->
+    <external-path name="external" path="." />
+    <external-files-path name="external_files" path="." />
 </paths>

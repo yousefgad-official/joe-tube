@@ -79,6 +79,20 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(messenger, "joetube/share").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "shareFile" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank() || !java.io.File(path).exists()) {
+                        result.success(false)
+                    } else {
+                        result.success(shareFile(path))
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         val ytdlp = YtdlpBridge(applicationContext)
         MethodChannel(messenger, YtdlpBridge.METHOD_CHANNEL).setMethodCallHandler(ytdlp)
         EventChannel(messenger, YtdlpBridge.EVENT_CHANNEL).setStreamHandler(ytdlp)
@@ -253,7 +267,7 @@ class MainActivity : FlutterActivity() {
                 .setAspectRatio(Rational(16, 9))
                 .build()
             enterPictureInPictureMode(params)
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             false
         }
     }
@@ -687,4 +701,30 @@ class MainActivity : FlutterActivity() {
         }
         return outputPath
     }
+    /** Opens the system chooser for one file the user already downloaded. */
+    private fun shareFile(path: String): Boolean {
+        return try {
+            val file = java.io.File(path)
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                file,
+            )
+            val mime = when (file.extension.lowercase()) {
+                "mp4", "mkv", "webm" -> "video/*"
+                "mp3", "m4a", "opus", "aac", "wav" -> "audio/*"
+                else -> "*/*"
+            }
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(android.content.Intent.createChooser(send, null))
+            true
+        } catch (error: Exception) {
+            false
+        }
+    }
+
 }

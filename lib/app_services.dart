@@ -10,6 +10,7 @@ import 'data/platform/network_status.dart';
 import 'data/platform/disk_info.dart';
 import 'data/platform/download_notifications.dart';
 import 'data/platform/notification_service.dart';
+import 'data/platform/share_service.dart';
 import 'data/platform/storage_permission_service.dart';
 import 'data/repositories/file_storage_repository.dart';
 import 'data/repositories/json_backup_repository.dart';
@@ -55,6 +56,7 @@ class AppServices {
     DownloadNotifications? downloadNotifications,
     DiskInfo? diskInfo,
     YoutubePlayback? youtubePlayback,
+    ShareService? share,
   }) {
     this.database = database ?? AppDatabase.instance;
     this.paths = paths ?? AppPaths();
@@ -99,6 +101,7 @@ class AppServices {
     this.sourceResolver = sourceResolver ?? SourceResolver();
     this.audioExtractor = audioExtractor ?? AudioExtractor.create();
     this.youtubePlayback = youtubePlayback ?? const YoutubePlayback();
+    this.share = share ?? ShareService();
     this.downloadEngine = downloadEngine ??
         DownloadEngine(
           isMetered: const NetworkStatus().isMetered,
@@ -148,6 +151,7 @@ class AppServices {
   late final DownloadNotifications downloadNotifications;
   late final DiskInfo diskInfo;
   late final YoutubePlayback youtubePlayback;
+  late final ShareService share;
 
   Future<void> initialize() async {
     await database.init();

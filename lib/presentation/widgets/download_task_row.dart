@@ -20,6 +20,8 @@ class DownloadTaskRow extends StatelessWidget {
     this.onOpen,
     this.onShowLocation,
     this.onRedownload,
+    this.onConvertToAudio,
+    this.onShare,
     this.wide = false,
   });
 
@@ -36,6 +38,12 @@ class DownloadTaskRow extends StatelessWidget {
 
   /// Fetch the same link again at another quality.
   final VoidCallback? onRedownload;
+
+  /// Pull the sound out of a downloaded video.
+  final VoidCallback? onConvertToAudio;
+
+  /// Hand the finished file to another app.
+  final VoidCallback? onShare;
   final bool wide;
 
   String _statusLabel(AppLocalizations l10n) => switch (task.status) {
@@ -155,7 +163,7 @@ class DownloadTaskRow extends StatelessWidget {
           onPressed: onRemove,
           icon: const Icon(Icons.delete_outline, size: 20),
         ),
-        if (onShowLocation != null || onRedownload != null)
+        if (onShowLocation != null || onRedownload != null || onConvertToAudio != null || onShare != null)
           PopupMenuButton<String>(
             tooltip: l10n.t('common.more'),
             onSelected: (String value) {
@@ -163,6 +171,10 @@ class DownloadTaskRow extends StatelessWidget {
                 onShowLocation?.call();
               } else if (value == 'again') {
                 onRedownload?.call();
+              } else if (value == 'audio') {
+                onConvertToAudio?.call();
+              } else if (value == 'share') {
+                onShare?.call();
               }
             },
             itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -174,6 +186,26 @@ class DownloadTaskRow extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.folder_outlined, size: 20),
                     title: Text(l10n.t('downloads.fileLocation')),
+                  ),
+                ),
+              if (onConvertToAudio != null)
+                PopupMenuItem<String>(
+                  value: 'audio',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.music_note_outlined, size: 20),
+                    title: Text(l10n.t('downloads.convertToAudio')),
+                  ),
+                ),
+              if (onShare != null)
+                PopupMenuItem<String>(
+                  value: 'share',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.share_outlined, size: 20),
+                    title: Text(l10n.t('downloads.share')),
                   ),
                 ),
               if (onRedownload != null)

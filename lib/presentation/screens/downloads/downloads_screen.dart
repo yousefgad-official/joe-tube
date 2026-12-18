@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app_services.dart';
+import '../../../data/audio/audio_extractor.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
@@ -486,6 +489,24 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                       ],
                     ),
                   ),
+          onConvertToAudio: task.filePath == null || task.isAudioOnly
+              ? null
+              : () => _convertToAudio(context, task),
+          onShare: task.filePath == null
+              ? null
+              : () async {
+                  final ScaffoldMessengerState messenger =
+                      ScaffoldMessenger.of(context);
+                  final bool shared = await context
+                      .read<AppServices>()
+                      .share
+                      .shareFile(task.filePath!);
+                  if (!shared) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(l10n.t('downloads.shareFailed'))),
+                    );
+                  }
+                },
           onRedownload: () async {
             final SourceAnalysis again = await downloads.analyze(task.url);
             if (!context.mounted) {
@@ -504,6 +525,38 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
         );
       },
     );
+  }
+
+  /// Pulls the sound out of a finished download and files it in the library.
+  Future<void> _convertToAudio(BuildContext context, DownloadTask task) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppServices services = context.read<AppServices>();
+    final LibraryProvider library = context.read<LibraryProvider>();
+    final ExtractionCapability capability = await services.audioExtractor.capability();
+    if (!capability.available) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(capability.note ?? l10n.t('common.error'))),
+      );
+      return;
+    }
+    final AudioTargetFormat format = capability.formats.contains(AudioTargetFormat.mp3)
+        ? AudioTargetFormat.mp3
+        : AudioTargetFormat.m4a;
+    try {
+      final Directory output = await services.paths.downloadRoot();
+      final File converted = await services.audioExtractor.extract(
+        source: File(task.filePath!),
+        format: format,
+        outputDirectory: output,
+      );
+      await library.importFiles(<String>[converted.path]);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.t('msg.converted'))));
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('${l10n.t('msg.failed')}: $error')),
+      );
+    }
   }
 
   Future<void> _pickFormat(
