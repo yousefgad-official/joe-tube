@@ -12,6 +12,7 @@ import '../../widgets/brand_logo.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/media_tile.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/category_strip.dart';
 import '../../widgets/site_grid.dart';
 import '../browser/in_app_browser_screen.dart';
 import '../../widgets/storage_permission_gate.dart';
@@ -79,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final LibraryProvider library = context.watch<LibraryProvider>();
+    final FeedProvider feed = context.watch<FeedProvider>();
     final SettingsProvider settings = context.watch<SettingsProvider>();
     final bool allowThumbnails = settings.settings.thumbnailsAllowed;
     final ThemeData theme = Theme.of(context);
@@ -139,6 +141,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
             ),
+          ),
+          CategoryStrip(
+            labels: <String>[
+              l10n.t('home.tabForYou'),
+              l10n.t('home.tabMostPlayed'),
+              l10n.t('home.tabReciters'),
+              l10n.t('home.tabShortSurahs'),
+            ],
+            selected: feed.homeCategory,
+            onSelected: (int index) => context.read<FeedProvider>().loadHomeCategory(index),
           ),
           SiteGrid(onOpen: (SiteShortcut site) => _openBrowser(site.url)),
           SectionHeader(title: l10n.t('home.quickActions')),

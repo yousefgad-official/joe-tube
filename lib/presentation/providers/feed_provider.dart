@@ -39,8 +39,33 @@ class FeedProvider extends ChangeNotifier {
   String get query => _query;
   bool get isHome => _home;
 
-  /// Home is always Quran: one fixed Arabic query, no trending, no picks.
+  /// Home is always Quran: no trending, no picks. The tab strip only picks
+  /// which Quran shelf is showing, the way the reference app's strip picks a
+  /// feed without ever leaving the app's subject.
+  static const List<String> homeCategoryQueries = <String>[
+    quranHomeQuery,
+    'أشهر تلاوات القرآن الكريم',
+    'تلاوة الشيخ عبد الباسط عبد الصمد',
+    'قصار السور تلاوة',
+  ];
+
+  int _homeCategory = 0;
+
+  int get homeCategory => _homeCategory;
+
+  /// Home is always Quran: one fixed Arabic query per shelf, no trending, no
+  /// picks.
   Future<void> loadHome() => _run(quranHomeQuery, home: true);
+
+  Future<void> loadHomeCategory(int index) async {
+    final int safe = index.clamp(0, homeCategoryQueries.length - 1);
+    if (safe == _homeCategory && _items.isNotEmpty) {
+      return;
+    }
+    _homeCategory = safe;
+    notifyListeners();
+    await _run(homeCategoryQueries[safe], home: true);
+  }
 
   Future<void> search(String query) => _run(query, home: false);
 
