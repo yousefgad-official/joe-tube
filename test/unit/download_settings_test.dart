@@ -143,6 +143,9 @@ void main() {
     expect(released!.status, isNot(DownloadStatus.paused),
         reason: 'a task held for Wi-Fi must go back to the queue by itself');
     expect(released.errorMessage ?? '', isNot(contains('wifi_')));
+    // Let the released task finish its attempt before the test closes the
+    // database: an engine still running would write into a closed connection.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     await guarded.dispose();
   });
 
