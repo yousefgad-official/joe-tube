@@ -117,22 +117,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 30),
       children: <Widget>[
-        if (widget.onOpenScreen != null)
-          section(l10n.t('settings.tools'), <Widget>[
-            _tool(l10n.t('nav.library'), Icons.video_library_outlined, ExtraScreen.library),
-            _tool(l10n.t('nav.downloads'), Icons.download_outlined, ExtraScreen.myFiles),
-            _tool(l10n.t('nav.search'), Icons.search, ExtraScreen.search),
-            _tool(l10n.t('nav.reels'), Icons.slideshow_outlined, ExtraScreen.reels),
-            _tool(l10n.t('nav.explore'), Icons.explore_outlined, ExtraScreen.explore),
-            _tool(l10n.t('nav.audio'), Icons.graphic_eq, ExtraScreen.audioCenter),
-            _tool(l10n.t('nav.playlists'), Icons.queue_music_outlined, ExtraScreen.playlists),
-            _tool(l10n.t('nav.history'), Icons.history, ExtraScreen.history),
-            _tool(l10n.t('nav.favorites'), Icons.favorite_border, ExtraScreen.favorites),
-            _tool(l10n.t('nav.storage'), Icons.storage_outlined, ExtraScreen.storage),
-            _tool(l10n.t('nav.vault'), Icons.lock_outline, ExtraScreen.vault),
-            _tool(l10n.t('nav.battery'), Icons.battery_charging_full, ExtraScreen.battery),
-            _tool(l10n.t('nav.cleaner'), Icons.cleaning_services_outlined, ExtraScreen.cleaner),
-          ]),
         section(l10n.t('settings.appearance'), <Widget>[
           // The title sits above the buttons: side by side, three segments squeeze
           // an Arabic title into a column of single letters on a narrow phone.
@@ -503,6 +487,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        if (widget.onOpenScreen != null)
+          section(l10n.t('settings.tools'), <Widget>[
+            _tool(l10n.t('nav.library'), Icons.video_library_outlined, ExtraScreen.library),
+            _tool(l10n.t('nav.downloads'), Icons.download_outlined, ExtraScreen.myFiles),
+            _tool(l10n.t('nav.search'), Icons.search, ExtraScreen.search),
+            _tool(l10n.t('nav.reels'), Icons.slideshow_outlined, ExtraScreen.reels),
+            _tool(l10n.t('nav.explore'), Icons.explore_outlined, ExtraScreen.explore),
+            _tool(l10n.t('nav.audio'), Icons.graphic_eq, ExtraScreen.audioCenter),
+            _tool(l10n.t('nav.playlists'), Icons.queue_music_outlined, ExtraScreen.playlists),
+            _tool(l10n.t('nav.history'), Icons.history, ExtraScreen.history),
+            _tool(l10n.t('nav.favorites'), Icons.favorite_border, ExtraScreen.favorites),
+            _tool(l10n.t('nav.storage'), Icons.storage_outlined, ExtraScreen.storage),
+            _tool(l10n.t('nav.vault'), Icons.lock_outline, ExtraScreen.vault),
+            _tool(l10n.t('nav.battery'), Icons.battery_charging_full, ExtraScreen.battery),
+            _tool(l10n.t('nav.cleaner'), Icons.cleaning_services_outlined, ExtraScreen.cleaner),
+          ]),
       ],
     );
   }
