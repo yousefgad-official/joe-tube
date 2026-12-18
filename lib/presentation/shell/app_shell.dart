@@ -171,9 +171,33 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  void _openVideo(YtdlpVideo video) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => StreamPlayerScreen(video: video)),
+  /// Plays a link in the app's one player, the same one the library uses.
+  ///
+  /// It used to open a separate stream screen, which meant the mini player never
+  /// appeared for the thing people play most: a link. One player means leaving
+  /// the screen keeps the video loaded and the bar under the app.
+  Future<void> _openVideo(YtdlpVideo video) async {
+    final PlayerProvider player = context.read<PlayerProvider>();
+    final String source = video.streamUrl.isNotEmpty ? video.streamUrl : video.webpageUrl;
+    if (source.isEmpty) {
+      return;
+    }
+    final MediaItem item = MediaItem(
+      id: video.id.isEmpty ? source : video.id,
+      title: video.title.isEmpty ? source : video.title,
+      kind: MediaKind.video,
+      sourceType: video.streamUrl.isNotEmpty ? MediaSourceType.directUrl : MediaSourceType.ytdlp,
+      sourceId: source,
+      author: video.uploader.isEmpty ? null : video.uploader,
+      thumbnailUrl: video.thumbnail.isEmpty ? null : video.thumbnail,
+      durationMs: video.durationSeconds * 1000,
+    );
+    await player.playItem(item);
+    if (!mounted) {
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NowPlayingScreen()),
     );
   }
 

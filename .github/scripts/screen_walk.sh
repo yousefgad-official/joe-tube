@@ -14,7 +14,22 @@ mkdir -p "$OUT"
 
 say() { echo "=== $*"; }
 
+# A screenshot is only evidence when the screen has actually drawn. The launch
+# splash is a near-empty image, so the walk waits until the UI dump shows real
+# content before it captures.
 shot() {
+  local tries=0
+  while [ "$tries" -lt 6 ]; do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    local texts
+    texts=$(adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'text="[^"]\+"' | wc -l)
+    if [ "${texts:-0}" -ge 3 ]; then
+      break
+    fi
+    echo "waiting for content before $1 (texts=$texts)"
+    sleep 2
+    tries=$((tries + 1))
+  done
   adb exec-out screencap -p > "$OUT/$1.png"
   echo "shot $1: $(stat -c%s "$OUT/$1.png") bytes"
 }
