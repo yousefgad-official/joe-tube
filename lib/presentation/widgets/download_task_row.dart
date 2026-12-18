@@ -62,6 +62,33 @@ class DownloadTaskRow extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final bool finished = task.status.isFinished;
 
+    final Widget? poster = task.thumbnailUrl == null || task.thumbnailUrl!.isEmpty
+        ? null
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              width: 136,
+              height: 76,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  Image.network(
+                    task.thumbnailUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
+                        ColoredBox(color: theme.colorScheme.surfaceContainerHighest),
+                  ),
+                  if (task.isAudioOnly)
+                    const PositionedDirectional(
+                      start: 4,
+                      bottom: 4,
+                      child: Icon(Icons.music_note, size: 14, color: Colors.white),
+                    ),
+                ],
+              ),
+            ),
+          );
+
     final Widget details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -229,6 +256,7 @@ class DownloadTaskRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
+            if (poster != null) ...<Widget>[poster, const SizedBox(width: 12)],
             Expanded(flex: 5, child: details),
             const SizedBox(width: 12),
             SizedBox(width: 130, child: StatusChip(status: task.status, label: _statusLabel(l10n))),
@@ -249,6 +277,7 @@ class DownloadTaskRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       child: Row(
         children: <Widget>[
+          if (poster != null) ...<Widget>[poster, const SizedBox(width: 12)],
           Expanded(child: details),
           StatusChip(status: task.status, label: _statusLabel(l10n)),
           actions,

@@ -44,6 +44,7 @@ class DownloadTask {
     this.providerId,
     this.speedBps = 0,
     this.sourceLabel,
+    this.thumbnailUrl,
   });
 
   final String id;
@@ -70,6 +71,9 @@ class DownloadTask {
   final String? providerId;
   final double speedBps;
   final String? sourceLabel;
+
+  /// The video poster, kept so the library row can show it.
+  final String? thumbnailUrl;
 
   double get progress {
     final int? total = totalBytes;
@@ -135,6 +139,7 @@ class DownloadTask {
       providerId: providerId,
       speedBps: speedBps ?? this.speedBps,
       sourceLabel: sourceLabel,
+      thumbnailUrl: thumbnailUrl,
     );
   }
 
@@ -162,6 +167,7 @@ class DownloadTask {
         'is_audio_only': isAudioOnly ? 1 : 0,
         'provider_id': providerId,
         'source_label': sourceLabel,
+        'thumbnail_url': thumbnailUrl,
       };
 
   factory DownloadTask.fromMap(Map<String, Object?> map) => DownloadTask(
@@ -188,5 +194,6 @@ class DownloadTask {
         isAudioOnly: (map['is_audio_only'] as num?) == 1,
         providerId: map['provider_id'] as String?,
         sourceLabel: map['source_label'] as String?,
+        thumbnailUrl: map['thumbnail_url'] as String?,
       );
 }

@@ -212,6 +212,20 @@ class MigrationV5 extends Migration {
   }
 }
 
+/// The poster of a download, so My Files can show a thumbnail instead of a
+/// generic icon. Additive: an older row simply has no poster.
+class MigrationV6 extends Migration {
+  const MigrationV6();
+
+  @override
+  int get version => 6;
+
+  @override
+  Future<void> up(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE download_tasks ADD COLUMN thumbnail_url TEXT');
+  }
+}
+
 /// Ordered list of every migration the app knows about.
 const List<Migration> allMigrations = <Migration>[
   MigrationV1(),
@@ -219,6 +233,7 @@ const List<Migration> allMigrations = <Migration>[
   MigrationV3(),
   MigrationV4(),
   MigrationV5(),
+  MigrationV6(),
 ];
 
 /// Applies migrations between [fromVersion] and [toVersion] inclusive.

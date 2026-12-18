@@ -145,6 +145,7 @@ class DownloadProvider extends ChangeNotifier {
       supportsResume: analysis.supportsResume,
       providerId: analysis.providerId,
       sourceLabel: analysis.author,
+      thumbnailUrl: analysis.thumbnailUrl,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       mediaId: null,
