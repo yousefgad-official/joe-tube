@@ -35,8 +35,12 @@ open_drawer() {
   sleep 2
 }
 
+SCREEN_H=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | cut -dx -f2 | tr -dc '0-9')
+SCREEN_H=${SCREEN_H:-640}
+NAV_Y=$((SCREEN_H * 88 / 100))
+
 go() {
-  python3 .github/scripts/tap_text.py "$1" --min-y 1800 > /dev/null 2>&1 && { sleep 3; return 0; }
+  python3 .github/scripts/tap_text.py "$1" --min-y "$NAV_Y" > /dev/null 2>&1 && { sleep 3; return 0; }
   open_drawer
   python3 .github/scripts/tap_text.py "$1" || echo "MISS nav $1"
   sleep 3
@@ -95,15 +99,13 @@ if ! python3 .github/scripts/tap_text.py "keep"; then
   python3 .github/scripts/tap_text.py "keep" || echo "MISS import file"
 fi
 sleep 10
-python3 .github/scripts/tap_text.py "keep" || echo "MISS library row"
-sleep 8
-adb shell input keyevent KEYCODE_BACK
-sleep 3
 go "المكتبة"
 sleep 4
 shot 01_before_library
 go "الإعدادات"
 sleep 4
+python3 .github/scripts/tap_text.py "تحديث تلقائي" || python3 .github/scripts/tap_text.py "افحص التحديثات تلقائيًا" || echo "MISS the auto-update switch"
+sleep 3
 shot 02_before_settings
 
 say "install the new build on top, without uninstalling anything"
