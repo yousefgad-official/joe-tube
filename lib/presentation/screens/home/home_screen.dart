@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onRefresh: () async {
         await library.refresh();
         await library.refreshHistory();
-        if (feed.homeCategoryQueries[tab].isNotEmpty) {
+        if (FeedProvider.homeCategoryQueries[tab].isNotEmpty) {
           await feed.loadHomeCategory(tab);
         }
       },

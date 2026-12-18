@@ -962,7 +962,6 @@ class AppLocalizations {
     'nav.myFiles': 'ملفاتي',
     'nav.download': 'التنزيل',
     'nav.play': 'تشغيل',
-    'player.nothingPlayingBody': 'اختار حاجة من التنزيل أو ملفاتي وهتفتح هنا.',
     'nav.account': 'حسابي',
     'settings.theme': 'الثيم',
     'settings.themeSystem': 'النظام',

@@ -31,7 +31,6 @@ import 'domain/repositories/media_repository.dart';
 import 'domain/repositories/playlist_repository.dart';
 import 'domain/repositories/settings_repository.dart';
 import 'domain/repositories/storage_repository.dart';
-import 'core/utils/hosts.dart';
 
 /// Composition root. Everything below the UI is created once here and handed to
 /// the providers, so tests can build the same graph with an in-memory database.

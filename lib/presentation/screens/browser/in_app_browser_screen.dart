@@ -10,7 +10,6 @@ import '../../../domain/entities/media_format.dart';
 import '../../../domain/entities/source_analysis.dart';
 import '../../providers/download_provider.dart';
 import '../../widgets/quality_picker_sheet.dart';
-import '../../../core/utils/hosts.dart';
 
 /// The in-app browser the home page's site tiles open.
 ///
