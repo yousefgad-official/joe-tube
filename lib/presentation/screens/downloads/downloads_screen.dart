@@ -12,6 +12,7 @@ import '../../../domain/entities/source_analysis.dart';
 import '../../providers/download_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/storage_provider.dart';
 import '../../widgets/download_task_row.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/quality_picker_sheet.dart';
@@ -71,6 +72,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
     final DownloadProvider downloads = context.watch<DownloadProvider>();
     final SettingsProvider settings = context.watch<SettingsProvider>();
     final ThemeData theme = Theme.of(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final bool wide = MediaQuery.sizeOf(context).width >= 900;
 
     return ListView(
@@ -118,6 +120,43 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
         ),
         if (downloads.analysis != null) _analysisCard(context, downloads, l10n, theme),
         _dashboard(downloads, settings, l10n, theme),
+        // The storage strip the reference app keeps just above the nav: what is
+        // left on the phone, and one tap to free the temporary files.
+        Consumer<StorageProvider>(
+          builder: (BuildContext context, StorageProvider storage, Widget? _) {
+            final int free = storage.report?.freeBytes ?? 0;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.sd_storage_outlined, size: 16),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.n('downloads.storageLeft', <String, Object>{
+                        'size': free > 0 ? Formatters.bytes(free) : '--',
+                      }),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      final int freed = await storage.cleanTemporary();
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(l10n.n('storage.cleanupDone', <String, Object>{
+                            'size': Formatters.bytes(freed),
+                          })),
+                        ),
+                      );
+                    },
+                    child: Text(l10n.t('storage.cleanup')),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
         SizedBox(
           height: 44,
           child: ListView(
