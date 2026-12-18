@@ -612,7 +612,16 @@ class _UpdateTile extends StatelessWidget {
         break;
     }
     final bool busy = updates.stage == UpdateStage.checking || updates.stage == UpdateStage.downloading;
-    return ListTile(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SwitchListTile(
+          title: Text(l10n.t('update.auto')),
+          subtitle: Text(l10n.t('update.autoBody')),
+          value: settings.settings.autoUpdateCheck,
+          onChanged: settings.setAutoUpdateCheck,
+        ),
+        ListTile(
       leading: const Icon(Icons.system_update_outlined),
       title: Text(l10n.t('update.check')),
       subtitle: Text(subtitle),
@@ -623,11 +632,11 @@ class _UpdateTile extends StatelessWidget {
               icon: const Icon(Icons.refresh),
               onPressed: () => _run(context),
             ),
-      onTap: busy ? null : () => _run(context),
+          onTap: busy ? null : () => _run(context),
+        ),
+      ],
     );
   }
-
-
 }
 
 /// Writes and removes a probe file, so a read-only folder is refused here

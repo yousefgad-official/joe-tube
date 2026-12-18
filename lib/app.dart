@@ -76,7 +76,17 @@ class _JoeTubeAppState extends State<JoeTubeApp> {
         ),
         ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(widget.services)),
         ChangeNotifierProvider<UpdateProvider>(
-          create: (_) => UpdateProvider(widget.services)..checkIfDue(),
+          // Automatic checks are opt-in: a fresh install does not talk to the
+          // network for an update until the user asks it to.
+          create: (BuildContext ctx) {
+            final UpdateProvider updates = UpdateProvider(widget.services);
+            // Turned on, it looks at most once every 24 hours, as the setting
+            // promises. Off, the app never asks the network about a new build.
+            if (ctx.read<SettingsProvider>().settings.autoUpdateCheck) {
+              updates.checkIfDue();
+            }
+            return updates;
+          },
         ),
         ChangeNotifierProvider<VaultProvider>(create: (_) => VaultProvider(widget.services)..load()),
         ChangeNotifierProxyProvider2<SettingsProvider, LibraryProvider, PlayerProvider>(

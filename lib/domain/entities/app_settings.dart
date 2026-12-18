@@ -32,6 +32,7 @@ class AppSettings {
     this.lastBackupAt,
     this.lastUpdateCheckAt,
     this.downloadPlaylists = false,
+    this.autoUpdateCheck = false,
   });
 
   final String themeMode;
@@ -72,6 +73,10 @@ class AppSettings {
   /// A playlist link downloads the whole list instead of its first video.
   final bool downloadPlaylists;
 
+  /// Off by default: an app that phones home on every launch is not what the
+  /// user asked for. Turned on, it looks once every 24 hours.
+  final bool autoUpdateCheck;
+
   bool get thumbnailsAllowed => !hideThumbnails && !dataSaver;
 
   AppSettings copyWith({
@@ -105,6 +110,7 @@ class AppSettings {
     String? lastBackupAt,
     String? lastUpdateCheckAt,
     bool? downloadPlaylists,
+    bool? autoUpdateCheck,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -137,6 +143,7 @@ class AppSettings {
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
       lastUpdateCheckAt: lastUpdateCheckAt ?? this.lastUpdateCheckAt,
       downloadPlaylists: downloadPlaylists ?? this.downloadPlaylists,
+      autoUpdateCheck: autoUpdateCheck ?? this.autoUpdateCheck,
     );
   }
 
@@ -171,6 +178,7 @@ class AppSettings {
         if (lastBackupAt != null) 'lastBackupAt': lastBackupAt!,
         if (lastUpdateCheckAt != null) 'lastUpdateCheckAt': lastUpdateCheckAt!,
         'downloadPlaylists': '$downloadPlaylists',
+        'autoUpdateCheck': '$autoUpdateCheck',
       };
 
   factory AppSettings.fromMap(Map<String, String> map) {
@@ -230,6 +238,7 @@ class AppSettings {
       lastBackupAt: map['lastBackupAt'],
       lastUpdateCheckAt: map['lastUpdateCheckAt'],
       downloadPlaylists: readBool('downloadPlaylists', defaults.downloadPlaylists),
+      autoUpdateCheck: readBool('autoUpdateCheck', defaults.autoUpdateCheck),
     );
   }
 }

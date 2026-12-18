@@ -107,6 +107,9 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setAskQuality(bool value) => _update(_settings.copyWith(askQuality: value));
 
+  Future<void> setAutoUpdateCheck(bool value) =>
+      _update(_settings.copyWith(autoUpdateCheck: value));
+
   Future<void> setDownloadPlaylists(bool value) =>
       _update(_settings.copyWith(downloadPlaylists: value));
 
