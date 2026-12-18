@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../app_services.dart';
 import '../../core/utils/id_generator.dart';
 import '../../core/utils/logger.dart';
+import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/download_task.dart';
 import '../../domain/entities/media_format.dart';
 import '../../domain/entities/source_analysis.dart';
@@ -142,7 +143,12 @@ class DownloadProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final SourceAnalysis analysis = await _services.sourceResolver.analyze(url);
-      final MediaFormat? format = defaultFormatFor(analysis, audioOnly: audioOnly);
+      final AppSettings settings = await _services.settingsRepository.load();
+      final MediaFormat? format = defaultFormatFor(
+        analysis,
+        audioOnly: audioOnly || settings.defaultVideoQuality == audioQualityKey,
+        preferredHeight: int.tryParse(settings.defaultVideoQuality.replaceAll('p', '')),
+      );
       if (format == null) {
         return null;
       }
@@ -173,7 +179,23 @@ class DownloadProvider extends ChangeNotifier {
   /// The quality a one-tap download takes: the best video the source really
   /// offers up to 1080p, or the best audio for an audio row. 4K is skipped on
   /// purpose: on a Redmi 10C it is several gigabytes and does not play smoothly.
-  static MediaFormat? defaultFormatFor(SourceAnalysis analysis, {bool audioOnly = false}) {
+  /// The value the quality sheet stores when the user says "this is my
+  /// default": a height for video, or [audioQualityKey] for audio only.
+  static String qualityKeyFor(MediaFormat format) {
+    if (format.isAudioOnly) {
+      return audioQualityKey;
+    }
+    final int? height = format.height;
+    return height == null ? 'best' : '${height}p';
+  }
+
+  static const String audioQualityKey = 'audio';
+
+  static MediaFormat? defaultFormatFor(
+    SourceAnalysis analysis, {
+    bool audioOnly = false,
+    int? preferredHeight,
+  }) {
     if (analysis.formats.isEmpty) {
       return null;
     }
@@ -188,8 +210,9 @@ class DownloadProvider extends ChangeNotifier {
         }
         return (b.bitrateKbps ?? 0).compareTo(a.bitrateKbps ?? 0);
       });
+    final int cap = preferredHeight ?? 1080;
     for (final MediaFormat format in sorted) {
-      if (format.height == null || format.height! <= 1080) {
+      if (format.height == null || format.height! <= cap) {
         return format;
       }
     }

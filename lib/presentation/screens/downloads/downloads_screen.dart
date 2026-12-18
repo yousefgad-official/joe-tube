@@ -375,11 +375,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
     required bool audioOnly,
   }) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final SettingsProvider settings = context.read<SettingsProvider>();
     await showModalBottomSheet<void>(
       context: context,
       builder: (BuildContext ctx) => QualityPickerSheet(
         analysis: analysis,
         audioOnly: audioOnly,
+        onSaveDefault: (MediaFormat format) =>
+            settings.setDefaultVideoQuality(DownloadProvider.qualityKeyFor(format)),
         onSelected: (MediaFormat format) async {
           Navigator.of(ctx).pop();
           final DownloadTask? task = await downloads.enqueue(analysis: analysis, format: format);

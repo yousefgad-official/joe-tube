@@ -54,6 +54,27 @@ void main() {
     expect(picked?.id, 'v360');
   });
 
+  test('the saved default quality is the ceiling, not a suggestion', () {
+    final MediaFormat? picked = DownloadProvider.defaultFormatFor(
+      analysisWith(<MediaFormat>[video360, video720, video1080]),
+      preferredHeight: 720,
+    );
+    expect(picked?.id, 'v720');
+  });
+
+  test('a default above everything available still downloads the best there is', () {
+    final MediaFormat? picked = DownloadProvider.defaultFormatFor(
+      analysisWith(<MediaFormat>[video360, video720]),
+      preferredHeight: 2160,
+    );
+    expect(picked?.id, 'v720');
+  });
+
+  test('a remembered choice maps back to the setting value', () {
+    expect(DownloadProvider.qualityKeyFor(video720), '720p');
+    expect(DownloadProvider.qualityKeyFor(audio320), 'audio');
+  });
+
   test('nothing offered means nothing to start', () {
     expect(DownloadProvider.defaultFormatFor(analysisWith(const <MediaFormat>[])), isNull);
   });
