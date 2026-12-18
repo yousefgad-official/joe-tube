@@ -227,6 +227,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                     ),
                 ],
               ),
+              // The honest line: YouTube is not off limits, but a few videos
+              // are, and the reason will come from yt-dlp when it happens.
+              if (analysis.providerId == 'youtube' && analysis.messageKey != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.t(analysis.messageKey!),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
             ],
           ],
         ),

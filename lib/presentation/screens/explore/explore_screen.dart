@@ -98,11 +98,11 @@ class ExploreScreen extends StatelessWidget {
                   children: <Widget>[
                     Icon(Icons.play_circle_outline, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(l10n.t('player.officialPlayer'), style: theme.textTheme.bodyMedium)),
+                    Expanded(child: Text(l10n.t('explore.youtube'), style: theme.textTheme.bodyMedium)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(l10n.t('player.downloadUnavailableBody'), style: theme.textTheme.bodySmall),
+                Text(l10n.t('downloads.youtubeNote'), style: theme.textTheme.bodySmall),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: onOpenDownloads,

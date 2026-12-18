@@ -82,6 +82,16 @@ class AppServices {
           repository: this.downloadRepository,
           paths: this.paths,
           onCompleted: this.importService.registerDownload,
+          ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async {
+            final YtdlpDownloadResult result =
+                await YtdlpService().download(url, directory, audioOnly: audioOnly);
+            return YtdlpDownloadResult(
+              exitCode: result.exitCode,
+              path: result.path,
+              output: result.output,
+              error: result.error,
+            );
+          },
         );
   }
 

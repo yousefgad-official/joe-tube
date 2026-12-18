@@ -6,6 +6,7 @@ import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/error_text.dart';
 import '../../core/utils/logger.dart';
 import '../../domain/entities/download_task.dart';
 import '../../domain/repositories/download_repository.dart';
@@ -13,6 +14,41 @@ import '../platform/app_paths.dart';
 import 'download_file_organizer.dart';
 
 typedef DownloadTaskCallback = void Function(DownloadTask task);
+
+/// A yt-dlp download, injected so the engine stays testable without a Python
+/// runtime. Returns the path yt-dlp wrote.
+typedef YtdlpDownload = Future<YtdlpDownloadResult> Function(
+  String url,
+  String directory, {
+  bool audioOnly,
+});
+
+/// What yt-dlp reported: exit code, the file it wrote, its output and its error.
+class YtdlpDownloadResult {
+  const YtdlpDownloadResult({
+    required this.exitCode,
+    required this.path,
+    this.output = '',
+    this.error = '',
+  });
+
+  final int exitCode;
+  final String path;
+  final String output;
+  final String error;
+
+  bool get succeeded => exitCode == 0 && path.isNotEmpty;
+}
+
+/// A yt-dlp failure with the tool's own words, so the task can say why.
+class YtdlpDownloadException implements Exception {
+  const YtdlpDownloadException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// Streaming download queue.
 ///
@@ -31,17 +67,20 @@ class DownloadEngine {
     bool wifiOnly = false,
     Future<bool> Function()? isMetered,
     HttpClient Function()? clientFactory,
+    YtdlpDownload? ytdlpDownload,
   })  : _repository = repository,
         _wifiOnly = wifiOnly,
         _isMetered = isMetered,
         _organizer = DownloadFileOrganizer(paths),
         _maxConcurrent = maxConcurrent.clamp(1, AppConstants.maxConcurrentDownloadsLimit),
         _speedLimitKbps = speedLimitKbps,
-        _clientFactory = clientFactory ?? _defaultClient;
+        _clientFactory = clientFactory ?? _defaultClient,
+        _ytdlpDownload = ytdlpDownload;
 
   final DownloadRepository _repository;
   final DownloadFileOrganizer _organizer;
   final HttpClient Function() _clientFactory;
+  final YtdlpDownload? _ytdlpDownload;
 
   DownloadTaskCallback? onChanged;
   Future<void> Function(DownloadTask task)? onCompleted;
@@ -240,8 +279,16 @@ class DownloadEngine {
       await _repository.upsert(working);
       onChanged?.call(working);
 
+      // YouTube goes through yt-dlp: it is the only path that can produce a
+      // file from a watch page, and refusing it would make the app unable to
+      // download the source people actually paste.
+      final bool isYoutube = working.providerId == 'youtube' && _ytdlpDownload != null;
       final bool isHls = working.url.toLowerCase().contains('.m3u8');
-      working = isHls ? await _downloadHls(working, target) : await _downloadHttp(working, target);
+      working = isYoutube
+          ? await _downloadYtdlp(working, dir)
+          : isHls
+              ? await _downloadHls(working, target)
+              : await _downloadHttp(working, target);
       if (working.status == DownloadStatus.completed) {
         working = await _finishPartial(working);
       }
@@ -579,7 +626,36 @@ class DownloadEngine {
     return null;
   }
 
+  Future<DownloadTask> _downloadYtdlp(DownloadTask task, Directory dir) async {
+    final YtdlpDownload? download = _ytdlpDownload;
+    if (download == null) {
+      throw const YtdlpDownloadException('yt-dlp is not available on this device');
+    }
+    final YtdlpDownloadResult result = await download(task.url, dir.path, audioOnly: task.isAudioOnly);
+    if (_cancelRequests.remove(task.id)) {
+      throw const _CancelledException();
+    }
+    if (!result.succeeded) {
+      final String reason = result.error.trim().isNotEmpty ? result.error.trim() : result.output.trim();
+      throw YtdlpDownloadException(reason.isEmpty ? 'yt-dlp exited with ${result.exitCode}' : reason);
+    }
+    final File file = File(result.path);
+    final int size = file.existsSync() ? file.lengthSync() : 0;
+    return task.copyWith(
+      status: DownloadStatus.completed,
+      filePath: result.path,
+      bytesDownloaded: size,
+      totalBytes: size,
+      speedBps: 0,
+      updatedAt: DateTime.now(),
+      completedAt: DateTime.now(),
+    );
+  }
+
   String _describe(Object error) {
+    if (error is YtdlpDownloadException) {
+      return ErrorText.friendly(error.message);
+    }
     if (error is SocketException) {
       return 'Network error: ${error.message}';
     }

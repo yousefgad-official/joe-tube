@@ -1,11 +1,13 @@
 import '../../core/utils/validators.dart';
+import '../../domain/entities/media_format.dart';
 import '../../domain/entities/media_item.dart';
 import '../../domain/entities/source_analysis.dart';
 import 'media_source_provider.dart';
 
-/// YouTube links are recognised so the app can open them in the official
-/// player. This provider never offers a download: it does not read stream
-/// manifests, does not resolve media URLs and does not touch ads or DRM.
+/// YouTube links are downloaded with yt-dlp, the same tool the player and search
+/// use. Nothing here decides that YouTube is off limits: when a particular video
+/// cannot be fetched (age gate, members only, DRM, bot check) yt-dlp's own
+/// reason is what the user is told.
 class YoutubeProvider implements MediaSourceProvider {
   const YoutubeProvider();
 
@@ -19,7 +21,7 @@ class YoutubeProvider implements MediaSourceProvider {
   int get priority => 1;
 
   @override
-  bool get supportsDownload => false;
+  bool get supportsDownload => true;
 
   @override
   bool canHandle(Uri uri) {
@@ -46,13 +48,29 @@ class YoutubeProvider implements MediaSourceProvider {
       providerId: id,
       providerName: name,
       isSupported: true,
-      isDownloadPermitted: false,
+      isDownloadPermitted: true,
       title: videoId == null ? 'YouTube playlist' : 'YouTube video $videoId',
       author: 'YouTube',
       kind: MediaKind.video,
-      requiresExternalPlayer: true,
       youtubeId: videoId,
-      messageKey: 'player.downloadUnavailable',
+      // yt-dlp picks the actual streams; these are the two choices a person
+      // makes, not a quality list we would have to resolve up front.
+      formats: const <MediaFormat>[
+        MediaFormat(
+          id: 'best',
+          label: 'أفضل جودة متاحة',
+          container: 'mp4',
+          note: 'yt-dlp',
+        ),
+        MediaFormat(
+          id: 'audio',
+          label: 'صوت فقط',
+          container: 'm4a',
+          isAudioOnly: true,
+          note: 'yt-dlp',
+        ),
+      ],
+      messageKey: 'downloads.youtubeNote',
       detail: playlistId == null ? null : 'playlist: $playlistId',
     );
   }

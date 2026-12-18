@@ -382,4 +382,87 @@ void main() {
     expect(await file.length(), segment.length * 3);
     await server.close(force: true);
   });
+
+  test('a YouTube task downloads through yt-dlp, not HTTP', () async {
+    final Directory outDir = Directory('${tempRoot.path}/videos')..createSync(recursive: true);
+    final List<String> calls = <String>[];
+    final DownloadEngine ytEngine = DownloadEngine(
+      repository: repository,
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async {
+        calls.add('$url|$audioOnly|$directory');
+        final File file = File('$directory/talk.mp4');
+        await file.writeAsBytes(<int>[1, 2, 3, 4, 5]);
+        return YtdlpDownloadResult(exitCode: 0, path: file.path, output: 'done');
+      },
+    );
+    addTearDown(ytEngine.dispose);
+    await repository.upsert(DownloadTask(
+      id: 'dl_yt',
+      url: 'https://www.youtube.com/watch?v=abc123',
+      title: 'talk',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      providerId: 'youtube',
+      createdAt: DateTime.now(),
+    ));
+
+    await ytEngine.pump();
+    final Stopwatch watch = Stopwatch()..start();
+    DownloadTask? done;
+    while (watch.elapsed < const Duration(seconds: 20)) {
+      done = await repository.byId('dl_yt');
+      if (done != null && done.status.isFinished) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(calls.length, 1);
+    expect(calls.first, contains('watch?v=abc123'));
+    expect(calls.first, contains('audioOnly=false'));
+    expect(done!.status, DownloadStatus.completed);
+    expect(done.filePath, endsWith('talk.mp4'));
+    expect(done.bytesDownloaded, 5);
+    expect(outDir.existsSync(), isTrue);
+  });
+
+  test('a refused YouTube video fails with the real reason, in Arabic', () async {
+    final DownloadEngine ytEngine = DownloadEngine(
+      repository: repository,
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async =>
+          const YtdlpDownloadResult(
+        exitCode: 1,
+        path: '',
+        error: 'ERROR: [youtube] abc: Sign in to confirm you are not a bot.',
+      ),
+    );
+    addTearDown(ytEngine.dispose);
+    await repository.upsert(DownloadTask(
+      id: 'dl_yt_blocked',
+      url: 'https://www.youtube.com/watch?v=abc123',
+      title: 'blocked',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      providerId: 'youtube',
+      createdAt: DateTime.now(),
+    ));
+
+    await ytEngine.pump();
+    final Stopwatch watch = Stopwatch()..start();
+    DownloadTask? failed;
+    while (watch.elapsed < const Duration(seconds: 20)) {
+      failed = await repository.byId('dl_yt_blocked');
+      if (failed != null && failed.status.isFinished) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(failed!.status, DownloadStatus.failed);
+    expect(failed.errorMessage, isNotNull);
+    expect(failed.errorMessage, contains('يوتيوب'));
+  });
+
 }
