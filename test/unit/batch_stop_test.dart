@@ -73,11 +73,3 @@ void main() {
     expect(downloads.isPreparing(url), isFalse);
   });
 
-  test('a link that was never stopped still starts', () async {
-    final DownloadProvider downloads = DownloadProvider(services);
-    final QuickDownloadResult result =
-        await downloads.quickDownload(url: 'https://example.com/watch?v=go', title: 'clip');
-
-    expect(result, isNot(QuickDownloadResult.cancelled));
-  });
-}

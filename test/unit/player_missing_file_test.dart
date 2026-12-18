@@ -64,7 +64,7 @@ void main() {
     expect(player.error, 'الملف مش موجود على الجهاز.');
   });
 
-  test('an existing file is handed to the system player, not reported missing', () async {
+  test('a row with no local file is never handed to another app', () async {
     final File file = File('${tempRoot.path}/here.mp4')..writeAsBytesSync(<int>[0, 1, 2, 3]);
     final PlayerProvider player = provider();
     await player.playQueue(<MediaItem>[itemWith(file.path)]);

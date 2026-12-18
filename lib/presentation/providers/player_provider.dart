@@ -189,7 +189,7 @@ class PlayerProvider extends ChangeNotifier {
       if (_desktop) {
         _initialising = false;
         _playing = false;
-        _error = await _openWithSystemPlayer(localPath, remoteUrl: item.sourceId);
+        _error = await _openWithSystemPlayer(localPath);
         notifyListeners();
         return;
       }
@@ -216,24 +216,18 @@ class PlayerProvider extends ChangeNotifier {
   /// the folder, or moved the card. Asking the system to open a path that is not
   /// there throws a raw platform exception in English, so the file is checked
   /// first and the answer is always one short Arabic sentence.
-  Future<String> _openWithSystemPlayer(String? localPath, {String? remoteUrl}) async {
+  Future<String> _openWithSystemPlayer(String? localPath) async {
     final String path = localPath?.trim() ?? '';
-    if (path.isNotEmpty && !File(path).existsSync()) {
-      // The row outlived its file: say so instead of asking the system to open
-      // a path that is not there.
-      return AppLocale.t('player.fileMissing');
-    }
-    final Uri? target = path.isNotEmpty
-        ? Uri.file(path)
-        : (remoteUrl != null && remoteUrl.startsWith('http') ? Uri.tryParse(remoteUrl) : null);
-    if (target == null) {
+    // A row from history or the library with no file on this device is not
+    // something to hand to another app: it is a file that is not there.
+    if (path.isEmpty || !File(path).existsSync()) {
       return AppLocale.t('player.fileMissing');
     }
     try {
-      final bool opened = await launchUrl(target);
+      final bool opened = await launchUrl(Uri.file(path));
       return AppLocale.t(opened ? 'player.opensInSystemPlayer' : 'player.cannotOpenFile');
     } catch (error) {
-      AppLogger.instance.error('Opening $target in the system player failed', error);
+      AppLogger.instance.error('Opening $path in the system player failed', error);
       return AppLocale.t('player.cannotOpenFile');
     }
   }
