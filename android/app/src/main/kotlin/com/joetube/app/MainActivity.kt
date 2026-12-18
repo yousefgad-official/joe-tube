@@ -112,6 +112,39 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // The download queue's foreground notifications. Dart pushes the whole
+        // queue; the service only renders it.
+        val downloadChannel = MethodChannel(messenger, "$channelPrefix/downloads")
+        DownloadService.pauseAll = {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                downloadChannel.invokeMethod("pauseAll", null)
+            }
+        }
+        downloadChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    val items = call.argument<List<Map<String, Any?>>>("items") ?: emptyList()
+                    if (items.isEmpty()) {
+                        startService(
+                            Intent(this, DownloadService::class.java).setAction(DownloadService.ACTION_STOP)
+                        )
+                    } else {
+                        val array = org.json.JSONArray()
+                        for (item in items) {
+                            val entry = org.json.JSONObject()
+                            for ((key, value) in item) {
+                                entry.put(key, value ?: org.json.JSONObject.NULL)
+                            }
+                            array.put(entry)
+                        }
+                        DownloadService.start(this, array.toString())
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, "$channelPrefix/storage").setMethodCallHandler { call, result ->
             when (call.method) {
                 "freeBytes" -> {

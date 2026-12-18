@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -22,6 +23,19 @@
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent-filter>
     </service>
+    <!-- The download queue: one notification per running file, a live speed and a
+         "pause all" action, kept alive while the screen is off. -->
+    <service
+        android:name="com.joetube.app.DownloadService"
+        android:foregroundServiceType="dataSync"
+        android:exported="false" />
+    <receiver
+        android:name="com.joetube.app.DownloadActionReceiver"
+        android:exported="false">
+        <intent-filter>
+            <action android:name="com.joetube.app.DOWNLOAD_PAUSE_ALL" />
+        </intent-filter>
+    </receiver>
     <receiver
         android:name="com.ryanheise.audioservice.MediaButtonReceiver"
         android:exported="true">

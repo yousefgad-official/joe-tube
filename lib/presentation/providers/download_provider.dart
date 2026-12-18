@@ -14,6 +14,7 @@ class DownloadProvider extends ChangeNotifier {
   DownloadProvider(this._services) {
     _services.downloadEngine.onChanged = _onTaskChanged;
     _services.downloadEngine.onFailed = _onTaskFailed;
+    _services.downloadNotifications.onPauseAll = pauseAll;
   }
 
   final AppServices _services;
@@ -219,6 +220,15 @@ class DownloadProvider extends ChangeNotifier {
     return sorted.first;
   }
 
+  /// The notification's "pause all": stop spending data now, keep every byte
+  /// already on disk so each task can resume where it stopped.
+  Future<void> pauseAll() async {
+    for (final DownloadTask task in active) {
+      await pause(task.id);
+    }
+    await _services.downloadNotifications.update(const <DownloadTask>[], force: true);
+  }
+
   Future<void> pause(String id) async {
     await _services.downloadEngine.pause(id);
     await _refreshOne(id);
@@ -270,6 +280,8 @@ class DownloadProvider extends ChangeNotifier {
 
   void _onTaskChanged(DownloadTask task) {
     _replace(task);
+    // One notification per running file, kept alive by the foreground service.
+    _services.downloadNotifications.update(active, force: active.isEmpty);
     if (task.status == DownloadStatus.completed && _notifiedCompletions.add(task.id)) {
       _services.notificationService.downloadFinished(task.title, path: task.filePath);
     }
