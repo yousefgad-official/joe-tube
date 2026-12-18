@@ -37,6 +37,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// A setting whose control is too wide to sit beside its title.
+  Widget _labelled(BuildContext context, String title, Widget control) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(title, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Align(alignment: AlignmentDirectional.centerStart, child: control),
+        ],
+      ),
+    );
+  }
+
   /// The app must never be silent about notifications being switched off.
   Widget _notificationStatus(BuildContext context, AppServices services) {
     if (_notificationState == 'granted' || _notificationState == 'unknown') {
@@ -89,28 +105,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.only(bottom: 30),
       children: <Widget>[
         section(l10n.t('settings.appearance'), <Widget>[
-          ListTile(
-            title: Text(l10n.t('settings.theme')),
-            subtitle: Text(
-              switch (settings.settings.themeMode) {
-                'light' => l10n.t('settings.themeLight'),
-                'system' => l10n.t('settings.themeSystem'),
-                _ => l10n.t('settings.themeDark'),
-              },
-            ),
-            trailing: SegmentedButton<String>(
-              segments: <ButtonSegment<String>>[
-                ButtonSegment<String>(value: 'dark', label: Text(l10n.t('settings.themeDark'))),
-                ButtonSegment<String>(value: 'light', label: Text(l10n.t('settings.themeLight'))),
-                ButtonSegment<String>(value: 'system', label: Text(l10n.t('settings.themeSystem'))),
-              ],
-              selected: <String>{settings.settings.themeMode},
-              onSelectionChanged: (Set<String> value) => settings.setThemeMode(value.first),
+          // The title sits above the buttons: side by side, three segments squeeze
+          // an Arabic title into a column of single letters on a narrow phone.
+          _labelled(
+            context,
+            l10n.t('settings.theme'),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<String>(
+                segments: <ButtonSegment<String>>[
+                  ButtonSegment<String>(value: 'dark', label: Text(l10n.t('settings.themeDark'))),
+                  ButtonSegment<String>(value: 'light', label: Text(l10n.t('settings.themeLight'))),
+                  ButtonSegment<String>(value: 'system', label: Text(l10n.t('settings.themeSystem'))),
+                ],
+                selected: <String>{settings.settings.themeMode},
+                onSelectionChanged: (Set<String> value) => settings.setThemeMode(value.first),
+              ),
             ),
           ),
-          ListTile(
-            title: Text(l10n.t('settings.language')),
-            trailing: SegmentedButton<String>(
+          _labelled(
+            context,
+            l10n.t('settings.language'),
+            SegmentedButton<String>(
               segments: <ButtonSegment<String>>[
                 ButtonSegment<String>(value: 'ar', label: Text(l10n.t('settings.arabic'))),
                 ButtonSegment<String>(value: 'en', label: Text(l10n.t('settings.english'))),
