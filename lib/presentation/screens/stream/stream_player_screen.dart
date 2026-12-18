@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../data/ytdlp/stream_url_cache.dart';
+
 import '../../../core/filter/content_filter.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/diagnostics.dart';
@@ -249,6 +251,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         });
         return;
       }
+      // The next tap on this result plays straight away.
+      StreamUrlCache.instance.write(
+        widget.video.id.isEmpty ? widget.video.webpageUrl : widget.video.id,
+        resolved.streamUrl,
+      );
       if (mounted) {
         setState(() => _status = resolved.title.isEmpty ? widget.video.title : resolved.title);
       }

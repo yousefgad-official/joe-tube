@@ -6,6 +6,7 @@ import '../../data/platform/device_lock.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
+import '../../data/ytdlp/stream_url_cache.dart';
 import '../../domain/entities/media_item.dart';
 import '../../core/theme/app_colors.dart';
 import '../providers/notification_provider.dart';
@@ -194,7 +195,11 @@ class _AppShellState extends State<AppShell> {
   /// page plays. A link that already has a stream, and any local file, plays in
   /// the app's own player so the mini player keeps it.
   Future<void> _openVideo(YtdlpVideo video) async {
-    if (video.streamUrl.isEmpty) {
+    // A result that was played a moment ago already has a stream URL.
+    final String cached = video.streamUrl.isEmpty
+        ? StreamUrlCache.instance.read(video.id.isEmpty ? video.webpageUrl : video.id) ?? ''
+        : video.streamUrl;
+    if (cached.isEmpty) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => StreamPlayerScreen(video: video)),
       );
@@ -202,11 +207,11 @@ class _AppShellState extends State<AppShell> {
     }
     final PlayerProvider player = context.read<PlayerProvider>();
     final MediaItem item = MediaItem(
-      id: video.id.isEmpty ? video.streamUrl : video.id,
-      title: video.title.isEmpty ? video.streamUrl : video.title,
+      id: video.id.isEmpty ? cached : video.id,
+      title: video.title.isEmpty ? cached : video.title,
       kind: MediaKind.video,
       sourceType: MediaSourceType.directUrl,
-      sourceId: video.streamUrl,
+      sourceId: cached,
       author: video.uploader.isEmpty ? null : video.uploader,
       thumbnailUrl: video.thumbnail.isEmpty ? null : video.thumbnail,
       durationMs: (video.durationSeconds * 1000).round(),
