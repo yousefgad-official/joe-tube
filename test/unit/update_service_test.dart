@@ -67,4 +67,22 @@ void main() {
       expect(UpdateService.parseRelease(<String, Object?>{'tag_name': 'v1'}), isNull);
     });
   });
+
+  group('install needs a checksum', () {
+    test('a release without a sha256 file is not installable', () {
+      final AppRelease? release = UpdateService.parseRelease(<String, Object?>{
+        'tag_name': 'v2.9.1',
+        'assets': <Object?>[
+          <String, Object?>{
+            'name': 'JoeTube-2.9.1-signed.apk',
+            'browser_download_url': 'https://example.com/a.apk',
+            'size': 1,
+          },
+        ],
+      });
+      expect(release, isNotNull);
+      expect(release!.sha256Url, isNull);
+      expect(UpdateService.isInstallable(release), isFalse);
+    });
+  });
 }

@@ -121,9 +121,16 @@ class UpdateService {
     );
   }
 
+  /// A release is installable only when it ships its own checksum file: without
+  /// it nothing proves the download is the build that was published.
+  static bool isInstallable(AppRelease release) => release.sha256Url != null;
+
   /// Downloads the APK to the cache and verifies it against the release's own
   /// sha256 file. A mismatch deletes the file instead of installing it.
   Future<File?> download(AppRelease release, {void Function(double progress)? onProgress}) async {
+    if (!isInstallable(release)) {
+      return null;
+    }
     final Directory dir = await getTemporaryDirectory();
     final File target = File(p.join(dir.path, release.apkName));
     final HttpClient client = _clientFactory();
@@ -147,13 +154,17 @@ class UpdateService {
       await sink.flush();
       await sink.close();
 
-      if (release.sha256Url != null) {
-        final String? expected = await _fetchText(client, release.sha256Url!);
-        final String actual = await sha256OfFile(target);
-        if (expected == null || !expected.trim().toLowerCase().startsWith(actual)) {
-          await target.delete();
-          return null;
-        }
+      // No checksum in the release means nothing proves this file is the one
+      // that was built: it is never installed, and the screen says so.
+      if (release.sha256Url == null) {
+        await target.delete();
+        return null;
+      }
+      final String? expected = await _fetchText(client, release.sha256Url!);
+      final String actual = await sha256OfFile(target);
+      if (expected == null || !expected.trim().toLowerCase().startsWith(actual)) {
+        await target.delete();
+        return null;
       }
       return target;
     } catch (_) {

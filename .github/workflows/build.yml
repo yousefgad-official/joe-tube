@@ -60,29 +60,19 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         id: rel
-        continue-on-error: true
         run: |
           if [ "${{ github.event.inputs.arm64_only }}" = "true" ]; then
             flutter build apk --release --target-platform android-arm64
           else
             flutter build apk --release
           fi
-      - name: Fallback debug APK
-        if: steps.rel.outcome == 'failure'
-        run: |
-          if [ "${{ github.event.inputs.arm64_only }}" = "true" ]; then
-            flutter build apk --debug --target-platform android-arm64
-          else
-            flutter build apk --debug
-          fi
       - name: Stage artifact
         run: |
           mkdir -p dist
-          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk dist/JoeTube-2.0.0.apk
-          else
-            cp build/app/outputs/flutter-apk/app-debug.apk dist/JoeTube-2.0.0-debug.apk
-          fi
+          # The artifact carries the version the app reports, so a release can
+          # never be published under a name that disagrees with the binary.
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/JoeTube-${VERSION}.apk"
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
@@ -137,12 +127,12 @@ jobs:
           $iss = @'
           [Setup]
           AppName=Joe Tube
-          AppVersion=2.0.0
+          AppVersion=2.9.1
           AppPublisher=JOE TUBE
           DefaultDirName={autopf}\Joe Tube
           DefaultGroupName=Joe Tube
           OutputDir=dist
-          OutputBaseFilename=JoeTube-2.0.0-windows-setup
+          OutputBaseFilename=JoeTube-2.9.1-windows-setup
           Compression=lzma
           ArchitecturesAllowed=x64compatible
           ArchitecturesInstallIn64BitMode=x64compatible
