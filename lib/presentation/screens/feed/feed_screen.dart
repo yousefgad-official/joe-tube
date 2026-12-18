@@ -6,6 +6,7 @@ import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_script.dart';
+import '../../widgets/failure_state.dart';
 import '../../widgets/media_thumbnail.dart';
 
 /// Home feed: a search box, a few starting points, and the results as cards.
@@ -174,7 +175,13 @@ class _FeedScreenState extends State<FeedScreen> {
               ),
             ),
           Expanded(
-            child: feed.items.isEmpty && !feed.loading
+            child: feed.error != null && feed.items.isEmpty && !feed.loading
+                ? FailureState(
+                    message: feed.error!,
+                    details: feed.errorDetail,
+                    onRetry: () => feed.loadHome(),
+                  )
+                : feed.items.isEmpty && !feed.loading
                 ? Center(
                     child: Text(
                       feed.isHome ? 'مفيش نتائج' : 'دوّر على فيديو', 

@@ -7,6 +7,7 @@ import '../../../domain/entities/library_entities.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/failure_state.dart';
 import '../../widgets/media_thumbnail.dart';
 import '../../widgets/empty_state.dart';
 import '../../../core/utils/formatters.dart';
@@ -156,7 +157,15 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ],
         Expanded(
-          child: _searched && feed.searchItems.isEmpty && !feed.searchLoading
+          child: feed.searchError != null && feed.searchItems.isEmpty && !feed.searchLoading
+              // A failure is never an empty list: say what happened and offer
+              // a retry, with the raw text behind the details control.
+              ? FailureState(
+                  message: feed.searchError!,
+                  details: feed.searchErrorDetail,
+                  onRetry: () => _run(_controller.text.trim()),
+                )
+              : _searched && feed.searchItems.isEmpty && !feed.searchLoading
               ? EmptyState(
                   icon: Icons.search_off,
                   title: l10n.t('search.noResults'),
