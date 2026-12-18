@@ -56,13 +56,56 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(l10n.t('downloads.selectQuality'), style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              widget.analysis.title ?? widget.analysis.url,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
+            // The reference sheet leads with what is being downloaded: the
+            // thumbnail, then the title, then the heading and the network.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (widget.analysis.thumbnailUrl != null &&
+                    widget.analysis.thumbnailUrl!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: Image.network(
+                        widget.analysis.thumbnailUrl!,
+                        width: 96,
+                        height: 54,
+                        fit: BoxFit.cover,
+                        errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
+                            const SizedBox(width: 96, height: 54),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        widget.analysis.title ?? widget.analysis.url,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              l10n.t('downloads.selectQuality'),
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          Text(
+                            l10n.t('downloads.network'),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             if (empty)
