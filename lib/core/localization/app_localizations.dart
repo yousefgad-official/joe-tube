@@ -900,7 +900,7 @@ class AppLocalizations {
     'home.tabYoutube': 'يوتيوب',
     'home.tabMusic': 'موسيقى',
     'home.tabMore': 'المزيد',
-    'home.tabSubs': 'متابعات',
+    'home.tabSubs': 'اشتراكات',
     'home.tabForYou': 'لك',
     'home.tabMostPlayed': 'الأكثر استماعًا',
     'home.tabReciters': 'القرّاء',
