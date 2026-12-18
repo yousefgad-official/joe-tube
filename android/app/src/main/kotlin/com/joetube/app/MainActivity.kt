@@ -505,6 +505,13 @@ class MainActivity : FlutterActivity() {
             android.util.Log.i("JOETUBE_STORAGE", "storage permission now ${storagePermissionState()}")
             pending?.success(storagePermissionState())
         }
+        if (requestCode == notificationPermissionCode) {
+            // The answer is logged and the state is re-read by the app: ignoring
+            // the result left the settings row showing "not asked" forever.
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            android.util.Log.i("JOETUBE_NOTIFY", "notification permission granted=$granted")
+        }
     }
 
     /**
@@ -567,8 +574,14 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun freeBytes(path: String): Long {
-        val stat = StatFs(path)
-        return stat.availableBytes
+        // A folder that cannot be stat'ed (an unmounted SD card, a picked URI)
+        // is "unknown", not a crash in the middle of a storage screen.
+        return try {
+            StatFs(path).availableBytes
+        } catch (t: Throwable) {
+            android.util.Log.w("JOETUBE_STORAGE", "free space of $path failed: ${t.message}")
+            -1L
+        }
     }
 
     /**
