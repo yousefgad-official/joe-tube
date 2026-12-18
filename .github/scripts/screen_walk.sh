@@ -113,6 +113,14 @@ sleep 2
 say "settings"
 go "الإعدادات"
 shot 08_settings
+# The session row and the update row live below the fold: scroll once so the
+# evidence covers them, not only the top of the screen.
+adb shell input swipe 160 500 160 200 300
+sleep 2
+shot 08b_settings_scrolled
+adb shell input swipe 160 500 160 200 300
+sleep 2
+shot 08c_settings_more
 tap "تحقّق من تحديث"
 shot 09_update_check
 adb shell input keyevent KEYCODE_BACK
