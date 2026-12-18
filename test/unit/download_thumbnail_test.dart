@@ -5,7 +5,7 @@ import 'package:joetube/domain/entities/download_task.dart';
 /// a generic icon. An older row without one still loads.
 void main() {
   test('the poster survives a save and a load', () {
-    final DownloadTask task = DownloadTask(
+    const DownloadTask task = DownloadTask(
       id: 'dl_1',
       url: 'https://example.test/v',
       title: 'clip',
