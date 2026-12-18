@@ -96,7 +96,7 @@ for f in /sdcard/Movies/keep.mp4 /sdcard/Download/keep.mp4; do
 done
 sleep 4
 ensure_app
-go "المكتبة"
+open_tool "المكتبة"
 sleep 3
 tap "استورد ملفات"
 sleep 8
@@ -110,12 +110,12 @@ if ! python3 .github/scripts/tap_text.py "keep"; then
   python3 .github/scripts/tap_text.py "keep" || echo "MISS import file"
 fi
 sleep 10
-go "المكتبة"
+open_tool "المكتبة"
 sleep 4
 shot 01_before_library
 
 say "ask the app for an update"
-go "الإعدادات"
+nav_tap "حسابي"
 sleep 4
 for i in $(seq 1 6); do
   adb shell input swipe 160 520 160 180 300
@@ -151,11 +151,11 @@ sleep 20
 echo "after $(version_code)"
 ensure_app
 sleep 10
-go "المكتبة"
+open_tool "المكتبة"
 sleep 5
 shot 06_after_library
 python3 .github/scripts/tap_text.py "keep" > /dev/null 2>&1 && echo "the imported file survived the update" || echo "MISS the imported file after the update"
-go "الإعدادات"
+nav_tap "حسابي"
 sleep 4
 shot 07_after_settings
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
