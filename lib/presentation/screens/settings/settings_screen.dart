@@ -593,6 +593,7 @@ class _UpdateTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final UpdateProvider updates = context.watch<UpdateProvider>();
+    final SettingsProvider settings = context.watch<SettingsProvider>();
     String subtitle = l10n.t('update.check');
     switch (updates.stage) {
       case UpdateStage.checking:
