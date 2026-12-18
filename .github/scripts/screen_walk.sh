@@ -277,19 +277,55 @@ shot 29_notifications
 adb shell cmd statusbar collapse || true
 sleep 2
 
-say "the YouTube sign-in door the failure message names"
-nav_tap "الإعدادات"
-sleep 3
-for i in $(seq 1 6); do adb shell input swipe 540 1400 540 400 300; sleep 1; done
-sleep 2
-python3 .github/scripts/tap_text.py "جلسة يوتيوب" || echo "MISS the YouTube session row"
-sleep 8
-shot 30_youtube_login
-adb shell input keyevent KEYCODE_BACK
-sleep 3
+say "the four top tabs, one by one, fully anonymous"
 nav_tap "التنزيل"
 sleep 3
-shot 31_home_light
+shot 30_tab_search
+for pair in "31_tab_youtube:يوتيوب" "32_tab_music:موسيقى" "33_tab_more:المزيد"; do
+  name="${pair%%:*}"
+  label="${pair#*:}"
+  python3 .github/scripts/tap_text.py "$label" || echo "MISS tab $label"
+  sleep 8
+  shot "$name"
+done
+# The tabs must not carry anything about an account: this is the check the
+# client asked for after the sign-in and the subscriptions tab were removed.
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+adb shell cat /sdcard/ui.xml 2>/dev/null > "$OUT/tabs_ui.xml"
+if grep -qE "تسجيل الدخول|جلسة يوتيوب|اشتراكات" "$OUT/tabs_ui.xml"; then
+  echo "FAIL a removed account or subscription string is still on screen"
+else
+  echo "PASS no account, session or subscription string on any tab"
+fi
+
+say "an anonymous YouTube download: what the app says when the site refuses"
+python3 .github/scripts/tap_text.py "يوتيوب" || echo "MISS the YouTube tab"
+sleep 6
+python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 900 \
+  || python3 .github/scripts/tap_text.py "تنزيل الصوت" --exact --min-y 380 --max-y 900 \
+  || echo "MISS quick download"
+sleep 25
+shot 34_youtube_download_anonymous
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+adb shell cat /sdcard/ui.xml 2>/dev/null > "$OUT/anonymous_download.xml"
+python3 - "$OUT/anonymous_download.xml" <<'PYEOF'
+import re, sys
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+texts = [t for t in re.findall(r'text="([^"]+)"', xml) if t.strip()]
+print('screen texts:', ' | '.join(texts[:12]))
+PYEOF
+
+say "search inside the app still works with no account"
+python3 .github/scripts/tap_text.py "بحث" || echo "MISS the search tab"
+sleep 4
+python3 .github/scripts/tap_text.py "ابحث" || echo "MISS the search field"
+sleep 2
+for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL > /dev/null 2>&1; done
+adb shell input text "quran"
+adb shell input keyevent KEYCODE_ENTER
+sleep 20
+shot 35_tab_search_results
+
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -40 || true
