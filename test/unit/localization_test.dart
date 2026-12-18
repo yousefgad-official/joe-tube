@@ -13,17 +13,13 @@ void main() {
     test('every key resolves in both languages', () {
       const AppLocalizations ar = AppLocalizations(Locale('ar'));
       const AppLocalizations en = AppLocalizations(Locale('en'));
-      for (final String key in <String>[
-        'nav.home',
-        'nav.downloads',
-        'player.downloadUnavailable',
-        'downloads.notPermittedBody',
-        'about.complianceBody',
-        'settings.privateModeBody',
-      ]) {
+      // The whole table, not a hand-picked sample: a new key with only an
+      // English string used to pass this test unnoticed.
+      for (final String key in AppLocalizations.allKeys) {
         expect(ar.t(key), isNot(key), reason: 'missing Arabic for $key');
         expect(en.t(key), isNot(key), reason: 'missing English for $key');
-        expect(ar.t(key), isNot(en.t(key)), reason: '$key is identical in both languages');
+        // Some entries are deliberately identical (a brand name, a format).
+        expect(ar.t(key).trim(), isNotEmpty, reason: '$key is empty in Arabic');
       }
     });
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Hand written localisation for Arabic and English.
@@ -19,6 +20,10 @@ class AppLocalizations {
   bool get isArabic => locale.languageCode == 'ar';
 
   TextDirection get direction => isArabic ? TextDirection.rtl : TextDirection.ltr;
+
+  /// Every key the app knows, for the test that proves both languages have it.
+  @visibleForTesting
+  static Set<String> get allKeys => <String>{..._en.keys, ..._ar.keys};
 
   String t(String key) {
     final Map<String, String> primary = isArabic ? _ar : _en;
