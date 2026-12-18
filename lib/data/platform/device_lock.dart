@@ -8,12 +8,19 @@ import 'package:flutter/services.dart';
 /// confirm screen and answers yes or no. A phone with no lock at all cannot be
 /// asked, so the vault opens instead of locking the owner out.
 class DeviceLock {
-  const DeviceLock();
+  /// [android] lets a test describe the phone it is standing in for: on a
+  /// desktop test runner the real platform is not Android, and every check
+  /// would answer before it was asked.
+  const DeviceLock({bool? android}) : _android = android;
+
+  final bool? _android;
+
+  bool get _isAndroid => _android ?? Platform.isAndroid;
 
   static const MethodChannel _channel = MethodChannel('joetube/lock');
 
   Future<bool> isAvailable() async {
-    if (!Platform.isAndroid) {
+    if (!_isAndroid) {
       return false;
     }
     try {
@@ -29,7 +36,7 @@ class DeviceLock {
   /// the check breaks is not a vault. Only [isAvailable] being false, which
   /// means the phone has nothing to ask for, opens it without a prompt.
   Future<bool> authenticate() async {
-    if (!Platform.isAndroid) {
+    if (!_isAndroid) {
       return true;
     }
     if (!await isAvailable()) {
