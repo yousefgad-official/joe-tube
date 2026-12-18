@@ -145,13 +145,23 @@ class DownloadService : Service() {
     }
 
     private fun stopEverything() {
-        // Only this service's own notifications: cancelAll also removed the
-        // playback notification and anything else the app was showing.
-        for (id in posted) {
-            manager.cancel(id)
+        // `posted` belongs to the notification thread: touching it from here
+        // while that thread is rendering is how a set ends up modified twice.
+        val cleanup = Runnable {
+            // Only this service's own notifications: cancelAll also removed the
+            // playback notification and anything else the app was showing.
+            for (id in posted) {
+                manager.cancel(id)
+            }
+            posted.clear()
+            manager.cancel(SUMMARY_ID)
         }
-        posted.clear()
-        manager.cancel(SUMMARY_ID)
+        val handler = workerHandler
+        if (handler == null) {
+            cleanup.run()
+        } else {
+            handler.post(cleanup)
+        }
         foregroundStarted = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)

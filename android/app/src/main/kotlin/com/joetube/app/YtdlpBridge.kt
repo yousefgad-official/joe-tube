@@ -20,9 +20,11 @@ import java.util.concurrent.Executors
 /**
  * Bridge between Dart and the bundled yt-dlp (youtubedl-android).
  *
- * Every call runs on one background thread: yt-dlp is a Python process and the
- * library is not safe to drive concurrently. Results are posted back to the
- * main thread because MethodChannel.Result must be answered there.
+ * Downloads run on a small fixed pool and everything else (version, search,
+ * extract, cookies) on a single thread: yt-dlp is one Python process per call
+ * and the library tracks them by id, so a queue must not serialise behind the
+ * screen that is waiting for a search. Results are posted back to the main
+ * thread because MethodChannel.Result must be answered there.
  */
 class YtdlpBridge(private val context: Context) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
@@ -422,7 +424,15 @@ class YtdlpBridge(private val context: Context) :
             lines.add(".youtube.com\tTRUE\t/\tTRUE\t0\t$name\t$value")
         }
         file.parentFile?.mkdirs()
-        file.writeText(lines.joinToString("\n") + "\n")
+        // Written beside the real file and renamed over it: yt-dlp reads this
+        // path while a download runs, and half a cookie file reads as "sign in
+        // to confirm you're not a bot".
+        val temp = File(file.parentFile, "$COOKIES_NAME.tmp")
+        temp.writeText(lines.joinToString("\n") + "\n")
+        if (!temp.renameTo(file)) {
+            file.writeText(lines.joinToString("\n") + "\n")
+            temp.delete()
+        }
         Log.i(TAG, "COOKIES wrote ${jar.size} cookies")
         return "wrote ${jar.size}"
     }
