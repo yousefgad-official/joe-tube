@@ -12,6 +12,7 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/media_grid_card.dart';
 import '../../widgets/media_tile.dart';
+import '../../widgets/quick_download_button.dart';
 import '../../widgets/storage_permission_gate.dart';
 
 class LibraryScreen extends StatelessWidget {
@@ -214,6 +215,11 @@ class LibraryScreen extends StatelessWidget {
                           ),
                           child: MediaTile(
                             item: item,
+                            // A library row can be downloaded again from its own
+                            // link; a local file with no link has nothing to fetch.
+                            trailing: item.sourceId.startsWith('http')
+                                ? QuickDownloadButton(url: item.sourceId, title: item.title)
+                                : null,
                             compact: view == 'minimal' || view == 'compact',
                             showThumbnail: allowThumbnails && view == 'list',
                             isFavorite: library.isFavorite(item.id),

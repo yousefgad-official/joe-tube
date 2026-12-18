@@ -1,0 +1,76 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/localization/app_localizations.dart';
+import '../../domain/entities/download_task.dart';
+import '../providers/download_provider.dart';
+
+/// The download button a result row, a feed row and a library row all carry.
+///
+/// One tap starts the file at the default quality. While the link is being
+/// resolved it spins, while the file downloads it shows the real progress and an
+/// X to cancel, so the user never has to leave the list to see what happened.
+class QuickDownloadButton extends StatelessWidget {
+  const QuickDownloadButton({super.key, required this.url, this.title, this.audioOnly = false});
+
+  final String url;
+  final String? title;
+  final bool audioOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final DownloadProvider downloads = context.watch<DownloadProvider>();
+    final DownloadTask? task = downloads.taskForUrl(url);
+
+    if (task != null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              value: task.progress > 0 ? task.progress : null,
+              strokeWidth: 2.4,
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.t('common.cancel'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: () => downloads.cancel(task.id),
+          ),
+        ],
+      );
+    }
+
+    if (downloads.isPreparing(url)) {
+      return const SizedBox(
+        width: 40,
+        height: 40,
+        child: Padding(
+          padding: EdgeInsets.all(10),
+          child: CircularProgressIndicator(strokeWidth: 2.4),
+        ),
+      );
+    }
+
+    return IconButton(
+      tooltip: l10n.t(audioOnly ? 'downloads.quickAudio' : 'downloads.quick'),
+      icon: Icon(audioOnly ? Icons.headphones_outlined : Icons.download_outlined),
+      onPressed: () async {
+        final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+        final String failed = l10n.t('downloads.quickFailed');
+        final DownloadTask? started = await downloads.quickDownload(
+          url: url,
+          title: title,
+          audioOnly: audioOnly,
+        );
+        if (started == null) {
+          messenger.showSnackBar(SnackBar(content: Text(failed)));
+        }
+      },
+    );
+  }
+}

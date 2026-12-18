@@ -23,6 +23,7 @@ class DownloadProvider extends ChangeNotifier {
   String? _analyzeError;
   String _lastLink = '';
   final Set<String> _notifiedCompletions = <String>{};
+  final Set<String> _quickBusy = <String>{};
   bool _loaded = false;
 
   List<DownloadTask> get tasks => List<DownloadTask>.unmodifiable(_tasks);
@@ -129,6 +130,70 @@ class DownloadProvider extends ChangeNotifier {
     notifyListeners();
     await _services.downloadEngine.pump();
     return task;
+  }
+
+  /// The row's own download button. No analysis screen and no quality sheet:
+  /// the default quality is picked here, so one tap starts the file.
+  Future<DownloadTask?> quickDownload({required String url, String? title, bool audioOnly = false}) async {
+    if (_quickBusy.contains(url)) {
+      return null;
+    }
+    _quickBusy.add(url);
+    notifyListeners();
+    try {
+      final SourceAnalysis analysis = await _services.sourceResolver.analyze(url);
+      final MediaFormat? format = defaultFormatFor(analysis, audioOnly: audioOnly);
+      if (format == null) {
+        return null;
+      }
+      return await enqueue(analysis: analysis, format: format, titleOverride: title);
+    } catch (error) {
+      AppLogger.instance.error('Quick download failed', error);
+      return null;
+    } finally {
+      _quickBusy.remove(url);
+      notifyListeners();
+    }
+  }
+
+  /// True while a row's link is still being resolved, so the button can show a
+  /// spinner instead of looking dead.
+  bool isPreparing(String url) => _quickBusy.contains(url);
+
+  /// The newest task for a link, so a row can show its progress and its cancel.
+  DownloadTask? taskForUrl(String url) {
+    for (final DownloadTask task in _tasks) {
+      if (task.url == url && !task.status.isFinished) {
+        return task;
+      }
+    }
+    return null;
+  }
+
+  /// The quality a one-tap download takes: the best video the source really
+  /// offers up to 1080p, or the best audio for an audio row. 4K is skipped on
+  /// purpose: on a Redmi 10C it is several gigabytes and does not play smoothly.
+  static MediaFormat? defaultFormatFor(SourceAnalysis analysis, {bool audioOnly = false}) {
+    if (analysis.formats.isEmpty) {
+      return null;
+    }
+    final List<MediaFormat> pool = audioOnly
+        ? (analysis.audioFormats.isEmpty ? analysis.formats : analysis.audioFormats)
+        : (analysis.videoFormats.isEmpty ? analysis.formats : analysis.videoFormats);
+    final List<MediaFormat> sorted = List<MediaFormat>.of(pool)
+      ..sort((MediaFormat a, MediaFormat b) {
+        final int byHeight = (b.height ?? 0).compareTo(a.height ?? 0);
+        if (byHeight != 0) {
+          return byHeight;
+        }
+        return (b.bitrateKbps ?? 0).compareTo(a.bitrateKbps ?? 0);
+      });
+    for (final MediaFormat format in sorted) {
+      if (format.height == null || format.height! <= 1080) {
+        return format;
+      }
+    }
+    return sorted.first;
   }
 
   Future<void> pause(String id) async {

@@ -8,6 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_script.dart';
 import '../../widgets/failure_state.dart';
 import '../../widgets/media_thumbnail.dart';
+import '../../widgets/quick_download_button.dart';
 
 /// Home feed: a search box, a few starting points, and the results as cards.
 /// This is the app's front door now, not a URL field.
@@ -210,6 +211,7 @@ class _FeedScreenState extends State<FeedScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        trailing: QuickDownloadButton(url: video.webpageUrl, title: video.title),
                         onTap: () => widget.onOpenVideo(video),
                       );
                     },

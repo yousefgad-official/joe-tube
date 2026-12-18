@@ -9,6 +9,7 @@ import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/failure_state.dart';
 import '../../widgets/media_thumbnail.dart';
+import '../../widgets/quick_download_button.dart';
 import '../../widgets/empty_state.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_script.dart';
@@ -193,6 +194,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       subtitle: meta.isEmpty
                           ? null
                           : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: QuickDownloadButton(url: video.webpageUrl, title: video.title),
                       onTap: () => widget.onOpenVideo(video),
                     );
                   },
