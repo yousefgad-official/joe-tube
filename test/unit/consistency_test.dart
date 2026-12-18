@@ -32,7 +32,9 @@ void main() {
           continue;
         }
         final String source = entity.readAsStringSync();
-        for (final RegExpMatch match in RegExp(r"\.t\('([a-z0-9_.]+)'\)").allMatches(source)) {
+        // Both lookups: a key reached through n() with placeholders counts too.
+        for (final RegExpMatch match
+            in RegExp(r"\.(?:t|n)\('([a-z0-9_.]+)'").allMatches(source)) {
           used.add(match.group(1)!);
         }
       }

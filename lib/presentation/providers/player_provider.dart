@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_services.dart';
+import '../../core/localization/app_locale.dart';
 import '../../core/utils/logger.dart';
 import '../../data/audio/equalizer.dart';
 import '../../domain/entities/media_item.dart';
@@ -174,7 +175,7 @@ class PlayerProvider extends ChangeNotifier {
       if (item.sourceType == MediaSourceType.youtube) {
         // A YouTube page is not a media URL: only the stream screen can resolve
         // it. Saying so beats a player stuck at 0:00 with no explanation.
-        _error = 'الفيديو ده محتاج يتحل الأول. افتحه من البحث أو من الريلز.';
+        _error = AppLocale.t('player.needsResolve');
         _initialising = false;
         _playing = false;
         notifyListeners();
@@ -220,20 +221,20 @@ class PlayerProvider extends ChangeNotifier {
     if (hasFile && !File(localPath).existsSync()) {
       // The row outlived its file: say so instead of asking the system to open
       // a path that is not there.
-      return 'الملف مش موجود على الجهاز.';
+      return AppLocale.t('player.fileMissing');
     }
     final Uri? target = hasFile
         ? Uri.file(localPath!)
         : (remoteUrl != null && remoteUrl.startsWith('http') ? Uri.tryParse(remoteUrl) : null);
     if (target == null) {
-      return 'الملف مش موجود على الجهاز.';
+      return AppLocale.t('player.fileMissing');
     }
     try {
       final bool opened = await launchUrl(target);
-      return opened ? 'الفيديو بيتشغل في مشغل الجهاز.' : 'مش قادر أفتح الملف في مشغل الجهاز.';
+      return AppLocale.t(opened ? 'player.opensInSystemPlayer' : 'player.cannotOpenFile');
     } catch (error) {
       AppLogger.instance.error('Opening $target in the system player failed', error);
-      return 'مش قادر أفتح الملف في مشغل الجهاز.';
+      return AppLocale.t('player.cannotOpenFile');
     }
   }
 

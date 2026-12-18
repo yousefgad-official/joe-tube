@@ -121,7 +121,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 Text(
                   feed.searchItems.isEmpty
                       ? feed.searchError!
-                      : 'في نتايج أكتر مش عارف أجيبها دلوقتي.',
+                      : l10n.t('search.moreResultsFailed'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: feed.searchItems.isEmpty ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
                   ),

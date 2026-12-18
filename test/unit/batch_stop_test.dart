@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/app_services.dart';
 import 'package:joetube/data/database/app_database.dart';
+import 'package:joetube/data/media_providers/media_source_provider.dart';
 import 'package:joetube/data/media_providers/source_resolver.dart';
 import 'package:joetube/data/platform/app_paths.dart';
 import 'package:joetube/domain/entities/media_format.dart';
@@ -15,7 +16,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// how a source decides you are a bot). What it needs is a stop that stops: a
 /// link still being read must not be queued after the user says stop.
 class _SlowResolver extends SourceResolver {
-  _SlowResolver() : super(providers: const <Never>[].cast());
+  _SlowResolver() : super(providers: const <MediaSourceProvider>[]);
 
   @override
   Future<SourceAnalysis> analyze(String url) async {

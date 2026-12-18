@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../app_services.dart';
+import '../../core/localization/app_locale.dart';
 import '../../core/utils/logger.dart';
 import '../../domain/entities/library_entities.dart';
 
@@ -29,7 +30,7 @@ class StorageProvider extends ChangeNotifier {
     } catch (error) {
       // Keep the numbers we already had: showing zeros would read as "your disk
       // is empty" instead of "the scan failed".
-      _error = 'مش قادر أقرا مساحة التخزين. جرّب تحديث تاني.';
+      _error = AppLocale.t('storage.readFailed');
       AppLogger.instance.error('Storage report failed', error);
     } finally {
       _loading = false;

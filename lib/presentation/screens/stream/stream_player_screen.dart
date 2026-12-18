@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/localization/app_locale.dart';
 import '../../../data/ytdlp/stream_url_cache.dart';
 
 import '../../../core/filter/content_filter.dart';
@@ -41,7 +42,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   static const MethodChannel _pipChannel = MethodChannel('joetube/pip');
 
   VideoPlayerController? _controller;
-  String _status = 'بنجهز الفيديو…';
+  String _status = AppLocale.t('stream.preparing');
   String? _error;
   String _errorDetails = '';
   bool _audioMissing = false;
@@ -90,14 +91,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
           ? 'Downloads/JoeTube/${result.path.split('/').last}'
           : result.path;
       if (result.succeeded) {
-        await _notifications.downloadFinished('تم تنزيل الفيديو', path: shown);
+        await _notifications.downloadFinished(AppLocale.t('stream.downloaded'), path: shown);
       } else {
         await _notifications.downloadFailed(
-          'التحميل فشل',
+          AppLocale.t('stream.downloadFailed'),
           // The shade is read by a person, not by a log reader: a raw
           // PlatformException there is noise in the wrong language.
           result.error.isEmpty
-              ? 'الفيديو مش متاح للتنزيل'
+              ? AppLocale.t('stream.notDownloadable')
               : ErrorText.friendly(result.error),
         );
       }
@@ -113,24 +114,27 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         SnackBar(
           content: Text(result.succeeded
               ? (notificationsOff
-                  ? 'تم الحفظ في $shown - الإشعارات مقفولة، افتحها من الإعدادات'
-                  : 'تم الحفظ في $shown')
-              : 'التحميل فشل: ${result.error.isEmpty ? 'الفيديو مش متاح' : result.error}'),
+                  ? AppLocale.n('stream.savedNotificationsOff', <String, Object>{'path': shown})
+                  : AppLocale.n('stream.savedAt', <String, Object>{'path': shown}))
+              : AppLocale.n('stream.downloadFailedDetail', <String, Object>{
+                  'reason': result.error.isEmpty ? AppLocale.t('stream.notAvailable') : result.error,
+                }),
           action: notificationsOff
               ? SnackBarAction(
-                  label: 'الإعدادات',
+                  label: AppLocale.t('stream.settings'),
                   onPressed: () => _notifications.openSystemSettings(),
                 )
               : null,
         ),
       );
     } catch (error) {
-      await _notifications.downloadFailed('التحميل فشل', ErrorText.friendly(error));
+      await _notifications.downloadFailed(AppLocale.t('stream.downloadFailed'), ErrorText.friendly(error));
       if (!mounted) {
         return;
       }
       setState(() => _downloadPercent = -1);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('التحميل فشل: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocale.n('stream.downloadFailedDetail', <String, Object>{'reason': '$error'}))));
     } finally {
       await _progressSub?.cancel();
       _progressSub = null;
@@ -181,7 +185,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
           children: <Widget>[
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Text('سرعة التشغيل'),
+              child: Text(AppLocale.t('stream.playbackSpeed')),
             ),
             for (final double value in _speeds)
               ListTile(
@@ -213,7 +217,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     final int generation = ++_resolveGeneration;
     if (!UrlGuard.isAllowed(widget.video.webpageUrl)) {
       setState(() {
-        _error = 'الرابط ده مش لينك http أو https، فمش هنجرّب نشغّله.';
+        _error = AppLocale.t('stream.badScheme');
         _errorDetails = '';
         _canOpenExternally = false;
       });
@@ -222,7 +226,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     final Stopwatch watch = Stopwatch()..start();
     _ticker?.cancel();
     setState(() {
-      _status = 'بنجهز الفيديو… 0 ثانية';
+      _status = AppLocale.n('stream.preparingSeconds', <String, Object>{'seconds': 0});
       _error = null;
       _errorDetails = '';
       _canOpenExternally = false;
@@ -231,7 +235,8 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       if (!mounted) {
         return;
       }
-      setState(() => _status = 'بنجهز الفيديو… ${watch.elapsed.inSeconds} ثانية');
+      setState(() => _status =
+        AppLocale.n('stream.preparingSeconds', <String, Object>{'seconds': watch.elapsed.inSeconds}));
     });
     AppLogger.instance.debug('resolve start');
     try {
@@ -243,7 +248,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         description: widget.video.description,
         ageLimit: widget.video.ageLimit,
       )) {
-        setState(() => _error = 'الفيديو ده ممنوع بفلتر المحتوى.');
+        setState(() => _error = AppLocale.t('stream.blockedByFilter'));
         return;
       }
       // Bounded: a resolve that has not produced a stream in 75 seconds is not
@@ -253,7 +258,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
           .timeout(const Duration(seconds: 75));
       if (resolved.streamUrl.isEmpty) {
         setState(() {
-          _error = 'مش لاقي نسخة قابلة للتشغيل من الفيديو ده.';
+          _error = AppLocale.t('stream.noPlayableVersion');
           _errorDetails = 'yt-dlp returned no stream URL for ${widget.video.webpageUrl}';
         });
         return;
@@ -280,7 +285,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         }
         setState(() {
           _status = resolved.title.isEmpty ? widget.video.title : resolved.title;
-          _error = opened ? null : 'مشغل النظام رفض يفتح الفيديو ده.';
+          _error = opened ? null : AppLocale.t('stream.systemPlayerRefused');
           _errorDetails = opened ? '' : 'launchUrl returned false for ${resolved.streamUrl}';
         });
         return;
@@ -358,10 +363,10 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       }
       setState(() {
         _error = botCheck
-            ? 'يوتيوب رافض يشغّل الفيديو من الشبكة دي (فحص بوت). تقدر تفتحه في يوتيوب.'
+            ? AppLocale.t('stream.botCheck')
             : timedOut
-                ? 'التجهيز خد وقت طويل فوقفناه. جرّب تاني.'
-                : 'مش قادر أشغّل الرابط ده.';
+                ? AppLocale.t('stream.prepareTimedOut')
+                : AppLocale.t('stream.cannotPlayLink');
         _errorDetails = '${raw.trim()}\n\n$network';
         _canOpenExternally = true;
       });
@@ -382,21 +387,21 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     }
     if (!opened) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('مفيش تطبيق بيفتح الرابط ده.')),
+        const SnackBar(content: Text(AppLocale.t('stream.noAppForLink'))),
       );
     }
   }
 
   Future<void> _diagnose() async {
     setState(() {
-      _status = 'بنجمع التفاصيل… استنى دقيقة';
+      _status = AppLocale.t('stream.collectingDetails');
       _errorDetails = '';
     });
     String report;
     try {
       report = await _service.probe(widget.video.webpageUrl);
     } catch (error) {
-      report = 'التفاصيل مش متاحة: $error';
+      report = AppLocale.n('stream.detailsUnavailable', <String, Object>{'error': '$error'});
     }
     if (!mounted) {
       return;
@@ -405,7 +410,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       _status = widget.video.title;
       _errorDetails = report;
     });
-    await _showReport('تفاصيل التشغيل', report);
+    await _showReport(AppLocale.t('stream.reportTitle'), report);
   }
 
   /// Build details stay out of the visible dialog but stay in the copied text,
@@ -440,14 +445,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
               Clipboard.setData(ClipboardData(text: body));
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('اتنسخ. الصقه في أي مكان وابعته.')),
+                const SnackBar(content: Text(AppLocale.t('stream.copied'))),
               );
             },
-            child: const Text('نسخ'),
+            child: const Text(AppLocale.t('stream.copy')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('إغلاق'),
+            child: const Text(AppLocale.t('common.close')),
           ),
         ],
       ),
@@ -617,7 +622,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                   child: Row(
                     children: <Widget>[
                       IconButton(
-                        tooltip: 'خروج من ملء الشاشة',
+                        tooltip: AppLocale.t('stream.exitFullscreen'),
                         color: Colors.white,
                         icon: const Icon(Icons.fullscreen_exit),
                         onPressed: _exitFullscreen,
@@ -631,7 +636,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'نافذة عائمة',
+                        tooltip: AppLocale.t('stream.floatWindow'),
                         color: Colors.white,
                         icon: const Icon(Icons.picture_in_picture_alt),
                         onPressed: _enterPip,
@@ -682,7 +687,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                             ),
                             IconButton(
                               color: Colors.white,
-                              tooltip: 'نافذة عائمة',
+                              tooltip: AppLocale.t('stream.floatWindow'),
                               icon: const Icon(Icons.fullscreen_exit),
                               onPressed: _exitFullscreen,
                             ),
@@ -705,12 +710,12 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         title: Text(_status, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: <Widget>[
           IconButton(
-            tooltip: 'ملء الشاشة',
+            tooltip: AppLocale.t('stream.fullscreen'),
             icon: const Icon(Icons.fullscreen),
             onPressed: _enterFullscreen,
           ),
           IconButton(
-            tooltip: 'تنزيل',
+            tooltip: AppLocale.t('stream.download'),
             icon: _downloading
                 ? SizedBox(
                     width: 20,
@@ -721,12 +726,12 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             onPressed: _download,
           ),
           IconButton(
-            tooltip: 'نافذة عائمة',
+            tooltip: AppLocale.t('stream.floatWindow'),
             icon: const Icon(Icons.picture_in_picture_alt),
             onPressed: _enterPip,
           ),
           IconButton(
-            tooltip: _audioOnly ? 'فيديو' : 'صوت بس',
+            tooltip: AppLocale.t(_audioOnly ? 'stream.video' : 'stream.audioOnly'),
             icon: Icon(_audioOnly ? Icons.videocam : Icons.headphones),
             onPressed: () {
               setState(() => _audioOnly = !_audioOnly);
@@ -734,7 +739,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             },
           ),
           IconButton(
-            tooltip: 'جرّب تاني',
+            tooltip: AppLocale.t('common.retry'),
             icon: const Icon(Icons.refresh),
             onPressed: _resolve,
           ),
@@ -758,22 +763,22 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                     children: <Widget>[
                       if (_errorDetails.isNotEmpty)
                         OutlinedButton(
-                          onPressed: () => _showReport('تفاصيل التشغيل', _errorDetails),
-                          child: const Text('التفاصيل'),
+                          onPressed: () => _showReport(AppLocale.t('stream.reportTitle'), _errorDetails),
+                          child: const Text(AppLocale.t('common.details')),
                         ),
                       OutlinedButton(
                         onPressed: _diagnose,
-                        child: const Text('شغّل التشخيص'),
+                        child: const Text(AppLocale.t('stream.runDiagnostics')),
                       ),
                       if (_canOpenExternally)
                         FilledButton.icon(
                           onPressed: _openExternally,
                           icon: const Icon(Icons.open_in_new, size: 18),
-                          label: const Text('افتحه في يوتيوب'),
+                          label: const Text(AppLocale.t('stream.openInYoutube')),
                         ),
                       OutlinedButton(
                         onPressed: _resolve,
-                        child: const Text('جرّب تاني'),
+                        child: const Text(AppLocale.t('common.retry')),
                       ),
                     ],
                   ),
@@ -784,7 +789,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'الفيديو ده من غير صوت. نزّله عشان تجيب الملف كامل.',
+                AppLocale.t('stream.silentVideo'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -827,7 +832,10 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                   if (_downloadedPath != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('اتحفظ: $_downloadedPath', style: Theme.of(context).textTheme.bodySmall),
+                      child: Text(
+                        AppLocale.n('stream.savedPath', <String, Object>{'path': '$_downloadedPath'}),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                   if (widget.video.uploader.isNotEmpty)
                     Text(widget.video.uploader, style: Theme.of(context).textTheme.bodySmall),

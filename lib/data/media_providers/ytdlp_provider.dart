@@ -1,3 +1,4 @@
+import '../../core/localization/app_locale.dart';
 import '../../domain/entities/media_format.dart';
 import '../../domain/entities/media_item.dart';
 import '../../domain/entities/source_analysis.dart';
@@ -69,8 +70,8 @@ class YtdlpProvider implements MediaSourceProvider {
       author: site,
       kind: MediaKind.video,
       formats: const <MediaFormat>[
-        MediaFormat(id: 'best', label: 'أفضل جودة متاحة', container: 'mp4', note: 'yt-dlp'),
-        MediaFormat(id: 'audio', label: 'صوت فقط', container: 'm4a', isAudioOnly: true, note: 'yt-dlp'),
+        MediaFormat(id: 'best', label: AppLocale.t('quality.best'), container: 'mp4', note: 'yt-dlp'),
+        MediaFormat(id: 'audio', label: AppLocale.t('quality.audioOnly'), container: 'm4a', isAudioOnly: true, note: 'yt-dlp'),
       ],
       messageKey: 'downloads.ytdlpNote',
     );

@@ -1,4 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
+
+import '../localization/app_localizations.dart';
 
 /// Human readable formatting helpers shared by every screen.
 class Formatters {
@@ -72,21 +75,20 @@ class Formatters {
 
   static String relative(DateTime value, String localeName) {
     final Duration diff = DateTime.now().difference(value);
-    final bool arabic = localeName.startsWith('ar');
+    // "ar_EG" and "ar" are the same language to the table.
+    final String language = localeName.split(RegExp(r'[_-]')).first;
+    final AppLocalizations strings = AppLocalizations(Locale(language));
     if (diff.inMinutes < 1) {
-      return arabic ? 'الآن' : 'just now';
+      return strings.t('time.now');
     }
     if (diff.inHours < 1) {
-      final int m = diff.inMinutes;
-      return arabic ? 'قبل $m دقيقة' : '$m min ago';
+      return strings.n('time.minutesAgo', <String, Object>{'count': diff.inMinutes});
     }
     if (diff.inDays < 1) {
-      final int h = diff.inHours;
-      return arabic ? 'قبل $h ساعة' : '$h h ago';
+      return strings.n('time.hoursAgo', <String, Object>{'count': diff.inHours});
     }
     if (diff.inDays < 30) {
-      final int d = diff.inDays;
-      return arabic ? 'قبل $d يوم' : '$d d ago';
+      return strings.n('time.daysAgo', <String, Object>{'count': diff.inDays});
     }
     return date(value, localeName);
   }

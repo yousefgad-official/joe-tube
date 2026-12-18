@@ -69,11 +69,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       leading: Icon(Icons.notifications_off_outlined, color: theme.colorScheme.error),
       title: Text(
         _notificationState == 'blocked'
-            ? 'الإشعارات مقفولة من إعدادات النظام'
-            : 'لم يُسمح للتطبيق بالإشعارات',
+            ? AppLocalizations.of(context).t('settings.notifBlocked')
+            : AppLocalizations.of(context).t('settings.notifDenied'),
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
       ),
-      subtitle: const Text('بدون إذن الإشعارات مش هتلاقي رسالة لما التحميل يخلص.'),
+      subtitle: Text(AppLocalizations.of(context).t('settings.notifWhy')),
       trailing: TextButton(
         onPressed: () async {
           if (_notificationState == 'denied') {
@@ -83,7 +83,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           }
           await _loadNotificationState();
         },
-        child: Text(_notificationState == 'denied' ? 'السماح' : 'فتح الإعدادات'),
+        child: Text(AppLocalizations.of(context)
+            .t(_notificationState == 'denied' ? 'settings.notifAllow' : 'settings.notifOpenSettings')),
       ),
     );
   }
@@ -314,16 +315,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           if (Platform.isAndroid) _notificationStatus(context, services),
         ]),
-        section('حجم الخط', <Widget>[
+        section(l10n.t('settings.fontSize'), <Widget>[
           ListTile(
-            title: const Text('كبّر أو صغّر خط التطبيق كله'),
+            title: Text(l10n.t('settings.fontSizeTitle')),
             subtitle: Text('${(settings.textScale * 100).round()}%'),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: <Widget>[
-                const Text('أ', style: TextStyle(fontSize: 14)),
+                const Text('أ', style: TextStyle(fontSize: 14)), // copy: not-ui - the sample glyph for the font size slider
                 Expanded(
                   child: Slider(
                     value: settings.textScale,
@@ -334,15 +335,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: settings.setTextScale,
                   ),
                 ),
-                const Text('أ', style: TextStyle(fontSize: 22)),
+                const Text('أ', style: TextStyle(fontSize: 22)), // copy: not-ui - the sample glyph for the font size slider
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
-              'المقاس ده بيتطبق على كل الشاشات.',
-              style: TextStyle(fontSize: 12),
+              l10n.t('settings.fontSizeNote'),
+              style: const TextStyle(fontSize: 12),
             ),
           ),
         ]),

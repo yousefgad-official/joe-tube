@@ -7,6 +7,7 @@ import 'package:provider/single_child_widget.dart';
 
 import 'app_services.dart';
 import 'core/constants/app_constants.dart';
+import 'core/localization/app_locale.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'data/ytdlp/ytdlp_service.dart';
@@ -106,6 +107,9 @@ class _JoeTubeAppState extends State<JoeTubeApp> {
       ],
       child: Consumer<SettingsProvider>(
         builder: (BuildContext context, SettingsProvider settings, Widget? child) {
+          // Anything without a BuildContext reads the same language the screens
+          // are drawn in.
+          AppLocale.code = settings.settings.localeCode;
           return MaterialApp(
             title: AppConstants.appName,
             debugShowCheckedModeBanner: false,

@@ -1,3 +1,4 @@
+// copy: not-ui - Arabic words the filter recognises, not interface text
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';

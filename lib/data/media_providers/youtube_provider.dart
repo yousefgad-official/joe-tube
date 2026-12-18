@@ -1,3 +1,4 @@
+import '../../core/localization/app_locale.dart';
 import '../../core/utils/validators.dart';
 import '../../domain/entities/media_format.dart';
 import '../../domain/entities/media_item.dart';
@@ -59,13 +60,13 @@ class YoutubeProvider implements MediaSourceProvider {
       formats: const <MediaFormat>[
         MediaFormat(
           id: 'best',
-          label: 'أفضل جودة متاحة',
+          label: AppLocale.t('quality.best'),
           container: 'mp4',
           note: 'yt-dlp',
         ),
         MediaFormat(
           id: 'audio',
-          label: 'صوت فقط',
+          label: AppLocale.t('quality.audioOnly'),
           container: 'm4a',
           isAudioOnly: true,
           note: 'yt-dlp',

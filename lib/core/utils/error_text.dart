@@ -1,3 +1,5 @@
+import '../localization/app_locale.dart';
+
 /// Turns a raw tool failure into a short sentence a person can act on.
 ///
 /// The technical text is never thrown away: it goes to the details view, so the
@@ -10,9 +12,9 @@ class ErrorText {
   static String code(String raw) {
     switch (raw) {
       case 'wifi_waiting':
-        return 'مستني شبكة واي فاي';
+        return AppLocale.t('error.wifiWaiting');
       case 'wifi_unknown':
-        return 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
+        return AppLocale.t('error.wifiUnknown');
       default:
         return raw;
     }
@@ -22,40 +24,40 @@ class ErrorText {
   static String friendly(Object error) {
     final String raw = error.toString().toLowerCase();
     if (raw == 'wifi_waiting') {
-      return 'مستني شبكة واي فاي';
+      return AppLocale.t('error.wifiWaiting');
     }
     if (raw == 'wifi_unknown') {
-      return 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
+      return AppLocale.t('error.wifiUnknown');
     }
     if (raw.contains('network is unreachable') || raw.contains('errno 101')) {
-      return 'الشبكة مش متاحة دلوقتي. اتأكد من الاتصال (أو من وضع «واي فاي بس» في الإعدادات) وجرّب تاني.';
+      return AppLocale.t('error.offline');
     }
     // Only the real phrase: "bot" alone also matches words like "both" and
     // "robot", which would tell people to sign in for no reason.
     if (raw.contains('sign in to confirm') || raw.contains('not a bot')) {
-      return 'يوتيوب طلب تسجيل دخول عشان يتأكد إنك مش روبوت. افتح الإعدادات ← «جلسة يوتيوب» وسجّل الدخول من المتصفح اللي جوّه التطبيق، وبعدها جرّب التنزيل تاني.';
+      return AppLocale.t('error.youtubeBot');
     }
     if (raw.contains('empty media response') ||
         raw.contains('cookies') ||
         raw.contains('login required') ||
         raw.contains('log in') ||
         raw.contains('private')) {
-      return 'المنشور ده محتاج تسجيل دخول، وجو تيوب مش بيستخدم حسابك. جرّب منشور عام، أو سجّل الدخول من الإعدادات ← «جلسة يوتيوب» وجرّب تاني.';
+      return AppLocale.t('error.loginRequired');
     }
     if (raw.contains('unexpected response from webpage') ||
         raw.contains('unable to extract webpage') ||
         raw.contains('http error 403')) {
-      return 'الموقع رفض الطلب من الشبكة دي، أو الفيديو مش متاح في بلدك. جرّب شبكة تانية، ولو نفس الحاجة يبقى المحتوى نفسه مقفول.';
+      return AppLocale.t('error.geoBlocked');
     }
     if (raw.contains('timed out') || raw.contains('timeout')) {
-      return 'العملية خدت وقت طويل فوقفناها. جرّب تاني.';
+      return AppLocale.t('error.timeout');
     }
     if (raw.contains('unable to download') || raw.contains('http error 5')) {
-      return 'السيرفر مش بيرد دلوقتي. جرّب تاني بعد شوية.';
+      return AppLocale.t('error.server');
     }
     if (raw.contains('no such file') || raw.contains('not found')) {
-      return 'مش لاقي حاجة على الرابط ده — يمكن الفيديو اتحذف أو الرابط غلط.';
+      return AppLocale.t('error.notFound');
     }
-    return 'حصلت مشكلة وأنا بجيب النتايج. جرّب تاني، ولو كررت ابعت التفاصيل.';
+    return AppLocale.t('error.generic');
   }
 }
