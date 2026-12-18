@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'snap_tokens.dart';
 
 /// Theme built from the brand design tokens. Dark first, light optional.
 class AppTheme {
@@ -41,12 +42,12 @@ class AppTheme {
       onTertiary: AppColors.black,
       error: errorColor,
       onError: AppColors.white,
-      surface: isDark ? AppColors.black : AppColors.lightBackground,
-      onSurface: isDark ? AppColors.white : AppColors.black,
-      surfaceContainerHighest: isDark ? AppColors.surfaceDark : AppColors.lightSurface,
-      onSurfaceVariant: isDark ? AppColors.silver : const Color(0xFF5A5A61),
-      outline: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-      outlineVariant: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+      surface: isDark ? SnapTokens.darkPage : SnapTokens.lightPage,
+      onSurface: isDark ? SnapTokens.darkText : SnapTokens.lightText,
+      surfaceContainerHighest: isDark ? SnapTokens.darkCard : SnapTokens.lightBlock,
+      onSurfaceVariant: isDark ? SnapTokens.darkTextWeak : SnapTokens.lightTextSoft,
+      outline: isDark ? SnapTokens.darkBorder : SnapTokens.lightDivider,
+      outlineVariant: isDark ? SnapTokens.darkBorder : SnapTokens.lightDivider,
       shadow: Colors.black,
       scrim: Colors.black,
       inverseSurface: isDark ? AppColors.white : AppColors.black,
@@ -90,7 +91,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.lightSurface,
+        backgroundColor: isDark ? SnapTokens.darkBar : SnapTokens.lightPage,
         indicatorColor: AppColors.orange.withValues(alpha: 0.18),
         labelTextStyle: WidgetStatePropertyAll<TextStyle?>(
           textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
@@ -142,7 +143,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? AppColors.surfaceDark : AppColors.lightSurface,
+        fillColor: isDark ? SnapTokens.darkBar : SnapTokens.lightField,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         hintStyle: TextStyle(color: scheme.onSurfaceVariant),
         border: OutlineInputBorder(
