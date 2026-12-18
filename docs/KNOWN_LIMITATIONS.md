@@ -16,14 +16,15 @@ This file is deliberately blunt. It lists what is not done, and why.
    - a debug build (no R8, no tree-shaking) is killed the same way, so this is not about the
      release optimiser.
    What *did* run in that environment: `flutter pub get`, `flutter analyze` (0 errors) and
-   `flutter test` (52 tests, all passing). The toolchain itself is proven; only the memory-hungry
+   `flutter test` (the whole suite, all passing). The toolchain itself is proven; only the memory-hungry
    release build is not.
    **Where to get the APK:** `.github/workflows/build.yml` on GitHub's runners (4 GB+), or a local
    machine with 8 GB, per `docs/BUILD_INSTRUCTIONS.md`. `docs/BUILD_AR.md` walks through the GitHub
    route in Arabic, assuming no GitHub experience.
 
 2. **No Windows EXE/MSI.** Building Windows binaries requires Windows. The workflow's
-   `windows-latest` job produces `JoeTube-Windows-x64-Setup-v2.0.0.exe` with Inno Setup.
+   `windows-latest` job produces `JoeTube-<version>-windows-setup.exe` with Inno Setup, and the
+   release workflow publishes it as `windows-setup.exe` with its `.sha256`.
 
 3. **The APK from CI is debug-signed** (Flutter's default when no keystore is configured). It
    installs on any phone and works fully, but Google Play will not accept it. Signing steps are in
@@ -65,8 +66,11 @@ This file is deliberately blunt. It lists what is not done, and why.
 
 11. **Multiple windows (Windows)** are not implemented. One window plus the mini player.
 
-12. **Update mechanism** is not implemented. The app shows no build or version information anywhere
-    (a client requirement), so an update is a fresh install from the delivered file.
+12. **Updates** are implemented and proven on Android: the app reads the newest GitHub release,
+    downloads the APK, checks it against the release's own sha256 *and* against the app's signing
+    certificate, then hands it to the system installer, which installs over the old build and keeps
+    the data. Windows downloads and runs the published setup program the same way. Automatic checks
+    are a setting and start switched off.
 
 13. **Cloud sync is not implemented.** Backup and restore are local JSON files. Nothing is uploaded
     anywhere, which is also the privacy stance.
