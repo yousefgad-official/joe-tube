@@ -16,6 +16,11 @@ class AppConstants {
   static const int databaseVersion = 4;
 
   static const int maxConcurrentDownloadsDefault = 3;
+
+  /// How many downloads the native bridge runs at once. The queue can hold 100,
+  /// but yt-dlp is a Python process per file: three at a time keeps the phone
+  /// responsive and stops the search screen queueing behind the downloads.
+  static const int nativeDownloadConcurrency = 3;
   static const int maxConcurrentDownloadsLimit = 100;
   static const int downloadChunkSizeBytes = 64 * 1024;
 

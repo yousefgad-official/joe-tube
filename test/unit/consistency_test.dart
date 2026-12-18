@@ -88,4 +88,18 @@ void main() {
       expect(offenders, isEmpty, reason: offenders.join(', '));
     });
   });
+
+  group('native download concurrency', () {
+    test('the bridge runs a small fixed pool, not one thread for everything', () {
+      final String bridge =
+          File('android/app/src/main/kotlin/com/joetube/app/YtdlpBridge.kt').readAsStringSync();
+      expect(
+        bridge,
+        contains('newFixedThreadPool(${AppConstants.nativeDownloadConcurrency})'),
+        reason: 'the download pool size must match the constant the app documents',
+      );
+      expect(bridge, contains('private val downloadPool'));
+      expect(bridge, contains('downloadPool.execute'));
+    });
+  });
 }
