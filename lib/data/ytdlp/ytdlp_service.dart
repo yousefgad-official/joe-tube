@@ -160,7 +160,6 @@ class YtdlpService {
         await _channel.invokeMethod<Map<dynamic, dynamic>>('extract', <String, dynamic>{
       'url': url,
       'audioOnly': audioOnly,
-      'playlist': playlist,
     });
     if (map == null) {
       throw StateError('yt-dlp returned nothing for $url');
@@ -213,6 +212,7 @@ class YtdlpService {
       'url': url,
       'dir': directory,
       'audioOnly': audioOnly,
+      'playlist': playlist,
     });
     if (map == null) {
       throw StateError('yt-dlp download returned nothing for $url');
