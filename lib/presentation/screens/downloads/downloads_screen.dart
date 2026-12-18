@@ -67,6 +67,18 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
   }
 
   @override
+  void initState() {
+    super.initState();
+    // The storage strip is only a number until the storage provider has read the
+    // disk, so read it when the screen opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<StorageProvider>().refresh();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final DownloadProvider downloads = context.watch<DownloadProvider>();
@@ -75,9 +87,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final bool wide = MediaQuery.sizeOf(context).width >= 900;
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    // The header scrolls, the tabs and the list keep the rest of the screen:
+    // a fixed-height list pushed the tabs off a 640dp phone entirely.
+    return Column(
       children: <Widget>[
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
           child: Row(
@@ -181,6 +200,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
             ],
           ),
         ),
+              ],
+            ),
+          ),
+        ),
         // My Files, the way the reference app splits it: everything that was
         // downloaded, then the music, then the video.
         TabBar(
@@ -191,8 +214,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
             Tab(text: '${l10n.t('downloads.videos')} (${downloads.tasks.where((DownloadTask t) => !t.isAudioOnly).length})'),
           ],
         ),
-        SizedBox(
-          height: 460,
+        Expanded(
           child: TabBarView(
             controller: _tabController,
             children: <Widget>[
