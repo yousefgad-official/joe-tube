@@ -98,7 +98,7 @@ void main() {
         contains('DEFAULT_DOWNLOAD_THREADS = ${AppConstants.nativeDownloadConcurrency}'),
         reason: 'the download pool size must match the constant the app documents',
       );
-      expect(bridge, contains('private val downloadPool'));
+      expect(bridge, contains('downloadPool = Executors.newFixedThreadPool'));
       expect(bridge, contains('downloadPool.execute'));
     });
   });
