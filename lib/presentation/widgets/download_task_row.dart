@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/error_text.dart';
 import '../../domain/entities/download_task.dart';
 import 'status_chip.dart';
 
@@ -107,7 +108,7 @@ class DownloadTaskRow extends StatelessWidget {
         if (task.errorMessage != null && task.status == DownloadStatus.failed) ...<Widget>[
           const SizedBox(height: 4),
           Text(
-            task.errorMessage!,
+            ErrorText.code(task.errorMessage!),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),

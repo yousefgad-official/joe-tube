@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_channel_name">تنزيلات جو تيوب</string>
+    <string name="download_channel_description">التنزيلات الشغالة ونسبتها وسرعتها</string>
+    <string name="download_summary_count">%1$d تنزيل شغال</string>
+    <string name="download_summary_count_hidden">%1$d تنزيل شغال (%2$d في الانتظار)</string>
+    <string name="download_pause_all">إيقاف الكل مؤقتًا</string>
+    <string name="download_merging">جارِ التحويل/الدمج</string>
+    <string name="download_percent">%1$d%%</string>
+    <string name="vault_confirm_title">فتح الخزنة</string>
+    <string name="vault_confirm_body">اتأكد إنك صاحب الجهاز قبل ما تفتح الخزنة</string>
+</resources>

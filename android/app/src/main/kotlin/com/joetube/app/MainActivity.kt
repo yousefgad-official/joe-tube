@@ -528,8 +528,8 @@ class MainActivity : FlutterActivity() {
                 return
             }
             val intent = keyguard.createConfirmDeviceCredentialIntent(
-                "فتح الخزنة",
-                "اتأكد إنك صاحب الجهاز قبل ما تفتح الخزنة"
+                getString(R.string.vault_confirm_title),
+                getString(R.string.vault_confirm_body)
             )
             if (intent == null) {
                 result.success(true)

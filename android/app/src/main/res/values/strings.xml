@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_channel_name">Joe Tube downloads</string>
+    <string name="download_channel_description">Running downloads, their progress and their speed</string>
+    <string name="download_summary_count">%1$d downloads running</string>
+    <string name="download_summary_count_hidden">%1$d downloads running (%2$d waiting)</string>
+    <string name="download_pause_all">Pause all</string>
+    <string name="download_merging">Converting/merging</string>
+    <string name="download_percent">%1$d%%</string>
+    <string name="vault_confirm_title">Open the vault</string>
+    <string name="vault_confirm_body">Confirm it is you before the vault opens</string>
+</resources>

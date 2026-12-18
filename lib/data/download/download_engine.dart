@@ -143,8 +143,10 @@ class DownloadEngine {
   /// How many downloads are running right now.
   int get runningCount => _running.length;
 
-  static const String wifiHoldMessage = 'مستني شبكة واي فاي';
-  static const String wifiUnknownMessage = 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
+  /// Codes, not sentences: the data layer says what happened and the screen
+  /// says it in the user's language.
+  static const String wifiHoldCode = 'wifi_waiting';
+  static const String wifiUnknownCode = 'wifi_unknown';
 
   Future<void> pump() async {
     if (_pumping) {
@@ -200,7 +202,7 @@ class DownloadEngine {
 
   /// Marks every queued task as waiting for Wi-Fi, with the reason on the row.
   Future<void> _holdForWifi(bool unknown) async {
-    final String message = unknown ? wifiUnknownMessage : wifiHoldMessage;
+    final String message = unknown ? wifiUnknownCode : wifiHoldCode;
     final List<DownloadTask> all = await _repository.all();
     for (final DownloadTask task in all) {
       if (task.status != DownloadStatus.queued) {
@@ -224,7 +226,7 @@ class DownloadEngine {
         continue;
       }
       final String? message = task.errorMessage;
-      if (message != wifiHoldMessage && message != wifiUnknownMessage) {
+      if (message != wifiHoldCode && message != wifiUnknownCode) {
         continue;
       }
       final DownloadTask queued = task.copyWith(

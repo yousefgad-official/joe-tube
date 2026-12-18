@@ -5,9 +5,28 @@
 class ErrorText {
   const ErrorText._();
 
+  /// Maps a code the data layer stores into a sentence, and leaves anything
+  /// that is already a sentence alone.
+  static String code(String raw) {
+    switch (raw) {
+      case 'wifi_waiting':
+        return 'مستني شبكة واي فاي';
+      case 'wifi_unknown':
+        return 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
+      default:
+        return raw;
+    }
+  }
+
   /// A short Arabic message for a yt-dlp or network failure.
   static String friendly(Object error) {
     final String raw = error.toString().toLowerCase();
+    if (raw == 'wifi_waiting') {
+      return 'مستني شبكة واي فاي';
+    }
+    if (raw == 'wifi_unknown') {
+      return 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
+    }
     if (raw.contains('network is unreachable') || raw.contains('errno 101')) {
       return 'الشبكة مش متاحة دلوقتي. اتأكد من الاتصال وجرّب تاني.';
     }

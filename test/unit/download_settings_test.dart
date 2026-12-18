@@ -72,7 +72,7 @@ void main() {
     await guarded.pump();
     final DownloadTask? task = await repository.byId('dl_metered');
     expect(task!.status, DownloadStatus.paused);
-    expect(task.errorMessage, contains('واي فاي'));
+    expect(task.errorMessage, 'wifi_waiting');
     await guarded.dispose();
   });
 
@@ -95,7 +95,7 @@ void main() {
     await guarded.pump();
     final DownloadTask? task = await repository.byId('dl_unknown_net');
     expect(task!.status, DownloadStatus.paused);
-    expect(task.errorMessage, contains('مش قادر أتأكد'));
+    expect(task.errorMessage, 'wifi_unknown');
     await guarded.dispose();
   });
 
@@ -142,7 +142,7 @@ void main() {
     final DownloadTask? released = await repository.byId('dl_waiting');
     expect(released!.status, isNot(DownloadStatus.paused),
         reason: 'a task held for Wi-Fi must go back to the queue by itself');
-    expect(released.errorMessage ?? '', isNot(contains('واي فاي')));
+    expect(released.errorMessage ?? '', isNot(contains('wifi_')));
     await guarded.dispose();
   });
 

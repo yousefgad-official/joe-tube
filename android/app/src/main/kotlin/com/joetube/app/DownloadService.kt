@@ -175,10 +175,10 @@ class DownloadService : Service() {
         }
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Joe Tube downloads",
+            getString(R.string.download_channel_name),
             NotificationManager.IMPORTANCE_LOW
         )
-        channel.description = "Running downloads, their progress and their speed"
+        channel.description = getString(R.string.download_channel_description)
         channel.setShowBadge(false)
         manager.createNotificationChannel(channel)
     }
@@ -212,7 +212,11 @@ class DownloadService : Service() {
         val speed = item.optString("speed", "")
         val bytes = item.optString("bytes", "")
         val merging = item.optBoolean("merging", false)
-        val status = if (merging) "جارِ التحويل/الدمج" else "$percent%"
+        val status = if (merging) {
+            getString(R.string.download_merging)
+        } else {
+            getString(R.string.download_percent, percent)
+        }
         val detail = if (merging || speed.isEmpty()) bytes else "$speed · $bytes"
         val b = builder()
             .setContentTitle(title)
@@ -234,11 +238,19 @@ class DownloadService : Service() {
         )
         val b = builder()
             .setContentTitle("Joe Tube")
-            .setContentText(if (hidden > 0) "$count تنزيل شغال ($hidden في الانتظار)" else "$count تنزيل شغال")
+            .setContentText(
+                if (hidden > 0) {
+                    getString(R.string.download_summary_count_hidden, count, hidden)
+                } else {
+                    getString(R.string.download_summary_count, count)
+                }
+            )
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, "إيقاف الكل مؤقتًا", pauseIntent).build())
+            .addAction(
+                Notification.Action.Builder(null, getString(R.string.download_pause_all), pauseIntent).build()
+            )
         openAppIntent()?.let { b.setContentIntent(it) }
         return b.build()
     }
