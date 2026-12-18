@@ -76,7 +76,7 @@ class SourceResolver {
     if (uri == null) {
       return false;
     }
-    final String host = uri.host.toLowerCase();
-    return YoutubeProvider.canHandle(url);
+    // One definition of "this is YouTube", shared with the provider itself.
+    return const YoutubeProvider().canHandle(uri);
   }
 }
