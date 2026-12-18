@@ -27,16 +27,21 @@ tap() {
 }
 
 open_drawer() {
-  # The drawer button's own label is not always exposed, so fall back to its
-  # position: the hamburger sits at the top corner of the app bar.
-  python3 .github/scripts/tap_text.py "Open navigation menu" > /dev/null 2>&1 \
-    || adb shell input tap 40 52
+  # The drawer button is Flutter's own leading icon, so its label is the Arabic
+  # Material translation, not the English one. Try both, then the position: in an
+  # RTL layout the hamburger sits at the right end of the app bar.
+  python3 .github/scripts/tap_text.py "Open navigation menu" > /dev/null 2>&1 && { sleep 2; return 0; }
+  python3 .github/scripts/tap_text.py "افتح قائمة التنقل" > /dev/null 2>&1 && { sleep 2; return 0; }
+  adb shell input tap 287 52
   sleep 2
 }
 
 # Go to a destination by its label: the bottom bar first, then the drawer, and
 # the drawer is scrolled once because it lists more items than fit on screen.
 go() {
+  # A dialog left open by an earlier tap swallows every later tap.
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
   if python3 .github/scripts/tap_text.py "$1" > /dev/null 2>&1; then
     sleep 3
     return 0
