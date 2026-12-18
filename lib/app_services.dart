@@ -68,7 +68,11 @@ class AppServices {
     this.downloadNotifications = downloadNotifications ?? DownloadNotifications();
     this.diskInfo = diskInfo ?? DiskInfo();
     this.storageRepository = storageRepository ??
-        FileStorageRepository(this.paths, diskFreeProvider: this.diskInfo.freeBytes);
+        FileStorageRepository(
+          this.paths,
+          diskFreeProvider: this.diskInfo.freeBytes,
+          onFileDeleted: (String path) => this.mediaRepository.deleteWhereLocalPath(path),
+        );
     this.backupRepository = backupRepository ??
         JsonBackupRepository(
           media: this.mediaRepository,

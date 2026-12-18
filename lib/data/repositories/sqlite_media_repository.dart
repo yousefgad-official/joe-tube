@@ -63,4 +63,10 @@ class SqliteMediaRepository implements MediaRepository {
       whereArgs: <Object?>[oldPath],
     );
   }
+
+  @override
+  Future<void> deleteWhereLocalPath(String path) async {
+    final Database db = await _database.database;
+    await db.delete('media_items', where: 'local_path = ?', whereArgs: <Object?>[path]);
+  }
 }

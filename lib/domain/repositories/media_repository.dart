@@ -17,4 +17,7 @@ abstract class MediaRepository {
 
   /// Points a library entry at a new file, used when the vault moves it.
   Future<void> replaceLocalPath(String oldPath, String newPath);
+
+  /// Drops the entries whose file is gone.
+  Future<void> deleteWhereLocalPath(String path);
 }

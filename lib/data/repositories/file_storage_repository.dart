@@ -14,7 +14,11 @@ import '../platform/app_paths.dart';
 /// hashes equal-sized candidates to find true duplicates, and can delete cache
 /// and duplicate files.
 class FileStorageRepository implements StorageRepository {
-  FileStorageRepository(this._paths, {this.diskFreeProvider});
+  FileStorageRepository(this._paths, {this.diskFreeProvider, this.onFileDeleted});
+
+  /// Called with the path of every file the cleaner removes, so the library can
+  /// drop the row that pointed at it.
+  final Future<void> Function(String path)? onFileDeleted;
 
   final AppPaths _paths;
   final Future<int?> Function(String path)? diskFreeProvider;
@@ -171,6 +175,9 @@ class FileStorageRepository implements StorageRepository {
             freed += await target.length();
             await target.delete();
           }
+          // The row that pointed at the deleted copy has to go as well, or the
+          // library keeps a playable-looking entry with no file behind it.
+          await onFileDeleted?.call(file.path);
         } catch (error) {
           AppLogger.instance.warning('Could not delete duplicate ${file.path}', error);
         }
