@@ -39,7 +39,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<DownloadProvider>().load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<DownloadProvider>().load();
+      // The storage strip is only a number until the storage provider has read
+      // the disk, so read it when the screen opens.
+      context.read<StorageProvider>().refresh();
+    });
   }
 
   @override
@@ -64,18 +69,6 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
       _linkController.text = data!.text!.trim();
       await _analyze();
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    // The storage strip is only a number until the storage provider has read the
-    // disk, so read it when the screen opens.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<StorageProvider>().refresh();
-      }
-    });
   }
 
   @override
