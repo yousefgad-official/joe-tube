@@ -515,13 +515,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 class _YouTubeSessionTile extends StatelessWidget {
   const _YouTubeSessionTile();
 
-  Widget _tool(String label, IconData icon, ExtraScreen screen) => ListTile(
-        leading: Icon(icon, size: 22),
-        title: Text(label),
-        trailing: const Icon(Icons.chevron_right, size: 20),
-        onTap: () => widget.onOpenScreen?.call(screen),
-      );
-
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
