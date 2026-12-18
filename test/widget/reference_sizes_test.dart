@@ -52,23 +52,29 @@ void main() {
   testWidgets('a media row thumbnail is 136x76 with a 4dp corner', (WidgetTester tester) async {
     await tester.pumpWidget(wrap(MediaTile(item: sample(), onTap: () {})));
 
-    final Size thumb = tester.getSize(find.byType(ClipRRect).first);
+    final Finder thumbClip =
+        find.descendant(of: find.byType(MediaTile), matching: find.byType(ClipRRect)).first;
+    final Size thumb = tester.getSize(thumbClip);
     expect(thumb.width, 136);
     expect(thumb.height, 76);
 
-    final ClipRRect clip = tester.widget<ClipRRect>(find.byType(ClipRRect).first);
+    final ClipRRect clip = tester.widget<ClipRRect>(thumbClip);
     expect(clip.borderRadius, BorderRadius.circular(4));
   });
 
   testWidgets('a media row keeps the 16dp page margin', (WidgetTester tester) async {
     await tester.pumpWidget(wrap(MediaTile(item: sample(), onTap: () {})));
-    final Padding padding = tester.widget<Padding>(find.byType(Padding).first);
+    final Padding padding = tester.widget<Padding>(
+      find.descendant(of: find.byType(MediaTile), matching: find.byType(Padding)).first,
+    );
     expect(padding.padding, const EdgeInsets.symmetric(horizontal: 16, vertical: 12));
   });
 
   testWidgets('a library grid card has a 12dp corner on its picture', (WidgetTester tester) async {
     await tester.pumpWidget(wrap(MediaGridCard(item: sample(), onTap: () {})));
-    final ClipRRect clip = tester.widget<ClipRRect>(find.byType(ClipRRect).first);
+    final Finder cardClip =
+        find.descendant(of: find.byType(MediaGridCard), matching: find.byType(ClipRRect)).first;
+    final ClipRRect clip = tester.widget<ClipRRect>(cardClip);
     expect(clip.borderRadius, BorderRadius.circular(12));
   });
 
@@ -80,9 +86,12 @@ void main() {
       ),
     );
 
-    final Finder slot = find.byType(SizedBox).first;
+    final Finder slot =
+        find.descendant(of: find.byType(QuickDownloadButton), matching: find.byType(SizedBox)).first;
     expect(tester.getSize(slot), const Size(40, 40));
-    expect(find.byType(IconButton), findsOneWidget);
-    expect(tester.getSize(find.byType(IconButton)), const Size(40, 40));
+    final Finder button =
+        find.descendant(of: find.byType(QuickDownloadButton), matching: find.byType(IconButton));
+    expect(button, findsOneWidget);
+    expect(tester.getSize(button), const Size(40, 40));
   });
 }
