@@ -52,26 +52,12 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
               if (mounted) {
                 setState(() => _url = url);
               }
-              _saveCookies(url);
             },
           ),
         )
         ..loadRequest(Uri.parse(widget.initialUrl));
       _controller = controller;
     }
-  }
-
-  /// A sign-in on YouTube only lives in this browser until it is written out
-  /// for yt-dlp, so every YouTube page that finishes loading refreshes the file.
-  Future<void> _saveCookies(String url) async {
-    final String host = Uri.tryParse(url)?.host ?? '';
-    if (!isYoutubeHost(host)) {
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    await context.read<DownloadProvider>().syncCookies();
   }
 
   Future<void> _download(BuildContext context) async {

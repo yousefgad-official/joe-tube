@@ -199,22 +199,6 @@ class YtdlpService {
         .toList(growable: false);
   }
 
-  /// Copy the in-app browser's cookies for YouTube into the file yt-dlp reads.
-  /// Signing in once in the app's own browser is what makes YouTube downloads
-  /// work from a network it treats as suspicious.
-  Future<String> syncCookies() async {
-    if (isDesktop) {
-      return 'desktop';
-    }
-    try {
-      final String? result = await _channel.invokeMethod<String>('syncCookies');
-      return result ?? 'none';
-    } catch (error) {
-      AppLogger.instance.error('Cookie sync failed', error);
-      return 'failed';
-    }
-  }
-
   /// How many downloads the native side runs at once.
   Future<String> setConcurrency(int value) async {
     if (isDesktop) {
@@ -226,20 +210,6 @@ class YtdlpService {
       return result ?? 'none';
     } catch (error) {
       AppLogger.instance.error('Could not set the download concurrency', error);
-      return 'failed';
-    }
-  }
-
-  /// Forget the YouTube session: the cookie file and the browser's jar.
-  Future<String> clearCookies() async {
-    if (isDesktop) {
-      return 'desktop';
-    }
-    try {
-      final String? result = await _channel.invokeMethod<String>('clearCookies');
-      return result ?? 'none';
-    } catch (error) {
-      AppLogger.instance.error('Cookie clear failed', error);
       return 'failed';
     }
   }

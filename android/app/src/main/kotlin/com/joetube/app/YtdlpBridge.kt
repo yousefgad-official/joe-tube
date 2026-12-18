@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
  * Bridge between Dart and the bundled yt-dlp (youtubedl-android).
  *
  * Downloads run on a small fixed pool and everything else (version, search,
- * extract, cookies) on a single thread: yt-dlp is one Python process per call
+ * extract) on a single thread: yt-dlp is one Python process per call
  * and the library tracks them by id, so a queue must not serialise behind the
  * screen that is waiting for a search. Results are posted back to the main
  * thread because MethodChannel.Result must be answered there.
@@ -36,7 +36,6 @@ class YtdlpBridge(private val context: Context) :
 
         const val VIDEO_SELECTOR = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b"
         const val AUDIO_SELECTOR = "ba[ext=m4a]/ba/b"
-        const val COOKIES_NAME = "cookies.txt"
         const val DEFAULT_DOWNLOAD_THREADS = 3
 
         /**
@@ -296,22 +295,6 @@ class YtdlpBridge(private val context: Context) :
                 }
             }
 
-            "clearCookies" -> pool.execute {
-                try {
-                    ok(result, clearCookies())
-                } catch (t: Throwable) {
-                    fail(result, t)
-                }
-            }
-
-            "syncCookies" -> pool.execute {
-                try {
-                    ok(result, syncCookies())
-                } catch (t: Throwable) {
-                    fail(result, t)
-                }
-            }
-
             "download" -> {
                 val url = call.argument<String>("url")
                 val dir = call.argument<String>("dir")
@@ -380,82 +363,6 @@ class YtdlpBridge(private val context: Context) :
     }
 
     /**
-     * The cookie file lives in noBackupFilesDir: a YouTube session is a
-     * credential, and filesDir is copied into cloud backups. Nothing here is
-     * ever written into a backup, whatever the manifest says.
-     */
-    private fun cookiesFile(): File {
-        return File(context.noBackupFilesDir, COOKIES_NAME)
-    }
-
-    private fun cookiesForYtdlp(): File? {
-        val file = cookiesFile()
-        return if (file.isFile && file.length() > 32L) file else null
-    }
-
-    /**
-     * Copy the browser's cookies for YouTube into a Netscape cookie file, which
-     * is what yt-dlp reads. Without it YouTube answers a datacenter or a fresh
-     * device with "Sign in to confirm you're not a bot", and nothing downloads.
-     * Signing in once in the app's own browser is enough: the cookies are then
-     * reused on every later download.
-     */
-    private fun syncCookies(): String {
-        val manager = android.webkit.CookieManager.getInstance()
-        manager.setAcceptCookie(true)
-        // The browser keeps recent cookies in memory; without a flush the file
-        // can miss the ones a sign-in just wrote.
-        try {
-            manager.flush()
-        } catch (t: Throwable) {
-            Log.w(TAG, "COOKIES flush failed: ${t.message}")
-        }
-        val hosts = listOf("https://www.youtube.com", "https://m.youtube.com", "https://youtube.com")
-        // The same cookie comes back for every host, so keep one copy per name.
-        val jar = LinkedHashMap<String, String>()
-        for (host in hosts) {
-            val header = try {
-                manager.getCookie(host)
-            } catch (t: Throwable) {
-                Log.w(TAG, "COOKIES read $host failed: ${t.message}")
-                null
-            } ?: continue
-            for (pair in header.split(";")) {
-                val at = pair.indexOf('=')
-                if (at <= 0) continue
-                val name = pair.substring(0, at).trim()
-                val value = pair.substring(at + 1).trim()
-                if (name.isEmpty()) continue
-                jar.putIfAbsent(name, value)
-            }
-        }
-        val file = cookiesFile()
-        if (jar.isEmpty()) {
-            if (file.exists()) file.delete()
-            Log.i(TAG, "COOKIES none")
-            return "none"
-        }
-        val lines = mutableListOf("# Netscape HTTP Cookie File", "# Written by Joe Tube")
-        // One domain with subdomains covers www, m and the bare host, and 0 is a
-        // session cookie, which is what the WebView hands out.
-        for ((name, value) in jar) {
-            lines.add(".youtube.com\tTRUE\t/\tTRUE\t0\t$name\t$value")
-        }
-        file.parentFile?.mkdirs()
-        // Written beside the real file and renamed over it: yt-dlp reads this
-        // path while a download runs, and half a cookie file reads as "sign in
-        // to confirm you're not a bot".
-        val temp = File(file.parentFile, "$COOKIES_NAME.tmp")
-        temp.writeText(lines.joinToString("\n") + "\n")
-        if (!temp.renameTo(file)) {
-            file.writeText(lines.joinToString("\n") + "\n")
-            temp.delete()
-        }
-        Log.i(TAG, "COOKIES wrote ${jar.size} cookies")
-        return "wrote ${jar.size}"
-    }
-
-    /**
      * The number of downloads that may run at once follows the setting. A pool
      * smaller than the queue would leave the extra tasks at 0% with no reason,
      * and one fixed at three would silently cap a user who asked for more.
@@ -476,26 +383,6 @@ class YtdlpBridge(private val context: Context) :
     @Volatile
     private var currentThreads = DEFAULT_DOWNLOAD_THREADS
 
-    /** Sign out of YouTube inside the app: drop the file and the browser's jar. */
-    private fun clearCookies(): String {
-        var removed = 0
-        try {
-            val file = cookiesFile()
-            if (file.exists()) {
-                removed = 1
-                file.delete()
-            }
-            val manager = android.webkit.CookieManager.getInstance()
-            manager.removeAllCookies(null)
-            manager.flush()
-        } catch (t: Throwable) {
-            Log.w(TAG, "COOKIES clear failed: ${t.message}")
-            return "failed: ${t.message}"
-        }
-        Log.i(TAG, "COOKIES cleared files=$removed")
-        return if (removed > 0) "cleared" else "empty"
-    }
-
     private fun baseRequest(url: String, audioOnly: Boolean, playlist: Boolean = false): YoutubeDLRequest {
         val request = YoutubeDLRequest(url)
         // IPv4 only: on a phone without an IPv6 route, Python resolves an AAAA
@@ -511,7 +398,6 @@ class YtdlpBridge(private val context: Context) :
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
         request.addOption("--no-warnings")
-        cookiesForYtdlp()?.let { request.addOption("--cookies", it.absolutePath) }
         quickjs()?.let { request.addOption("--js-runtimes", "quickjs:$it") }
         if (audioOnly) {
             request.addOption("-f", AUDIO_SELECTOR)

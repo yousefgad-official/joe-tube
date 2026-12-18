@@ -274,9 +274,6 @@ class DownloadProvider extends ChangeNotifier {
 
   /// The notification's "pause all": stop spending data now, keep every byte
   /// already on disk so each task can resume where it stopped.
-  /// Refresh the cookie file yt-dlp reads from the in-app browser's session.
-  Future<String> syncCookies() => _services.ytdlp.syncCookies();
-
   Future<void> pauseAll() async {
     for (final DownloadTask task in active) {
       await pause(task.id);

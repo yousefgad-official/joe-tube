@@ -3,12 +3,15 @@ import 'package:joetube/core/utils/error_text.dart';
 
 /// Every failure message has to name the next step, not only the problem.
 void main() {
-  test('the bot check points at the sign-in door in Settings', () {
+  test('the bot check names what the user can actually do, with no account', () {
     final String message =
         ErrorText.friendly('ERROR: [youtube] x: Sign in to confirm you are not a bot.');
 
-    expect(message, contains('الإعدادات'));
-    expect(message, contains('جلسة يوتيوب'));
+    // There is no session in this app, so the message may not send anyone to a
+    // sign-in door that does not exist.
+    expect(message, contains('مالوش حساب'));
+    expect(message, contains('شبكة'));
+    expect(message, isNot(contains('جلسة يوتيوب')));
     expect(message, isNot(contains('PlatformException')));
   });
 

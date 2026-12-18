@@ -27,7 +27,6 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenLibrary,
     required this.onOpenPlayer,
     this.onOpenVideo,
-    this.onOpenSettings,
   });
 
   final VoidCallback onOpenDownloads;
@@ -37,8 +36,6 @@ class HomeScreen extends StatefulWidget {
   /// Opens a shelf item. The shell owns how a video is played.
   final ValueChanged<YtdlpVideo>? onOpenVideo;
 
-  /// The subscriptions tab needs the YouTube session, which lives in Settings.
-  final VoidCallback? onOpenSettings;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -187,15 +184,13 @@ class _HomeScreenState extends State<HomeScreen> {
               l10n.t('home.tabYoutube'),
               l10n.t('home.tabMusic'),
               l10n.t('home.tabMore'),
-              l10n.t('home.tabSubs'),
             ],
             selected: tab,
             onSelected: (int index) => unawaited(feed.loadHomeCategory(index)),
           ),
           if (tab == 0) ..._searchSurface(l10n, feed, theme)
           else if (tab == 1 || tab == 2) ..._feedSurface(l10n, feed, theme, allowThumbnails, audio: tab == 2)
-          else if (tab == 3) ..._moreSurface(l10n, theme)
-          else ..._subsSurface(l10n, theme),
+          else ..._moreSurface(l10n, theme),
         ],
       ),
     );
@@ -315,23 +310,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-    ];
-  }
-
-  /// Sub: there is no subscription list to show, and an empty list would be a
-  /// lie. It says what it needs - the YouTube session - and offers the door.
-  List<Widget> _subsSurface(AppLocalizations l10n, ThemeData theme) {
-    return <Widget>[
-      EmptyState(
-        icon: Icons.subscriptions_outlined,
-        title: l10n.t('home.subsTitle'),
-        body: l10n.t('home.subsBody'),
-        action: FilledButton.icon(
-          onPressed: widget.onOpenSettings,
-          icon: const Icon(Icons.settings_outlined),
-          label: Text(l10n.t('home.subsAction')),
-        ),
-      ),
     ];
   }
 

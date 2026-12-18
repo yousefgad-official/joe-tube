@@ -110,12 +110,8 @@ class AppServices {
           paths: this.paths,
           onCompleted: this.importService.registerDownload,
           ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false}) async {
-            // YouTube only lets a download through when the request carries the
-            // browser's session, so the cookie file is refreshed first.
-            final String host = Uri.tryParse(url)?.host ?? '';
-            if (isYoutubeHost(host)) {
-              await ytdlp.syncCookies();
-            }
+            // No account and no session: a download runs with what the site
+            // gives an anonymous visitor.
             final YtdlpDownloadResult result =
                 await ytdlp.download(url, directory, audioOnly: audioOnly, playlist: playlist);
             return YtdlpRunResult(

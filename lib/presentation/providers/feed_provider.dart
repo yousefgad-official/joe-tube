@@ -41,14 +41,13 @@ class FeedProvider extends ChangeNotifier {
   bool get isHome => _home;
 
   /// One query per top tab, in the reference app's order: Search, YouTube,
-  /// Music, More, Sub. A tab with no query is a real surface of its own (the
-  /// search field, the site grid, the subscriptions page), so it fetches
-  /// nothing instead of pretending to be a feed.
+  /// Music, More. A tab with no query is a real surface of its own (the search
+  /// field, the site grid), so it fetches nothing instead of pretending to be a
+  /// feed. There is no subscriptions tab: the app has no account at all.
   static const List<String> homeCategoryQueries = <String>[
     '',
     'تلاوة القرآن الكريم كامل يوتيوب',
     'تلاوة القرآن الكريم صوتيات',
-    '',
     '',
   ];
 
