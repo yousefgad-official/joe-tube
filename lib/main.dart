@@ -38,7 +38,13 @@ Future<void> main() async {
   }
 
   final AppServices services = AppServices();
-  await services.initialize();
+  try {
+    await services.initialize();
+  } catch (error, stack) {
+    // A slow cold start can leave the first database open unfinished; the app
+    // still has to reach its first frame instead of dying before runApp.
+    AppLogger.instance.error('Startup work failed: $error\n$stack');
+  }
 
   try {
     final Directory logs = await services.paths.logDirectory();

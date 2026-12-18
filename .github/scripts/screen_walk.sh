@@ -160,13 +160,17 @@ sleep 4
 shot 21_library_after_download
 
 say "download a direct link, so the player is proven without YouTube's bot wall"
+ensure_app
 go "التنزيلات"
-python3 .github/scripts/tap_text.py "https" || true
+# The link field sits in the same place on every phone this walk runs on: the
+# hint text is not tappable on its own, so the field's middle is used.
+adb shell input tap 232 116
 sleep 2
 adb shell input text "https://download.samplelib.com/mp4/sample-5s.mp4"
-sleep 2
+sleep 3
+shot 22_link_typed
 tap "افحص الرابط"
-sleep 14
+sleep 16
 shot 22_link_analyzed
 python3 .github/scripts/tap_text.py "720p" \
   || python3 .github/scripts/tap_text.py "480p" \

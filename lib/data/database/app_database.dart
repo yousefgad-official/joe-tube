@@ -150,7 +150,10 @@ class AppDatabase {
 class DatabaseOpenRetry {
   const DatabaseOpenRetry._();
 
-  static const int defaultAttempts = 6;
+  /// A cold start can have two Dart entry points opening the same file: one
+  /// runs the schema migration while the other waits. The budget is long enough
+  /// for the migration to finish on a slow phone.
+  static const int defaultAttempts = 10;
 
   static Future<T> run<T>(
     Future<T> Function() open, {
@@ -167,8 +170,8 @@ class DatabaseOpenRetry {
           rethrow;
         }
         AppLogger.instance.info('Database busy on open, retry $attempt');
-        final Duration wait =
-            backoff?.call(attempt) ?? Duration(milliseconds: 120 * attempt);
+        final int ms = (150 * attempt).clamp(150, 1500);
+        final Duration wait = backoff?.call(attempt) ?? Duration(milliseconds: ms);
         await Future<void>.delayed(wait);
       }
     }
