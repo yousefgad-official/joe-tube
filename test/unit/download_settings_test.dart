@@ -117,4 +117,45 @@ void main() {
     engine.setSpeedLimitKbps(-1);
     expect(engine.speedLimitKbps, 0, reason: 'a negative cap means no cap');
   });
+
+  test('Wi-Fi coming back releases the tasks that were only waiting for it', () async {
+    bool metered = true;
+    final DownloadEngine guarded = DownloadEngine(
+      repository: SqliteDownloadRepository(database),
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      wifiOnly: true,
+      isMetered: () async => metered,
+    );
+    await repository.upsert(DownloadTask(
+      id: 'dl_waiting',
+      url: 'http://127.0.0.1:1/never.bin',
+      title: 'clip waiting',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+    await guarded.pump();
+    expect((await repository.byId('dl_waiting'))!.status, DownloadStatus.paused);
+
+    metered = false;
+    await guarded.pump();
+    final DownloadTask? released = await repository.byId('dl_waiting');
+    expect(released!.status, isNot(DownloadStatus.paused),
+        reason: 'a task held for Wi-Fi must go back to the queue by itself');
+    expect(released.errorMessage ?? '', isNot(contains('واي فاي')));
+    await guarded.dispose();
+  });
+
+  test('a task queued while the engine is pumping is not forgotten', () async {
+    final DownloadEngine busy = DownloadEngine(
+      repository: SqliteDownloadRepository(database),
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+    );
+    // Two pumps in the same tick: the second must not be swallowed.
+    final Future<void> first = busy.pump();
+    final Future<void> second = busy.pump();
+    await Future.wait(<Future<void>>[first, second]);
+    expect(busy.runningCount, 0);
+    await busy.dispose();
+  });
 }

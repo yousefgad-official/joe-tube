@@ -92,6 +92,8 @@ class DownloadEngine {
   bool _wifiOnly;
   bool _downloadPlaylists = false;
   final Future<bool?> Function()? _isMetered;
+  bool _pumpAgain = false;
+  Timer? _wifiTimer;
 
   int get maxConcurrent => _maxConcurrent;
   int get speedLimitKbps => _speedLimitKbps;
@@ -138,48 +140,119 @@ class DownloadEngine {
 
   bool get wifiOnly => _wifiOnly;
 
+  /// How many downloads are running right now.
+  int get runningCount => _running.length;
+
+  static const String wifiHoldMessage = 'مستني شبكة واي فاي';
+  static const String wifiUnknownMessage = 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
+
   Future<void> pump() async {
-    if (_pumping || _disposed) {
+    if (_pumping) {
+      // A task queued while the loop is running must not be forgotten: the run
+      // that is already going round asks again before it stops.
+      _pumpAgain = true;
+      return;
+    }
+    if (_disposed) {
       return;
     }
     _pumping = true;
     try {
-      while (!_disposed && _running.length < _maxConcurrent) {
-        final DownloadTask? next = await _repository.nextQueued();
-        if (next == null) {
-          break;
-        }
-        if (_wifiOnly) {
-          final bool? metered = await _meteredNow();
-          if (metered != false) {
-            // Wi-Fi only is a promise about the user's data bill: hold the task,
-            // visibly, with the reason instead of spending their allowance. An
-            // unreadable connection is held too, and says so.
-            final DownloadTask held = next.copyWith(
-              status: DownloadStatus.paused,
-              errorMessage: metered == null
-                  ? 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي'
-                  : 'مستني شبكة واي فاي',
-              updatedAt: DateTime.now(),
-            );
-            await _repository.upsert(held);
-            onChanged?.call(held);
-            break;
-          }
-        }
-        final DownloadTask running = next.copyWith(
-          status: DownloadStatus.running,
-          updatedAt: DateTime.now(),
-          clearError: true,
-        );
-        await _repository.upsert(running);
-        _running[running.id] = running;
-        onChanged?.call(running);
-        unawaited(_execute(running));
-      }
+      do {
+        _pumpAgain = false;
+        await _pumpOnce();
+      } while (_pumpAgain && !_disposed);
     } finally {
       _pumping = false;
     }
+  }
+
+  Future<void> _pumpOnce() async {
+    if (_wifiOnly) {
+      final bool? metered = await _meteredNow();
+      if (metered != false) {
+        // Wi-Fi only is a promise about the user's data bill: hold the queue,
+        // visibly, with the reason instead of spending their allowance. An
+        // unreadable connection is held too, and says so.
+        await _holdForWifi(metered == null);
+        _scheduleWifiRecheck();
+        return;
+      }
+      await _releaseWifiHeld();
+      _cancelWifiRecheck();
+    }
+    while (!_disposed && _running.length < _maxConcurrent) {
+      final DownloadTask? next = await _repository.nextQueued();
+      if (next == null) {
+        break;
+      }
+      final DownloadTask running = next.copyWith(
+        status: DownloadStatus.running,
+        updatedAt: DateTime.now(),
+        clearError: true,
+      );
+      await _repository.upsert(running);
+      _running[running.id] = running;
+      onChanged?.call(running);
+      unawaited(_execute(running));
+    }
+  }
+
+  /// Marks every queued task as waiting for Wi-Fi, with the reason on the row.
+  Future<void> _holdForWifi(bool unknown) async {
+    final String message = unknown ? wifiUnknownMessage : wifiHoldMessage;
+    final List<DownloadTask> all = await _repository.all();
+    for (final DownloadTask task in all) {
+      if (task.status != DownloadStatus.queued) {
+        continue;
+      }
+      final DownloadTask held = task.copyWith(
+        status: DownloadStatus.paused,
+        errorMessage: message,
+        updatedAt: DateTime.now(),
+      );
+      await _repository.upsert(held);
+      onChanged?.call(held);
+    }
+  }
+
+  /// Puts the tasks that were only waiting for Wi-Fi back in the queue.
+  Future<void> _releaseWifiHeld() async {
+    final List<DownloadTask> all = await _repository.all();
+    for (final DownloadTask task in all) {
+      if (task.status != DownloadStatus.paused) {
+        continue;
+      }
+      final String? message = task.errorMessage;
+      if (message != wifiHoldMessage && message != wifiUnknownMessage) {
+        continue;
+      }
+      final DownloadTask queued = task.copyWith(
+        status: DownloadStatus.queued,
+        updatedAt: DateTime.now(),
+        clearError: true,
+      );
+      await _repository.upsert(queued);
+      onChanged?.call(queued);
+    }
+  }
+
+  /// Wi-Fi coming back is not an event this engine is told about, so it looks
+  /// again on a timer while anything is held.
+  void _scheduleWifiRecheck() {
+    _wifiTimer ??= Timer.periodic(const Duration(seconds: 20), (Timer timer) {
+      if (_disposed) {
+        timer.cancel();
+        _wifiTimer = null;
+        return;
+      }
+      unawaited(pump());
+    });
+  }
+
+  void _cancelWifiRecheck() {
+    _wifiTimer?.cancel();
+    _wifiTimer = null;
   }
 
   /// True when metered, false when free, null when it could not be read.
@@ -755,6 +828,7 @@ class DownloadEngine {
 
   Future<void> dispose() async {
     _disposed = true;
+    _cancelWifiRecheck();
     for (final String id in _running.keys) {
       _cancelRequests.add(id);
     }
