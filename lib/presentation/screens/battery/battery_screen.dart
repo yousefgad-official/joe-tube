@@ -116,12 +116,26 @@ class _BatteryScreenState extends State<BatteryScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
+                  // Title and button stack: side by side, the Arabic title was
+                  // squeezed into a column of single words on a narrow phone.
                   Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.cleaning_services_outlined),
-                      title: Text(l10n.t('battery.cleanCache')),
-                      subtitle: Text(l10n.t('battery.cleanCacheBody')),
-                      trailing: TextButton(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              const Icon(Icons.cleaning_services_outlined),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(l10n.t('battery.cleanCache'), style: theme.textTheme.titleSmall)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(l10n.t('battery.cleanCacheBody'), style: theme.textTheme.bodySmall),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: TextButton(
                         onPressed: () async {
                           final StorageProvider storage = context.read<StorageProvider>();
                           final int freed = await storage.cleanTemporary();
@@ -139,7 +153,10 @@ class _BatteryScreenState extends State<BatteryScreen> {
                             );
                           }
                         },
-                        child: Text(l10n.t('storage.cleanup')),
+                              child: Text(l10n.t('storage.cleanup')),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
