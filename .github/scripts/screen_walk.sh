@@ -70,9 +70,9 @@ tap() {
 # tried first in case the layout changes.
 nav_tap() {
   case "$1" in
-    "الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
-    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
-    "حسابي"|"الإعدادات") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
+    "التنزيل"|"الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
+    "تشغيل") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
+    "الإعدادات"|"حسابي") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
     *) return 1 ;;
   esac
   sleep 3
@@ -80,7 +80,7 @@ nav_tap() {
 
 # Reaches a screen that now lives in Settings -> Tools.
 open_tool() {
-  nav_tap "حسابي"
+  nav_tap "الإعدادات"
   sleep 3
   for i in $(seq 1 8); do adb shell input swipe "$NAV_X_FILES" $((SCREEN_H * 80 / 100)) "$NAV_X_FILES" $((SCREEN_H * 25 / 100)) 250; sleep 1; done
   sleep 2
@@ -119,7 +119,7 @@ for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:الت�
   shot "$name"
   adb shell input keyevent KEYCODE_BACK
   sleep 2
-  nav_tap "الرئيسية"
+  nav_tap "التنزيل"
 done
 
 # The vault asks for the phone's lock, and this device has none: it opens.
@@ -129,7 +129,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 
 say "browser from a home site tile"
-nav_tap "الرئيسية"
+nav_tap "التنزيل"
 sleep 2
 tap "YouTube"
 sleep 8
@@ -138,7 +138,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 
 say "settings"
-nav_tap "حسابي"
+nav_tap "الإعدادات"
 shot 08_settings
 # The session row and the update row live below the fold: scroll once so the
 # evidence covers them, not only the top of the screen.
@@ -176,11 +176,11 @@ python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600
   || echo "MISS quick download"
 sleep 8
 shot 16_download_started
-nav_tap "ملفاتي"
+open_tool "التنزيلات"
 sleep 6
 shot 17_downloads_active
 for i in $(seq 1 8); do sleep 15; done
-nav_tap "ملفاتي"
+open_tool "التنزيلات"
 sleep 5
 shot 18_downloads_after_wait
 # Open the first row of the list: that is the item that was just downloaded.
@@ -205,7 +205,7 @@ shot 22_player_from_link
 adb shell input keyevent KEYCODE_BACK
 sleep 5
 shot 23_mini_player_after_play
-nav_tap "الرئيسية"
+nav_tap "التنزيل"
 sleep 3
 shot 24_home_with_mini_player
 
@@ -278,7 +278,7 @@ adb shell cmd statusbar collapse || true
 sleep 2
 
 say "the YouTube sign-in door the failure message names"
-nav_tap "حسابي"
+nav_tap "الإعدادات"
 sleep 3
 for i in $(seq 1 6); do adb shell input swipe 540 1400 540 400 300; sleep 1; done
 sleep 2
@@ -287,7 +287,7 @@ sleep 8
 shot 30_youtube_login
 adb shell input keyevent KEYCODE_BACK
 sleep 3
-nav_tap "الرئيسية"
+nav_tap "التنزيل"
 sleep 3
 shot 31_home_light
 say "logcat"

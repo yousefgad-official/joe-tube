@@ -53,16 +53,16 @@ tap() { python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"; sleep 3; }
 # Three bar items, no drawer: Home (right), My Files (middle), Me (left).
 nav_tap() {
   case "$1" in
-    "الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
-    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
-    "حسابي"|"الإعدادات") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
+    "التنزيل"|"الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
+    "تشغيل") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
+    "الإعدادات"|"حسابي") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
     *) return 1 ;;
   esac
   sleep 3
 }
 
 open_tool() {
-  nav_tap "حسابي"
+  nav_tap "الإعدادات"
   sleep 3
   for i in $(seq 1 8); do adb shell input swipe "$NAV_X_FILES" $((SCREEN_H * 80 / 100)) "$NAV_X_FILES" $((SCREEN_H * 25 / 100)) 250; sleep 1; done
   sleep 2
@@ -110,7 +110,7 @@ python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600
   || python3 .github/scripts/tap_text.py "تنزيل الصوت" --exact --min-y 380 --max-y 600 \
   || echo "MISS quick download"
 sleep 10
-nav_tap "ملفاتي"
+open_tool "التنزيلات"
 sleep 5
 shot 02_before_downloads
 for i in $(seq 1 10); do
@@ -123,7 +123,7 @@ sleep 4
 shot 03_before_downloads_done
 
 say "ask the app for an update"
-nav_tap "حسابي"
+nav_tap "الإعدادات"
 sleep 4
 for i in $(seq 1 6); do adb shell input swipe "$NAV_X_FILES" $((SCREEN_H * 80 / 100)) "$NAV_X_FILES" $((SCREEN_H * 28 / 100)) 300; sleep 1; done
 sleep 2
@@ -155,7 +155,7 @@ ensure_app
 sleep 10
 
 say "the data has to still be there"
-nav_tap "ملفاتي"
+open_tool "التنزيلات"
 sleep 6
 shot 08_after_downloads
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1

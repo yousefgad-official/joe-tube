@@ -43,17 +43,48 @@ class _Destination {
   final IconData selectedIcon;
 }
 
-/// Three items, the way the reference app's bar is built: the search-first
-/// download surface, the player, and settings. Everything else is one tap
-/// inside Settings rather than a fourth bar item.
+/// Three items, in the order the reference build uses: Download (the
+/// search-first surface, with the magnifier), Play, then Settings (gear).
+/// My Files is not a bar item in that build; it is one tap from the header, so
+/// nothing the app could do before became unreachable.
 const List<_Destination> _destinations = <_Destination>[
-  _Destination(labelKey: 'nav.home', icon: Icons.home_outlined, selectedIcon: Icons.home),
-  _Destination(labelKey: 'nav.myFiles', icon: Icons.download_outlined, selectedIcon: Icons.download),
-  _Destination(labelKey: 'nav.account', icon: Icons.person_outline, selectedIcon: Icons.person),
+  _Destination(labelKey: 'nav.download', icon: Icons.search_outlined, selectedIcon: Icons.search),
+  _Destination(labelKey: 'nav.play', icon: Icons.play_circle_outline, selectedIcon: Icons.play_circle_fill),
+  _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
 ];
 
-const int _downloadsIndex = 1;
+const int _playIndex = 1;
 const int _settingsIndex = 2;
+
+/// The Play item with nothing playing. It says what to do instead of showing a
+/// dead surface, and keeps the tab honest about its state.
+class _NothingPlaying extends StatelessWidget {
+  const _NothingPlaying();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.play_circle_outline, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            const SizedBox(height: 12),
+            Text(l10n.t('player.nothingPlaying'), style: Theme.of(context).textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            Text(
+              l10n.t('player.nothingPlayingBody'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Shell with a rail on wide windows and a three-item bar on phones.
 class AppShell extends StatefulWidget {
@@ -119,8 +150,12 @@ class _AppShellState extends State<AppShell> {
 
   Widget _screen(int index) {
     switch (index) {
-      case _downloadsIndex:
-        return const DownloadsScreen();
+      case _playIndex:
+        // The middle item is the player, not a list: it shows whatever is
+        // playing, and says so plainly when nothing is.
+        return context.watch<PlayerProvider>().current == null
+            ? const _NothingPlaying()
+            : const NowPlayingScreen();
       case _settingsIndex:
         return SettingsScreen(onOpenScreen: _pushScreen);
       default:
@@ -155,11 +190,11 @@ class _AppShellState extends State<AppShell> {
       case ExtraScreen.reels:
         page = ReelsScreen(onOpenVideo: _openVideo);
       case ExtraScreen.explore:
-        page = ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: _openNowPlaying);
+        page = ExploreScreen(onOpenDownloads: () => _pushScreen(ExtraScreen.myFiles), onOpenPlayer: _openNowPlaying);
       case ExtraScreen.audioCenter:
         page = AudioCenterScreen(onOpenPlayer: _openNowPlaying);
       case ExtraScreen.library:
-        page = LibraryScreen(onOpenPlayer: _openNowPlaying, onOpenDownloads: () => _go(_downloadsIndex));
+        page = LibraryScreen(onOpenPlayer: _openNowPlaying, onOpenDownloads: () => _pushScreen(ExtraScreen.myFiles));
       case ExtraScreen.playlists:
         page = PlaylistsScreen(onOpenPlayer: _openNowPlaying);
       case ExtraScreen.history:
@@ -199,7 +234,7 @@ class _AppShellState extends State<AppShell> {
       if (task != null && task.isNotEmpty && mounted) {
         context.read<DownloadProvider>().focusTask(task);
       }
-      _go(_downloadsIndex);
+      unawaited(_pushScreen(ExtraScreen.myFiles));
       return;
     }
     _openVideo(

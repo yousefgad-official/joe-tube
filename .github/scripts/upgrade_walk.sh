@@ -70,16 +70,16 @@ screen_text() {
 
 nav_tap() {
   case "$1" in
-    "الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
-    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
-    "حسابي"|"الإعدادات") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
+    "التنزيل"|"الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
+    "تشغيل") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
+    "الإعدادات"|"حسابي") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
     *) return 1 ;;
   esac
   sleep 3
 }
 
 open_tool() {
-  nav_tap "حسابي"
+  nav_tap "الإعدادات"
   sleep 3
   for i in $(seq 1 8); do
     adb shell input swipe "$NAV_X_FILES" $((SCREEN_H * 80 / 100)) "$NAV_X_FILES" $((SCREEN_H * 25 / 100)) 250
@@ -136,7 +136,10 @@ python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600
   || python3 .github/scripts/tap_text.py "تنزيل الصوت" --exact --min-y 380 --max-y 600 \
   || echo "MISS quick download"
 sleep 12
-nav_tap "ملفاتي"
+# The search surface is a pushed page: go back to the bar before using it.
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+open_tool "التنزيلات"
 sleep 6
 shot 03_source_downloads
 
@@ -158,7 +161,9 @@ BEFORE_ROWS=$(screen_text | grep -o 'text="[^"]*"' | grep -icE "quran|قرآن|m
 note "rows naming the downloaded file before the update: $BEFORE_ROWS"
 
 say "a setting the user changed has to survive"
-nav_tap "حسابي"
+adb shell input keyevent KEYCODE_BACK
+sleep 3
+nav_tap "الإعدادات"
 sleep 5
 shot 05_source_settings
 # Dark theme is the setting this walk flips: it is one tap, it is stored, and it
@@ -180,7 +185,7 @@ shot 07_after_launch
 if screen_text | grep -q "الرئيسية"; then pass "the new three-item bar is on screen after the update"; else fail "the new bar is not on screen after the update"; fi
 
 say "the same data has to be there"
-nav_tap "ملفاتي"
+open_tool "التنزيلات"
 sleep 6
 shot 08_after_downloads
 AFTER_ROWS=$(screen_text | grep -o 'text="[^"]*"' | grep -icE "quran|قرآن|mp3|m4a|mp4" || true)
@@ -212,7 +217,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 3
 
 say "the setting is still dark"
-nav_tap "حسابي"
+nav_tap "الإعدادات"
 sleep 5
 shot 12_after_settings
 
