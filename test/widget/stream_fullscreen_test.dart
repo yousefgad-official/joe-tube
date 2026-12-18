@@ -57,5 +57,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(AppBar), findsOneWidget);
+
+    // The screen probes the network while it fails, and that probe has a
+    // timeout timer; let it run out so the test ends with nothing pending.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 }
