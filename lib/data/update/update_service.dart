@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/constants/app_constants.dart';
+
 /// One published release of the app.
 class AppRelease {
   const AppRelease({
@@ -54,7 +56,8 @@ class UpdateService {
 
   /// The newest published release, or an error. Never throws: a failed check is
   /// not allowed to break the screen that asked for it.
-  Future<UpdateCheck> check({required String currentVersion}) async {
+  Future<UpdateCheck> check({String? currentVersion}) async {
+    final String running = currentVersion ?? AppConstants.version;
     final HttpClient client = _clientFactory();
     try {
       final HttpClientRequest request =
@@ -70,7 +73,7 @@ class UpdateService {
       if (release == null) {
         return const UpdateCheck(error: 'no apk in the release');
       }
-      if (!isNewer(currentVersion, release.version)) {
+      if (!isNewer(running, release.version)) {
         return const UpdateCheck();
       }
       return UpdateCheck(release: release);

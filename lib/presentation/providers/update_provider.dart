@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../app_services.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/utils/logger.dart';
 import '../../data/platform/app_installer.dart';
 import '../../data/update/update_service.dart';
@@ -60,7 +59,7 @@ class UpdateProvider extends ChangeNotifier {
     if (manual) {
       notifyListeners();
     }
-    final UpdateCheck result = await _service.check(currentVersion: AppConstants.version);
+    final UpdateCheck result = await _service.check();
     try {
       final settings = await _services.settingsRepository.load();
       await _services.settingsRepository.save(

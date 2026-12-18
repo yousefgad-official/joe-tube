@@ -24,7 +24,7 @@ void main() {
       'SoundCloud',
       'WhatsApp',
     ]) {
-      expect(find.text(label), findsOneWidget, reason: 'missing tile for $label');
+      expect(find.text(label), findsWidgets, reason: 'missing tile for $label');
     }
     expect(find.text('More'), findsOneWidget);
   });

@@ -456,9 +456,7 @@ class _UpdateTile extends StatelessWidget {
     }
     switch (updates.stage) {
       case UpdateStage.upToDate:
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.n('update.upToDate', <String, Object>{'version': AppConstants.version}))),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.upToDate'))));
         return;
       case UpdateStage.failed:
         messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.failed'))));
@@ -517,12 +515,12 @@ class _UpdateTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final UpdateProvider updates = context.watch<UpdateProvider>();
-    String subtitle = AppConstants.version;
+    String subtitle = l10n.t('update.check');
     switch (updates.stage) {
       case UpdateStage.checking:
         subtitle = l10n.t('update.checking');
       case UpdateStage.upToDate:
-        subtitle = l10n.n('update.upToDate', <String, Object>{'version': AppConstants.version});
+        subtitle = l10n.t('update.upToDate');
       case UpdateStage.available:
         subtitle = l10n.n('update.available', <String, Object>{'version': updates.release?.version ?? ''});
       case UpdateStage.downloading:
