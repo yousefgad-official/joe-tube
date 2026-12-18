@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/app.dart';
 import 'package:joetube/app_services.dart';
@@ -12,6 +13,7 @@ import 'package:joetube/presentation/providers/download_provider.dart';
 import 'package:joetube/presentation/providers/library_provider.dart';
 import 'package:joetube/presentation/providers/settings_provider.dart';
 import 'package:joetube/presentation/screens/settings/settings_screen.dart';
+import 'package:joetube/presentation/screens/vault/vault_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -82,6 +84,67 @@ void main() {
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.byType(Drawer), findsNothing);
     expect(find.byType(NavigationDestination), findsNWidgets(3));
+
+    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
+  });
+
+  testWidgets('every screen that left the bar is reachable from Settings -> Tools',
+      (WidgetTester tester) async {
+    await boot(tester);
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The list is long, so it is scrolled the way a person would.
+    final Finder list = find.byType(Scrollable).first;
+    for (int i = 0; i < 6; i++) {
+      await tester.drag(list, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    for (final String label in <String>[
+      'المكتبة',
+      'التنزيلات',
+      'بحث',
+      'ريلز',
+      'استكشف',
+      'مركز الصوت',
+      'قوائم التشغيل',
+      'السجل',
+      'المفضلة',
+      'التخزين',
+      'الخزنة',
+      'البطارية',
+      'المنظف',
+    ]) {
+      expect(find.text(label), findsWidgets, reason: '$label must be reachable');
+    }
+
+    await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
+  });
+
+  testWidgets('the vault does not open when the phone lock says no', (WidgetTester tester) async {
+    const MethodChannel lock = MethodChannel('joetube/lock');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(lock, (MethodCall call) async {
+      // A phone with a lock that the user fails to confirm.
+      return call.method == 'available' ? true : false;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(lock, null));
+
+    await boot(tester);
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final Finder list = find.byType(Scrollable).first;
+    for (int i = 0; i < 6; i++) {
+      await tester.drag(list, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('الخزنة').last);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(VaultScreen), findsNothing);
 
     await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
   });
