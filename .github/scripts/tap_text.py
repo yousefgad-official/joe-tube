@@ -23,7 +23,8 @@ def dump() -> str:
     return adb("shell", "cat", "/sdcard/ui.xml")
 
 
-def find(xml: str, label: str, index: int = 0):
+def find(xml: str, label: str, index: int = 0, exact: bool = False,
+         min_y: int = 0, max_y: int = 100000):
     matches = []
     try:
         root = ET.fromstring(xml)
@@ -32,13 +33,18 @@ def find(xml: str, label: str, index: int = 0):
     for node in root.iter("node"):
         text = node.get("text", "")
         desc = node.get("content-desc", "")
-        if label == text or label == desc or label in text or label in desc:
+        if exact:
+            hit = label == text or label == desc
+        else:
+            hit = label == text or label == desc or label in text or label in desc
+        if hit:
             bounds = node.get("bounds", "")
             m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
             if m:
                 x = (int(m.group(1)) + int(m.group(3))) // 2
                 y = (int(m.group(2)) + int(m.group(4))) // 2
-                matches.append((x, y))
+                if min_y <= y <= max_y:
+                    matches.append((x, y))
     if len(matches) <= index:
         return None
     return matches[index]
@@ -46,17 +52,24 @@ def find(xml: str, label: str, index: int = 0):
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("usage: tap_text.py <text> [--index N] [--dump-only]")
+        print("usage: tap_text.py <text> [--index N] [--exact] [--min-y N] [--max-y N] [--dump-only]")
         return 2
     label = sys.argv[1]
     index = 0
     if "--index" in sys.argv:
         index = int(sys.argv[sys.argv.index("--index") + 1])
+    exact = "--exact" in sys.argv
+    min_y = 0
+    max_y = 100000
+    if "--min-y" in sys.argv:
+        min_y = int(sys.argv[sys.argv.index("--min-y") + 1])
+    if "--max-y" in sys.argv:
+        max_y = int(sys.argv[sys.argv.index("--max-y") + 1])
     xml = dump()
     if "--dump-only" in sys.argv:
         print(xml)
         return 0
-    point = find(xml, label, index)
+    point = find(xml, label, index, exact, min_y, max_y)
     if point is None:
         print(f"NOT FOUND: {label}")
         print(xml[:4000])

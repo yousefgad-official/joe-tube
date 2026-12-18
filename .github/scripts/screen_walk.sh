@@ -126,35 +126,38 @@ adb shell input keyevent KEYCODE_ENTER
 sleep 15
 shot 10_search_results
 
-say "download one track for real, then prove the player and the mini player"
+say "download one item for real, then prove the player and the mini player"
 go "بحث"
 tap "ابحث"
+for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL > /dev/null 2>&1; done
 adb shell input text "quran"
 adb shell input keyevent KEYCODE_ENTER
-sleep 18
+sleep 20
 shot 15_search_before_download
-tap "تنزيل الصوت"
-if [ ! -f "$OUT/16_download_started.png" ]; then :; fi
-sleep 4
+# The row's download button carries the plain "تنزيل" tooltip, and the bottom bar
+# has "التنزيلات", so match the exact label inside the list area only.
+python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600 \
+  || python3 .github/scripts/tap_text.py "تنزيل الصوت" --exact --min-y 380 --max-y 600 \
+  || echo "MISS quick download"
+sleep 8
 shot 16_download_started
 go "التنزيلات"
 sleep 6
 shot 17_downloads_active
-# give the download time to land, then look at the library and open the player
-for i in $(seq 1 8); do
-  sleep 15
-done
+for i in $(seq 1 8); do sleep 15; done
 go "التنزيلات"
+sleep 5
 shot 18_downloads_after_wait
+# Open the first row of the list: that is the item that was just downloaded.
+adb shell input tap 160 430
+sleep 8
+shot 19_player_from_downloads
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+shot 20_mini_player
 go "المكتبة"
 sleep 4
-shot 19_library_after_download
-adb shell input tap 160 250
-sleep 6
-shot 20_now_playing
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-shot 21_mini_player
+shot 21_library_after_download
 
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
