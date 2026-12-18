@@ -95,7 +95,7 @@ void main() {
           File('android/app/src/main/kotlin/com/joetube/app/YtdlpBridge.kt').readAsStringSync();
       expect(
         bridge,
-        contains('newFixedThreadPool(${AppConstants.nativeDownloadConcurrency})'),
+        contains('DEFAULT_DOWNLOAD_THREADS = ${AppConstants.nativeDownloadConcurrency}'),
         reason: 'the download pool size must match the constant the app documents',
       );
       expect(bridge, contains('private val downloadPool'));

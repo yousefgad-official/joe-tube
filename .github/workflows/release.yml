@@ -1,0 +1,68 @@
+name: Release
+
+# A published tag is the only thing that creates a release. The app updates
+# itself from the newest release, so the release must carry the APK *and* its
+# sha256 file: without the checksum the app refuses to install the update.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the tag's APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the build of this commit
+        id: build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA="${{ github.sha }}"
+          for i in $(seq 1 60); do
+            RUN=$(curl -s -H "Authorization: token $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runs?head_sha=$SHA&per_page=20" \
+              | jq -r '[.workflow_runs[] | select(.name|test("Build";"i"))][0] | "\(.id) \(.status) \(.conclusion)"')
+            set -- $RUN
+            if [ "$2" = "completed" ]; then
+              if [ "$3" != "success" ]; then echo "the build for $SHA failed"; exit 1; fi
+              echo "run=$1" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "build not finished yet ($i): $RUN"
+            sleep 20
+          done
+          echo "no successful build for $SHA"; exit 1
+      - name: Download the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          AID=$(curl -s -H "Authorization: token $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ steps.build.outputs.run }}/artifacts" \
+            | jq -r '.artifacts[] | select(.name|test("apk";"i")) | .id' | head -1)
+          [ -n "$AID" ] || { echo "no APK artifact"; exit 1; }
+          curl -sL -H "Authorization: token $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o apk.zip
+          mkdir -p dist && unzip -q -o apk.zip -d dist
+          APK=$(find dist -name '*.apk' | head -1)
+          [ -n "$APK" ] || { echo "no apk in the artifact"; exit 1; }
+          VERSION="${GITHUB_REF_NAME#v}"
+          cp "$APK" "dist/JoeTube-${VERSION}-signed.apk"
+          sha256sum "dist/JoeTube-${VERSION}-signed.apk" | sed "s|dist/||" > "dist/JoeTube-${VERSION}-signed.apk.sha256"
+          cat "dist/JoeTube-${VERSION}-signed.apk.sha256"
+          ls -l dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "${{ github.repository }}" \
+            --title "JOE TUBE v$VERSION" \
+            --notes "JOE TUBE v$VERSION — signed release build from ${{ github.sha }}." \
+            "dist/JoeTube-${VERSION}-signed.apk" \
+            "dist/JoeTube-${VERSION}-signed.apk.sha256"
