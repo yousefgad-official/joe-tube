@@ -69,29 +69,15 @@ class AppDatabase {
   static const int _openAttempts = 6;
 
   Future<Database> _open() async {
-    Object? lastError;
-    for (int attempt = 1; attempt <= _openAttempts; attempt++) {
-      try {
-        return await _openOnce();
-      } catch (error) {
-        lastError = error;
-        if (!_isBusy(error) || attempt == _openAttempts) {
-          break;
-        }
-        AppLogger.instance.info('Database busy on open, retry $attempt');
-        await Future<void>.delayed(Duration(milliseconds: 120 * attempt));
-      }
+    try {
+      return await DatabaseOpenRetry.run<Database>(_openOnce, attempts: _openAttempts);
+    } catch (error) {
+      AppLogger.instance.error('Could not open the database', error);
+      throw app_error.DatabaseException(
+        'Could not open the local database',
+        details: '$error',
+      );
     }
-    AppLogger.instance.error('Could not open the database', lastError ?? 'unknown');
-    throw app_error.DatabaseException(
-      'Could not open the local database',
-      details: '$lastError',
-    );
-  }
-
-  static bool _isBusy(Object error) {
-    final String text = error.toString().toLowerCase();
-    return text.contains('busy') || text.contains('locked');
   }
 
   Future<Database> _openOnce() async {
@@ -153,5 +139,44 @@ class AppDatabase {
   /// Used by tests and by restore flows that swap the connection.
   void overrideConnection(Database db) {
     _db = db;
+  }
+}
+
+/// Retries an open while the file reports itself locked.
+///
+/// sqflite answers a second open of the same file during a cold start with
+/// SQLITE_BUSY; the first frame can ask for the database before the schema work
+/// has finished, so the open waits and tries again instead of failing the app.
+class DatabaseOpenRetry {
+  const DatabaseOpenRetry._();
+
+  static const int defaultAttempts = 6;
+
+  static Future<T> run<T>(
+    Future<T> Function() open, {
+    int attempts = defaultAttempts,
+    Duration Function(int attempt)? backoff,
+  }) async {
+    Object? lastError;
+    for (int attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        return await open();
+      } catch (error) {
+        lastError = error;
+        if (!isBusy(error) || attempt == attempts) {
+          rethrow;
+        }
+        AppLogger.instance.info('Database busy on open, retry $attempt');
+        final Duration wait =
+            backoff?.call(attempt) ?? Duration(milliseconds: 120 * attempt);
+        await Future<void>.delayed(wait);
+      }
+    }
+    throw lastError ?? StateError('database open failed');
+  }
+
+  static bool isBusy(Object error) {
+    final String text = error.toString().toLowerCase();
+    return text.contains('busy') || text.contains('locked');
   }
 }

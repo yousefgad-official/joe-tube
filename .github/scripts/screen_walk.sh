@@ -159,6 +159,32 @@ go "المكتبة"
 sleep 4
 shot 21_library_after_download
 
+say "download a direct link, so the player is proven without YouTube's bot wall"
+go "التنزيلات"
+python3 .github/scripts/tap_text.py "https" || true
+sleep 2
+adb shell input text "https://download.samplelib.com/mp4/sample-5s.mp4"
+sleep 2
+tap "افحص الرابط"
+sleep 14
+shot 22_link_analyzed
+python3 .github/scripts/tap_text.py "720p" \
+  || python3 .github/scripts/tap_text.py "480p" \
+  || python3 .github/scripts/tap_text.py "360p" \
+  || echo "MISS quality card"
+sleep 10
+shot 23_link_download_started
+for i in $(seq 1 4); do sleep 15; done
+go "التنزيلات"
+sleep 5
+shot 24_link_download_done
+adb shell input tap 160 430
+sleep 8
+shot 25_player_from_direct_link
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+shot 26_mini_player_after_play
+
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -40 || true
