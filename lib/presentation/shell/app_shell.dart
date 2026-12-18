@@ -47,13 +47,12 @@ class _Destination {
 /// download surface, the player, and settings. Everything else is one tap
 /// inside Settings rather than a fourth bar item.
 const List<_Destination> _destinations = <_Destination>[
-  _Destination(labelKey: 'nav.downloads', icon: Icons.search, selectedIcon: Icons.search),
-  _Destination(labelKey: 'nav.play', icon: Icons.smart_display_outlined, selectedIcon: Icons.smart_display),
-  _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
+  _Destination(labelKey: 'nav.home', icon: Icons.home_outlined, selectedIcon: Icons.home),
+  _Destination(labelKey: 'nav.myFiles', icon: Icons.download_outlined, selectedIcon: Icons.download),
+  _Destination(labelKey: 'nav.account', icon: Icons.person_outline, selectedIcon: Icons.person),
 ];
 
-const int _downloadsIndex = 0;
-const int _playIndex = 1;
+const int _downloadsIndex = 1;
 const int _settingsIndex = 2;
 
 /// Shell with a rail on wide windows and a three-item bar on phones.
@@ -120,8 +119,8 @@ class _AppShellState extends State<AppShell> {
 
   Widget _screen(int index) {
     switch (index) {
-      case _playIndex:
-        return const NowPlayingScreen();
+      case _downloadsIndex:
+        return const DownloadsScreen();
       case _settingsIndex:
         return SettingsScreen(onOpenScreen: _pushScreen);
       default:
@@ -329,13 +328,10 @@ class _AppShellState extends State<AppShell> {
     }
 
     return Scaffold(
-      // The player brings its own bar; two of them stacked is 112dp of chrome.
-      appBar: _index == _playIndex
-          ? null
-          : AppBar(
-              title: Text(_title(_index, l10n)),
-              actions: _actions(context),
-            ),
+      appBar: AppBar(
+        title: Text(_title(_index, l10n)),
+        actions: _actions(context),
+      ),
       body: body,
       bottomNavigationBar: NavigationBar(
         // The reference bar is 56dp; Material's default is 80.

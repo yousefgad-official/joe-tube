@@ -206,13 +206,55 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
         ),
         // My Files, the way the reference app splits it: everything that was
         // downloaded, then the music, then the video.
-        TabBar(
-          controller: _tabController,
-          tabs: <Widget>[
-            Tab(text: '${l10n.t('downloads.title')} (${downloads.tasks.length})'),
-            Tab(text: '${l10n.t('downloads.music')} (${downloads.tasks.where((DownloadTask t) => t.isAudioOnly).length})'),
-            Tab(text: '${l10n.t('downloads.videos')} (${downloads.tasks.where((DownloadTask t) => !t.isAudioOnly).length})'),
-          ],
+        // The reference library: three plain labels, the active one bold with a
+        // short accent underline, no counters.
+        AnimatedBuilder(
+          animation: _tabController,
+          builder: (BuildContext context, Widget? _) => Row(
+            children: <Widget>[
+              for (int i = 0; i < 3; i++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => _tabController.animateTo(i),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      alignment: Alignment.center,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            <String>[
+                              l10n.t('downloads.tabDownload'),
+                              l10n.t('downloads.music'),
+                              l10n.t('downloads.videos'),
+                            ][i],
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 14,
+                              fontWeight: _tabController.index == i
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: _tabController.index == i
+                                  ? theme.colorScheme.onSurface
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            height: 3,
+                            width: _tabController.index == i ? 18 : 0,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         Expanded(
           child: TabBarView(
