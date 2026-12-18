@@ -167,7 +167,16 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
-    private fun notificationId(taskId: String): Int = 5000 + (taskId.hashCode() and 0xFFFF)
+    /**
+     * Stable ids handed out in order. Hashing the task id could give two tasks
+     * the same notification, and one download would overwrite the other.
+     */
+    private val idByTask = HashMap<String, Int>()
+    private var nextNotificationId = 5000
+
+    private fun notificationId(taskId: String): Int {
+        return idByTask.getOrPut(taskId) { nextNotificationId++ }
+    }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {

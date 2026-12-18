@@ -245,15 +245,21 @@ class PlayerProvider extends ChangeNotifier {
     if (controller == null || !controller.value.isInitialized) {
       return;
     }
+    final Duration previousSecond = Duration(seconds: _position.inSeconds);
     _position = controller.value.position;
     _duration = controller.value.duration;
     _playing = controller.value.isPlaying;
+    // The controller ticks many times a second; the screen only needs a new
+    // frame when the clock does, or the whole player rebuilds for nothing.
+    final bool secondChanged = Duration(seconds: _position.inSeconds) != previousSecond;
     if (_duration.inMilliseconds > 0 &&
         _position.inMilliseconds >= _duration.inMilliseconds - 300 &&
         !_completedHandled) {
       _handleCompletion();
     }
-    notifyListeners();
+    if (secondChanged || !_playing) {
+      notifyListeners();
+    }
   }
 
   void _startTicker() {

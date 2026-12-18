@@ -44,6 +44,8 @@ class _BatteryScreenState extends State<BatteryScreen> {
     final BatteryState? state = _state;
     final bool healthy = state?.healthy ?? false;
     final Color background = healthy ? const Color(0xFF1E9E63) : theme.colorScheme.surface;
+    final Color onBackground =
+        background.computeLuminance() > 0.5 ? Colors.black87 : Colors.white;
 
     return Scaffold(
       backgroundColor: background,
@@ -58,6 +60,8 @@ class _BatteryScreenState extends State<BatteryScreen> {
           ),
         ],
       ),
+      // The background follows the battery's state and can be light, so the
+      // text colour is derived from it instead of being white everywhere.
       body: SafeArea(
         child: state == null
             ? Center(
@@ -66,7 +70,7 @@ class _BatteryScreenState extends State<BatteryScreen> {
                   child: Text(
                     l10n.t('battery.unavailable'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: onBackground),
                   ),
                 ),
               )
@@ -78,7 +82,7 @@ class _BatteryScreenState extends State<BatteryScreen> {
                       children: <Widget>[
                         CircleAvatar(
                           radius: 28,
-                          backgroundColor: Colors.white,
+                          backgroundColor: onBackground,
                           child: Icon(
                             healthy ? Icons.check : Icons.battery_alert,
                             color: background,
@@ -87,7 +91,7 @@ class _BatteryScreenState extends State<BatteryScreen> {
                         const SizedBox(height: 8),
                         Text(
                           l10n.t(healthy ? 'battery.good' : 'battery.needsCare'),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: onBackground, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -163,7 +167,7 @@ class _BatteryScreenState extends State<BatteryScreen> {
                   const SizedBox(height: 12),
                   Text(
                     l10n.t('battery.honestNote'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.5),
+                    style: TextStyle(color: onBackground.withValues(alpha: 0.8), fontSize: 12, height: 1.5),
                   ),
                 ],
               ),

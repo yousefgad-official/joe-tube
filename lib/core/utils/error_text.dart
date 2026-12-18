@@ -30,7 +30,9 @@ class ErrorText {
     if (raw.contains('network is unreachable') || raw.contains('errno 101')) {
       return 'الشبكة مش متاحة دلوقتي. اتأكد من الاتصال وجرّب تاني.';
     }
-    if (raw.contains('sign in to confirm') || raw.contains('bot')) {
+    // Only the real phrase: "bot" alone also matches words like "both" and
+    // "robot", which would tell people to sign in for no reason.
+    if (raw.contains('sign in to confirm') || raw.contains('not a bot')) {
       return 'يوتيوب طلب تسجيل دخول قبل التنزيل. افتح يوتيوب من المتصفح اللي جوّه التطبيق وسجّل دخول مرة واحدة، وبعدها التنزيل هيشتغل عادي.';
     }
     if (raw.contains('empty media response') ||
