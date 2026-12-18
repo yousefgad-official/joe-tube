@@ -77,32 +77,16 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    // The link that started the app is pulled once the shell exists: the native
+    // side holds it until this call, so a slow cold start cannot lose it.
+    _linkChannel.invokeMethod<String>('consume').then((String? link) {
+      if (link != null && link.isNotEmpty) {
+        _handleLink(link);
+      }
+    }).catchError((Object _) => null);
     _linkChannel.setMethodCallHandler((MethodCall call) async {
       if (call.method == 'open' && call.arguments is String) {
-        final String url = call.arguments as String;
-        // A notification tap asks for a screen, not for a video.
-        if (url.startsWith('joetube://downloads')) {
-          _go(_downloadsIndex);
-          return;
-        }
-        if (url.isNotEmpty && mounted) {
-          _openVideo(
-            YtdlpVideo(
-              id: '',
-              title: url,
-              uploader: '',
-              durationSeconds: 0,
-              thumbnail: '',
-              webpageUrl: url,
-              streamUrl: '',
-              ext: 'mp4',
-              filesize: 0,
-              ageLimit: 0,
-              isLive: false,
-              description: '',
-            ),
-          );
-        }
+        _handleLink(call.arguments as String);
       }
     });
     // Applies the stored playback speed / auto-next preference and reloads
@@ -171,6 +155,34 @@ class _AppShellState extends State<AppShell> {
 
   /// The now-playing screen replaces the old player tab, which rendered a
   /// WebView. One player surface, and it is the app's own.
+  /// A link arrives either as a video or as a route the app asked for itself
+  /// (a notification tap asks for the downloads tab).
+  void _handleLink(String link) {
+    if (!mounted || link.isEmpty) {
+      return;
+    }
+    if (link.startsWith('joetube://downloads')) {
+      _go(_downloadsIndex);
+      return;
+    }
+    _openVideo(
+      YtdlpVideo(
+        id: '',
+        title: link,
+        uploader: '',
+        durationSeconds: 0,
+        thumbnail: '',
+        webpageUrl: link,
+        streamUrl: '',
+        ext: 'mp4',
+        filesize: 0,
+        ageLimit: 0,
+        isLive: false,
+        description: '',
+      ),
+    );
+  }
+
   void _openNowPlaying() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const NowPlayingScreen()),

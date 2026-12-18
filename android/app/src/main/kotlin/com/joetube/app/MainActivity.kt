@@ -55,6 +55,7 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val url = currentLink() ?: return
+        pendingLink = url
         MethodChannel(flutterEngine!!.dartExecutor.binaryMessenger, "joetube/links").invokeMethod("open", url)
     }
 
@@ -62,13 +63,19 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
-        val linkChannel = MethodChannel(messenger, "joetube/links")
+        // The link that started the app is kept until Dart asks for it. Pushing
+        // it after a fixed delay used to lose it whenever the UI was slower than
+        // the timer, which on a cold start is most of the time.
         pendingLink = currentLink()
-        pendingLink?.let { url ->
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                linkChannel.invokeMethod("open", url)
-                pendingLink = null
-            }, 1200)
+        MethodChannel(messenger, "joetube/links").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "consume" -> {
+                    val link = pendingLink
+                    pendingLink = null
+                    result.success(link)
+                }
+                else -> result.notImplemented()
+            }
         }
 
         val ytdlp = YtdlpBridge(applicationContext)
