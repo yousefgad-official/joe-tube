@@ -31,6 +31,7 @@ class AppSettings {
     this.searchYoutube = false,
     this.lastBackupAt,
     this.lastUpdateCheckAt,
+    this.downloadPlaylists = false,
   });
 
   final String themeMode;
@@ -68,6 +69,9 @@ class AppSettings {
   /// not on every launch.
   final String? lastUpdateCheckAt;
 
+  /// A playlist link downloads the whole list instead of its first video.
+  final bool downloadPlaylists;
+
   bool get thumbnailsAllowed => !hideThumbnails && !dataSaver;
 
   AppSettings copyWith({
@@ -100,6 +104,7 @@ class AppSettings {
     bool? searchYoutube,
     String? lastBackupAt,
     String? lastUpdateCheckAt,
+    bool? downloadPlaylists,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -131,6 +136,7 @@ class AppSettings {
       searchYoutube: searchYoutube ?? this.searchYoutube,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
       lastUpdateCheckAt: lastUpdateCheckAt ?? this.lastUpdateCheckAt,
+      downloadPlaylists: downloadPlaylists ?? this.downloadPlaylists,
     );
   }
 
@@ -164,6 +170,7 @@ class AppSettings {
         'searchYoutube': '$searchYoutube',
         if (lastBackupAt != null) 'lastBackupAt': lastBackupAt!,
         if (lastUpdateCheckAt != null) 'lastUpdateCheckAt': lastUpdateCheckAt!,
+        'downloadPlaylists': '$downloadPlaylists',
       };
 
   factory AppSettings.fromMap(Map<String, String> map) {
@@ -222,6 +229,7 @@ class AppSettings {
       searchYoutube: readBool('searchYoutube', defaults.searchYoutube),
       lastBackupAt: map['lastBackupAt'],
       lastUpdateCheckAt: map['lastUpdateCheckAt'],
+      downloadPlaylists: readBool('downloadPlaylists', defaults.downloadPlaylists),
     );
   }
 }

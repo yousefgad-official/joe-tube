@@ -160,6 +160,7 @@ class YtdlpService {
         await _channel.invokeMethod<Map<dynamic, dynamic>>('extract', <String, dynamic>{
       'url': url,
       'audioOnly': audioOnly,
+      'playlist': playlist,
     });
     if (map == null) {
       throw StateError('yt-dlp returned nothing for $url');
@@ -197,10 +198,15 @@ class YtdlpService {
         .toList(growable: false);
   }
 
-  Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
+  Future<YtdlpDownloadResult> download(
+    String url,
+    String directory, {
+    bool audioOnly = false,
+    bool playlist = false,
+  }) async {
     UrlGuard.requireAllowed(url);
     if (isDesktop) {
-      return DesktopYtdlp.instance.download(url, directory, audioOnly: audioOnly);
+      return DesktopYtdlp.instance.download(url, directory, audioOnly: audioOnly, playlist: playlist);
     }
     final Map<dynamic, dynamic>? map =
         await _channel.invokeMethod<Map<dynamic, dynamic>>('download', <String, dynamic>{
@@ -529,13 +535,20 @@ class DesktopYtdlp {
     return videos;
   }
 
-  Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
+  Future<YtdlpDownloadResult> download(
+    String url,
+    String directory, {
+    bool audioOnly = false,
+    bool playlist = false,
+  }) async {
     final String template = '$directory${Platform.pathSeparator}%(title).80s [%(id)s].%(ext)s';
     final List<String> args = <String>[
       '--force-ipv4',
       '--socket-timeout',
       '15',
-      '--no-playlist',
+      // A playlist link downloads the whole list only when the user asked for
+      // it; otherwise one video, as before.
+      if (!playlist) '--no-playlist',
       '--no-warnings',
       '--no-mtime',
       '-f',

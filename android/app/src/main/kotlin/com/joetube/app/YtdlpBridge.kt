@@ -285,13 +285,14 @@ class YtdlpBridge(private val context: Context) :
                 val url = call.argument<String>("url")
                 val dir = call.argument<String>("dir")
                 val audioOnly = call.argument<Boolean>("audioOnly") ?: false
+                val playlist = call.argument<Boolean>("playlist") ?: false
                 if (url.isNullOrBlank() || dir.isNullOrBlank()) {
                     result.error("bad_args", "url and dir are required", null)
                     return
                 }
                 pool.execute {
                     try {
-                        ok(result, download(url, dir, audioOnly))
+                        ok(result, download(url, dir, audioOnly, playlist))
                     } catch (t: Throwable) {
                         fail(result, t)
                     }
@@ -347,14 +348,18 @@ class YtdlpBridge(private val context: Context) :
         else -> "application/octet-stream"
     }
 
-    private fun baseRequest(url: String, audioOnly: Boolean): YoutubeDLRequest {
+    private fun baseRequest(url: String, audioOnly: Boolean, playlist: Boolean = false): YoutubeDLRequest {
         val request = YoutubeDLRequest(url)
         // IPv4 only: on a phone without an IPv6 route, Python resolves an AAAA
         // address first and every request dies with "Network is unreachable".
         request.addOption("--force-ipv4")
         // Fail a stalled attempt instead of holding the worker forever.
         request.addOption("--socket-timeout", "15")
-        request.addOption("--no-playlist")
+        // One video by default; a playlist link downloads the list only when the
+        // user turned that on.
+        if (!playlist) {
+            request.addOption("--no-playlist")
+        }
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
         request.addOption("--no-warnings")
@@ -708,9 +713,9 @@ class YtdlpBridge(private val context: Context) :
         return out
     }
 
-    private fun download(url: String, dir: String, audioOnly: Boolean): Map<String, Any?> {
+    private fun download(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
         initOnce()
-        val request = baseRequest(url, audioOnly)
+        val request = baseRequest(url, audioOnly, playlist)
         request.addOption("-o", "$dir/%(title).80s [%(id)s].%(ext)s")
         request.addOption("--newline")
         val startedAt = System.currentTimeMillis()

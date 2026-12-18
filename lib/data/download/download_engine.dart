@@ -21,6 +21,7 @@ typedef YtdlpDownload = Future<YtdlpRunResult> Function(
   String url,
   String directory, {
   bool audioOnly,
+  bool playlist,
 });
 
 /// What yt-dlp reported: exit code, the file it wrote, its output and its error.
@@ -89,6 +90,7 @@ class DownloadEngine {
   int _maxConcurrent;
   int _speedLimitKbps;
   bool _wifiOnly;
+  bool _downloadPlaylists = false;
   final Future<bool> Function()? _isMetered;
 
   int get maxConcurrent => _maxConcurrent;
@@ -122,6 +124,11 @@ class DownloadEngine {
 
   void setSpeedLimitKbps(int value) {
     _speedLimitKbps = value < 0 ? 0 : value;
+  }
+
+  /// When true, a playlist link downloads the whole list instead of one video.
+  void setDownloadPlaylists(bool value) {
+    _downloadPlaylists = value;
   }
 
   void setWifiOnly(bool value) {
@@ -633,7 +640,12 @@ class DownloadEngine {
     if (download == null) {
       throw const YtdlpDownloadException('yt-dlp is not available on this device');
     }
-    final YtdlpRunResult result = await download(task.url, dir.path, audioOnly: task.isAudioOnly);
+    final YtdlpRunResult result = await download(
+      task.url,
+      dir.path,
+      audioOnly: task.isAudioOnly,
+      playlist: _downloadPlaylists,
+    );
     if (_cancelRequests.remove(task.id)) {
       throw const _CancelledException();
     }
