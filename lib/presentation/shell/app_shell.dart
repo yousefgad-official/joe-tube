@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/platform/device_lock.dart';
+import 'extra_screen.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
@@ -54,23 +55,6 @@ const List<_Destination> _destinations = <_Destination>[
 const int _downloadsIndex = 0;
 const int _playIndex = 1;
 const int _settingsIndex = 2;
-
-/// The screens that are not bar items any more.
-enum _ExtraScreen {
-  myFiles,
-  search,
-  reels,
-  explore,
-  audioCenter,
-  library,
-  playlists,
-  history,
-  favorites,
-  storage,
-  vault,
-  battery,
-  cleaner,
-}
 
 /// Shell with a rail on wide windows and a three-item bar on phones.
 class AppShell extends StatefulWidget {
@@ -151,8 +135,8 @@ class _AppShellState extends State<AppShell> {
         // The search-first surface: one search field, the tab strip, the site
         // tiles and the feed, with My Files one tap away.
         return HomeScreen(
-          onOpenDownloads: () => _pushScreen(_ExtraScreen.myFiles),
-          onOpenLibrary: () => _pushScreen(_ExtraScreen.myFiles),
+          onOpenDownloads: () => _pushScreen(ExtraScreen.myFiles),
+          onOpenLibrary: () => _pushScreen(ExtraScreen.myFiles),
           onOpenPlayer: _openNowPlaying,
         );
     }
@@ -160,34 +144,34 @@ class _AppShellState extends State<AppShell> {
 
   /// The screens that used to be bar items. They are reached from Settings, so
   /// nothing the app could do before became unreachable.
-  void _pushScreen(_ExtraScreen screen) {
+  void _pushScreen(ExtraScreen screen) {
     final Widget page;
     switch (screen) {
-      case _ExtraScreen.myFiles:
+      case ExtraScreen.myFiles:
         page = const DownloadsScreen();
-      case _ExtraScreen.search:
+      case ExtraScreen.search:
         page = SearchScreen(onOpenVideo: _openVideo, onOpenSettings: () => _go(_settingsIndex));
-      case _ExtraScreen.reels:
+      case ExtraScreen.reels:
         page = ReelsScreen(onOpenVideo: _openVideo);
-      case _ExtraScreen.explore:
+      case ExtraScreen.explore:
         page = ExploreScreen(onOpenDownloads: () => _go(_downloadsIndex), onOpenPlayer: _openNowPlaying);
-      case _ExtraScreen.audioCenter:
+      case ExtraScreen.audioCenter:
         page = AudioCenterScreen(onOpenPlayer: _openNowPlaying);
-      case _ExtraScreen.library:
+      case ExtraScreen.library:
         page = LibraryScreen(onOpenPlayer: _openNowPlaying, onOpenDownloads: () => _go(_downloadsIndex));
-      case _ExtraScreen.playlists:
+      case ExtraScreen.playlists:
         page = PlaylistsScreen(onOpenPlayer: _openNowPlaying);
-      case _ExtraScreen.history:
+      case ExtraScreen.history:
         page = HistoryScreen(onOpenPlayer: _openNowPlaying);
-      case _ExtraScreen.favorites:
+      case ExtraScreen.favorites:
         page = FavoritesScreen(onOpenPlayer: _openNowPlaying);
-      case _ExtraScreen.storage:
+      case ExtraScreen.storage:
         page = const StorageScreen();
-      case _ExtraScreen.vault:
+      case ExtraScreen.vault:
         page = const VaultScreen();
-      case _ExtraScreen.battery:
+      case ExtraScreen.battery:
         page = const BatteryScreen();
-      case _ExtraScreen.cleaner:
+      case ExtraScreen.cleaner:
         page = const CleanerScreen();
     }
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
