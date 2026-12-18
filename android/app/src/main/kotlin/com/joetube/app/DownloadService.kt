@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,6 +31,7 @@ class DownloadService : Service() {
         const val ACTION_UPDATE = "com.joetube.app.DOWNLOAD_UPDATE"
         const val ACTION_STOP = "com.joetube.app.DOWNLOAD_STOP"
         const val EXTRA_PAYLOAD = "payload"
+        const val MAX_INDIVIDUAL_NOTIFICATIONS = 3
 
         /** Set by MainActivity so "pause all" can reach the download engine. */
         @Volatile
@@ -52,12 +55,28 @@ class DownloadService : Service() {
 
     private lateinit var manager: NotificationManager
 
+    /** The notification ids this service owns, so it never cancels someone else's. */
+    private val posted = HashSet<Int>()
+
+    /**
+     * Notifications are built and posted on their own thread. A queue of 100
+     * downloads used to build 100 notifications on the main thread on every
+     * progress tick, which is exactly the work that makes a phone stutter.
+     */
+    private var worker: HandlerThread? = null
+    private var workerHandler: Handler? = null
+    private var foregroundStarted = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createChannel()
+        val thread = HandlerThread("joetube-download-notifications")
+        thread.start()
+        worker = thread
+        workerHandler = Handler(thread.looper)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -75,20 +94,63 @@ class DownloadService : Service() {
             stopEverything()
             return START_NOT_STICKY
         }
-        // The summary notification is what keeps the service in the foreground.
-        startForeground(SUMMARY_ID, summary(items.length()))
-        val live = HashSet<Int>()
-        for (index in 0 until items.length()) {
-            val item = items.optJSONObject(index) ?: continue
-            val id = notificationId(item.optString("id"))
-            live.add(id)
-            manager.notify(id, progressNotification(item))
+        // The summary notification is what keeps the service in the foreground,
+        // and Android wants it up before the command returns: exactly once.
+        if (!foregroundStarted) {
+            startForeground(SUMMARY_ID, summary(items.length()))
+            foregroundStarted = true
         }
+        workerHandler?.post { render(items) } ?: render(items)
         return START_NOT_STICKY
     }
 
+    /**
+     * One notification per running download is useful for three files and noise
+     * for a hundred: the three furthest along get their own notification and the
+     * rest are counted in the summary.
+     */
+    private fun render(items: JSONArray) {
+        val rows = ArrayList<JSONObject>(items.length())
+        for (index in 0 until items.length()) {
+            items.optJSONObject(index)?.let { rows.add(it) }
+        }
+        rows.sortByDescending { it.optInt("percent", 0) }
+        val shown = rows.take(MAX_INDIVIDUAL_NOTIFICATIONS)
+        val live = HashSet<Int>()
+        for (item in shown) {
+            val id = notificationId(item.optString("id"))
+            live.add(id)
+            try {
+                manager.notify(id, progressNotification(item))
+            } catch (t: Throwable) {
+                android.util.Log.w("JOETUBE_DL_SVC", "notify failed: ${t.message}")
+            }
+        }
+        for (id in posted) {
+            if (!live.contains(id)) {
+                manager.cancel(id)
+            }
+        }
+        posted.clear()
+        posted.addAll(live)
+        if (foregroundStarted) {
+            try {
+                manager.notify(SUMMARY_ID, summary(rows.size, rows.size - shown.size))
+            } catch (t: Throwable) {
+                android.util.Log.w("JOETUBE_DL_SVC", "summary failed: ${t.message}")
+            }
+        }
+    }
+
     private fun stopEverything() {
-        manager.cancelAll()
+        // Only this service's own notifications: cancelAll also removed the
+        // playback notification and anything else the app was showing.
+        for (id in posted) {
+            manager.cancel(id)
+        }
+        posted.clear()
+        manager.cancel(SUMMARY_ID)
+        foregroundStarted = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -96,6 +158,13 @@ class DownloadService : Service() {
             stopForeground(true)
         }
         stopSelf()
+    }
+
+    override fun onDestroy() {
+        worker?.quitSafely()
+        worker = null
+        workerHandler = null
+        super.onDestroy()
     }
 
     private fun notificationId(taskId: String): Int = 5000 + (taskId.hashCode() and 0xFFFF)
@@ -156,7 +225,7 @@ class DownloadService : Service() {
         return b.build()
     }
 
-    private fun summary(count: Int): Notification {
+    private fun summary(count: Int, hidden: Int = 0): Notification {
         val pauseIntent = PendingIntent.getBroadcast(
             this,
             1,
@@ -165,7 +234,7 @@ class DownloadService : Service() {
         )
         val b = builder()
             .setContentTitle("Joe Tube")
-            .setContentText("$count تنزيل شغال")
+            .setContentText(if (hidden > 0) "$count تنزيل شغال ($hidden في الانتظار)" else "$count تنزيل شغال")
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

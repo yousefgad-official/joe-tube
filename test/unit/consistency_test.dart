@@ -102,4 +102,16 @@ void main() {
       expect(bridge, contains('downloadPool.execute'));
     });
   });
+
+  group('download notifications', () {
+    test('are rendered off the main thread and capped to a few at a time', () {
+      final String service =
+          File('android/app/src/main/kotlin/com/joetube/app/DownloadService.kt').readAsStringSync();
+      expect(service, contains('HandlerThread'));
+      expect(service, contains('workerHandler?.post'));
+      expect(service, contains('MAX_INDIVIDUAL_NOTIFICATIONS = 3'));
+      expect(service.contains('manager.cancelAll()'), isFalse,
+          reason: 'cancelAll also removes notifications this service does not own');
+    });
+  });
 }
