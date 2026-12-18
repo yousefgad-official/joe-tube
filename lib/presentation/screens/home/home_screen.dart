@@ -12,6 +12,8 @@ import '../../widgets/brand_logo.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/media_tile.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/site_grid.dart';
+import '../browser/in_app_browser_screen.dart';
 import '../../widgets/storage_permission_gate.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -66,6 +68,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openBrowser(String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => InAppBrowserScreen(initialUrl: url)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -103,6 +111,35 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(l10n.t('app.tagline'), style: theme.textTheme.bodySmall),
           ),
+          // Browser first: one search field over the site shortcuts, the way the
+          // app this layout comes from works, and the way the user asked for it.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              textInputAction: TextInputAction.go,
+              onSubmitted: (String value) {
+                final String query = value.trim();
+                if (query.isEmpty) {
+                  return;
+                }
+                final String target = query.startsWith('http')
+                    ? query
+                    : 'https://m.youtube.com/results?search_query=${Uri.encodeComponent(query)}';
+                _openBrowser(target);
+              },
+              decoration: InputDecoration(
+                hintText: l10n.t('home.searchHint'),
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+          ),
+          SiteGrid(onOpen: (SiteShortcut site) => _openBrowser(site.url)),
           SectionHeader(title: l10n.t('home.quickActions')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
