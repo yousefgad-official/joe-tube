@@ -12,6 +12,7 @@ import '../../widgets/brand_logo.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/media_tile.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/storage_permission_gate.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -45,6 +46,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final LibraryProvider library = context.read<LibraryProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
+    if (!await ensureStoragePermission(context)) {
+      return;
+    }
     final List<PlatformFile> picked = await FilePicker.pickFiles(type: FileType.media);
     if (picked.isEmpty) {
       return;

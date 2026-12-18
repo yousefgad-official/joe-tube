@@ -27,7 +27,9 @@ class MainActivity : FlutterActivity() {
 
     private val channelPrefix = "joetube"
     private val notificationPermissionCode = 4711
+    private val storagePermissionCode = 4712
     private var pendingLink: String? = null
+    private var pendingStorageResult: MethodChannel.Result? = null
 
     /** A link opened with VIEW, or shared as text with SEND. */
     private fun currentLink(): String? {
@@ -111,11 +113,21 @@ class MainActivity : FlutterActivity() {
         }
 
         MethodChannel(messenger, "$channelPrefix/storage").setMethodCallHandler { call, result ->
-            if (call.method == "freeBytes") {
-                val path = call.argument<String>("path") ?: filesDir.absolutePath
-                result.success(freeBytes(path))
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "freeBytes" -> {
+                    val path = call.argument<String>("path") ?: filesDir.absolutePath
+                    result.success(freeBytes(path))
+                }
+                // READ_MEDIA_VIDEO / READ_MEDIA_AUDIO on Android 13 and later,
+                // READ_EXTERNAL_STORAGE up to Android 12. The app asks at the
+                // moment it needs to read the user's media, never at start-up.
+                "permissionState" -> result.success(storagePermissionState())
+                "requestPermission" -> requestStoragePermission(result)
+                "openAppSettings" -> {
+                    openAppSettings()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
 
@@ -274,6 +286,92 @@ class MainActivity : FlutterActivity() {
             android.util.Log.i("JOETUBE_NOTIFY", "posted title=$title state=${notificationState()}")
         } catch (t: Throwable) {
             android.util.Log.e("JOETUBE_NOTIFY", "post failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** granted / denied / permanently_denied, the three states the UI tells apart. */
+    private fun storagePermissionState(): String {
+        if (hasStoragePermission()) {
+            return "granted"
+        }
+        val rationale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            storagePermissions().any { shouldShowRequestPermissionRationale(it) }
+        } else {
+            false
+        }
+        // The dialog only appears while the system still offers to show it. Once
+        // it has been asked and refused for good, only the settings page helps.
+        return if (!rationale && storageAskedBefore()) "permanently_denied" else "denied"
+    }
+
+    private fun storagePermissions(): Array<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun hasStoragePermission(): Boolean {
+        return storagePermissions().all {
+            checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun storageAskedBefore(): Boolean {
+        return getSharedPreferences("joetube", Context.MODE_PRIVATE)
+            .getBoolean("storage_permission_asked", false)
+    }
+
+    private fun requestStoragePermission(result: MethodChannel.Result) {
+        if (hasStoragePermission()) {
+            result.success("granted")
+            return
+        }
+        // A second request while one is open: answer the older one with the
+        // current state so the Dart future never hangs.
+        pendingStorageResult?.success(storagePermissionState())
+        pendingStorageResult = result
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            pendingStorageResult = null
+            result.success(storagePermissionState())
+            return
+        }
+        try {
+            getSharedPreferences("joetube", Context.MODE_PRIVATE).edit()
+                .putBoolean("storage_permission_asked", true)
+                .apply()
+            requestPermissions(storagePermissions(), storagePermissionCode)
+        } catch (t: Throwable) {
+            android.util.Log.w("JOETUBE_STORAGE", "permission request failed: ${t.message}")
+            pendingStorageResult = null
+            result.success(storagePermissionState())
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == storagePermissionCode) {
+            val pending = pendingStorageResult
+            pendingStorageResult = null
+            android.util.Log.i("JOETUBE_STORAGE", "storage permission now ${storagePermissionState()}")
+            pending?.success(storagePermissionState())
+        }
+    }
+
+    private fun openAppSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Throwable) {
+            // Nothing else to try.
         }
     }
 

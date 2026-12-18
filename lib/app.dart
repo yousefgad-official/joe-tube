@@ -17,6 +17,7 @@ import 'presentation/providers/notification_provider.dart';
 import 'presentation/providers/player_provider.dart';
 import 'presentation/providers/playlist_provider.dart';
 import 'presentation/providers/settings_provider.dart';
+import 'presentation/providers/storage_permission_provider.dart';
 import 'presentation/providers/storage_provider.dart';
 import 'presentation/shell/app_shell.dart';
 
@@ -68,6 +69,9 @@ class _JoeTubeAppState extends State<JoeTubeApp> {
         ChangeNotifierProvider<DownloadProvider>(create: (_) => DownloadProvider(widget.services)),
         ChangeNotifierProvider<FeedProvider>(create: (_) => (widget.feedProvider ?? FeedProvider.new)()),
         ChangeNotifierProvider<StorageProvider>(create: (_) => StorageProvider(widget.services)),
+        ChangeNotifierProvider<StoragePermissionProvider>(
+          create: (_) => StoragePermissionProvider(widget.services.storagePermissionService)..refresh(),
+        ),
         ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(widget.services)),
         ChangeNotifierProxyProvider2<SettingsProvider, LibraryProvider, PlayerProvider>(
           create: (BuildContext ctx) => PlayerProvider(

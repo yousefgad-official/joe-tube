@@ -7,6 +7,7 @@ import 'data/platform/app_paths.dart';
 import 'data/platform/network_status.dart';
 import 'data/platform/disk_info.dart';
 import 'data/platform/notification_service.dart';
+import 'data/platform/storage_permission_service.dart';
 import 'data/repositories/file_storage_repository.dart';
 import 'data/repositories/json_backup_repository.dart';
 import 'data/repositories/sqlite_download_repository.dart';
@@ -45,6 +46,7 @@ class AppServices {
     SourceResolver? sourceResolver,
     AudioExtractor? audioExtractor,
     NotificationService? notificationService,
+    StoragePermissionService? storagePermissionService,
     DiskInfo? diskInfo,
     YoutubePlayback? youtubePlayback,
   }) {
@@ -57,6 +59,7 @@ class AppServices {
     this.localMediaRepository = localMediaRepository ?? SqliteLocalMediaRepository(this.database);
     this.settingsRepository = settingsRepository ?? SqliteSettingsRepository(this.database);
     this.notificationService = notificationService ?? NotificationService();
+    this.storagePermissionService = storagePermissionService ?? StoragePermissionService();
     this.diskInfo = diskInfo ?? DiskInfo();
     this.storageRepository = storageRepository ??
         FileStorageRepository(this.paths, diskFreeProvider: this.diskInfo.freeBytes);
@@ -111,6 +114,7 @@ class AppServices {
   late final SourceResolver sourceResolver;
   late final AudioExtractor audioExtractor;
   late final NotificationService notificationService;
+  late final StoragePermissionService storagePermissionService;
   late final DiskInfo diskInfo;
   late final YoutubePlayback youtubePlayback;
 

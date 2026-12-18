@@ -12,6 +12,7 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/media_grid_card.dart';
 import '../../widgets/media_tile.dart';
+import '../../widgets/storage_permission_gate.dart';
 
 class LibraryScreen extends StatelessWidget {
   const LibraryScreen({super.key, required this.onOpenPlayer, required this.onOpenDownloads});
@@ -23,6 +24,11 @@ class LibraryScreen extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final LibraryProvider library = context.read<LibraryProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    // Reading the user's own videos and songs needs the media permission; ask
+    // for it here, at the moment the screen needs it, not at start-up.
+    if (!await ensureStoragePermission(context)) {
+      return;
+    }
     final List<PlatformFile> picked = await FilePicker.pickFiles(type: FileType.media);
     if (picked.isEmpty) {
       return;
