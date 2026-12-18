@@ -28,24 +28,24 @@ class ErrorText {
       return 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي';
     }
     if (raw.contains('network is unreachable') || raw.contains('errno 101')) {
-      return 'الشبكة مش متاحة دلوقتي. اتأكد من الاتصال وجرّب تاني.';
+      return 'الشبكة مش متاحة دلوقتي. اتأكد من الاتصال (أو من وضع «واي فاي بس» في الإعدادات) وجرّب تاني.';
     }
     // Only the real phrase: "bot" alone also matches words like "both" and
     // "robot", which would tell people to sign in for no reason.
     if (raw.contains('sign in to confirm') || raw.contains('not a bot')) {
-      return 'يوتيوب طلب تسجيل دخول قبل التنزيل. افتح يوتيوب من المتصفح اللي جوّه التطبيق وسجّل دخول مرة واحدة، وبعدها التنزيل هيشتغل عادي.';
+      return 'يوتيوب طلب تسجيل دخول عشان يتأكد إنك مش روبوت. افتح الإعدادات ← «جلسة يوتيوب» وسجّل الدخول من المتصفح اللي جوّه التطبيق، وبعدها جرّب التنزيل تاني.';
     }
     if (raw.contains('empty media response') ||
         raw.contains('cookies') ||
         raw.contains('login required') ||
         raw.contains('log in') ||
         raw.contains('private')) {
-      return 'الموقع ده محتاج تسجيل دخول عشان ينزّل المنشور، وجو تيوب مش بيستخدم حسابك. المنشورات العامة بس اللي بتنزل.';
+      return 'المنشور ده محتاج تسجيل دخول، وجو تيوب مش بيستخدم حسابك. جرّب منشور عام، أو سجّل الدخول من الإعدادات ← «جلسة يوتيوب» وجرّب تاني.';
     }
     if (raw.contains('unexpected response from webpage') ||
         raw.contains('unable to extract webpage') ||
         raw.contains('http error 403')) {
-      return 'الموقع رفض الطلب من الشبكة دي. جرّب تاني بعد شوية، أو على شبكة تانية.';
+      return 'الموقع رفض الطلب من الشبكة دي، أو الفيديو مش متاح في بلدك. جرّب شبكة تانية، ولو نفس الحاجة يبقى المحتوى نفسه مقفول.';
     }
     if (raw.contains('timed out') || raw.contains('timeout')) {
       return 'العملية خدت وقت طويل فوقفناها. جرّب تاني.';
@@ -54,7 +54,7 @@ class ErrorText {
       return 'السيرفر مش بيرد دلوقتي. جرّب تاني بعد شوية.';
     }
     if (raw.contains('no such file') || raw.contains('not found')) {
-      return 'مش لاقي حاجة على الرابط ده.';
+      return 'مش لاقي حاجة على الرابط ده — يمكن الفيديو اتحذف أو الرابط غلط.';
     }
     return 'حصلت مشكلة وأنا بجيب النتايج. جرّب تاني، ولو كررت ابعت التفاصيل.';
   }

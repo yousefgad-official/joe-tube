@@ -174,6 +174,10 @@ class _AppShellState extends State<AppShell> {
     if (!mounted || link.isEmpty) {
       return;
     }
+    if (link.startsWith('joetube://settings')) {
+      _go(_settingsIndex);
+      return;
+    }
     if (link.startsWith('joetube://downloads')) {
       final Uri route = Uri.parse(link);
       final String? task = route.queryParameters['task'];

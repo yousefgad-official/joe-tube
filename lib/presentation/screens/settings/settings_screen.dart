@@ -13,6 +13,7 @@ import '../../../core/utils/logger.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/update_provider.dart';
+import '../browser/in_app_browser_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -494,6 +495,13 @@ class _YouTubeSessionTile extends StatelessWidget {
     return ListTile(
       title: Text(l10n.t('settings.youtubeSession')),
       subtitle: Text(l10n.t('settings.youtubeSessionBody')),
+      // The message on a failed download tells people to sign in here, so the
+      // door it names has to be on this row.
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const InAppBrowserScreen(initialUrl: 'https://m.youtube.com'),
+        ),
+      ),
       trailing: TextButton(
         onPressed: () async {
           final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);

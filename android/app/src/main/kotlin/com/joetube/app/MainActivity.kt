@@ -40,6 +40,9 @@ class MainActivity : FlutterActivity() {
     private fun currentLink(): String? {
         val incoming = intent ?: return null
         // A notification tap asks for a screen inside the app, not for a link.
+        if (incoming.getStringExtra("joetube_route") == "settings") {
+            return "joetube://settings"
+        }
         if (incoming.getStringExtra("joetube_route") == "downloads") {
             val task = incoming.getStringExtra("joetube_task")
             return if (task.isNullOrBlank()) "joetube://downloads" else "joetube://downloads?task=$task"
@@ -422,6 +425,21 @@ class MainActivity : FlutterActivity() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             builder.setContentIntent(pending)
+            // The failed-download text tells people to sign in from Settings, so
+            // the notification carries the way there.
+            val settingsLaunch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                putExtra("joetube_route", "settings")
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            if (settingsLaunch != null) {
+                val settingsPending = PendingIntent.getActivity(
+                    this,
+                    taskId.hashCode() + 7919,
+                    settingsLaunch,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, "الإعدادات", settingsPending)
+            }
         }
         try {
             manager.notify(if (taskId.isEmpty()) title.hashCode() else taskId.hashCode(), builder.build())
