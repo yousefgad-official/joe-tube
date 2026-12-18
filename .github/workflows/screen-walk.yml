@@ -7,8 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: APK to walk through
-        required: true
+        description: APK to walk through (a public release asset)
+        required: false
+      run_id:
+        description: Build run to walk instead, using its APK artifact
+        required: false
 
 jobs:
   walk:
@@ -27,8 +30,21 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h /
       - name: Download the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -sL -o app.apk "${{ inputs.apk_url }}"
+          if [ -n "${{ inputs.run_id }}" ]; then
+            AID=$(curl -s -H "Authorization: token $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}/artifacts" \
+              | jq -r '.artifacts[] | select(.name|test("apk";"i")) | .id' | head -1)
+            echo "artifact $AID from run ${{ inputs.run_id }}"
+            curl -sL -H "Authorization: token $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o apk.zip
+            unzip -q -o apk.zip -d apkdir
+            cp "$(find apkdir -name '*.apk' | head -1)" app.apk
+          else
+            curl -sL -o app.apk "${{ inputs.apk_url }}"
+          fi
           ls -l app.apk
           sha256sum app.apk
       - name: Walk the screens
