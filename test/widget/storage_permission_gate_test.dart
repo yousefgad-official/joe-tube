@@ -67,6 +67,8 @@ void main() {
   testWidgets('a granted permission goes straight through, with no dialog', (WidgetTester tester) async {
     service = _FakeStoragePermission(StoragePermissionState.granted);
     await tester.pumpWidget(host());
+    // The Arabic locale data loads asynchronously, so the first frame is empty.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
 
@@ -78,6 +80,8 @@ void main() {
   testWidgets('a refusal explains itself in Arabic and asks once', (WidgetTester tester) async {
     service = _FakeStoragePermission(StoragePermissionState.denied);
     await tester.pumpWidget(host());
+    // The Arabic locale data loads asynchronously, so the first frame is empty.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
 
@@ -93,6 +97,8 @@ void main() {
   testWidgets('cancelling leaves the import alone', (WidgetTester tester) async {
     service = _FakeStoragePermission(StoragePermissionState.denied);
     await tester.pumpWidget(host());
+    // The Arabic locale data loads asynchronously, so the first frame is empty.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
 
@@ -106,6 +112,8 @@ void main() {
   testWidgets('a permanent refusal sends the user to the settings page', (WidgetTester tester) async {
     service = _FakeStoragePermission(StoragePermissionState.permanentlyDenied);
     await tester.pumpWidget(host());
+    // The Arabic locale data loads asynchronously, so the first frame is empty.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
 
@@ -120,6 +128,8 @@ void main() {
   testWidgets('an unknown answer does not block the import', (WidgetTester tester) async {
     service = _FakeStoragePermission(StoragePermissionState.unknown);
     await tester.pumpWidget(host());
+    // The Arabic locale data loads asynchronously, so the first frame is empty.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
 
