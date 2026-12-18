@@ -406,6 +406,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         section(l10n.t('settings.updates'), <Widget>[
           const _UpdateTile(),
+          const _YouTubeSessionTile(),
         ]),
         section(l10n.t('settings.about'), <Widget>[
           ListTile(
@@ -464,6 +465,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 /// "Check for update": the daily check runs by itself, and this row is the way
 /// to ask on purpose. Nothing installs without the user pressing Install.
+/// Signing out is the only way to remove a YouTube session the browser stored,
+/// and the session is a credential: it must be reachable, not hidden.
+class _YouTubeSessionTile extends StatelessWidget {
+  const _YouTubeSessionTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AppServices services = context.read<AppServices>();
+    return ListTile(
+      title: Text(l10n.t('settings.youtubeSession')),
+      subtitle: Text(l10n.t('settings.youtubeSessionBody')),
+      trailing: TextButton(
+        onPressed: () async {
+          final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+          final String result = await services.ytdlp.clearCookies();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                result == 'failed'
+                    ? l10n.t('msg.failed')
+                    : l10n.t('settings.youtubeSignedOut'),
+              ),
+            ),
+          );
+        },
+        child: Text(l10n.t('settings.youtubeSignOut')),
+      ),
+    );
+  }
+}
+
 class _UpdateTile extends StatelessWidget {
   const _UpdateTile();
 

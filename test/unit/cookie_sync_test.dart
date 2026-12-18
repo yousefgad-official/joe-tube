@@ -34,6 +34,15 @@ void main() {
     expect(calls.single.method, 'syncCookies');
   });
 
+  test('signing out of YouTube clears the stored cookies', () async {
+    final YtdlpService service = YtdlpService(channel: channel, native: true);
+
+    final String result = await service.clearCookies();
+
+    expect(result, 'none');
+    expect(calls.map((MethodCall c) => c.method), contains('clearCookies'));
+  });
+
   test('a failing cookie sync is reported, never thrown at the caller', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (MethodCall call) async {

@@ -37,6 +37,14 @@ class YtdlpBridge(private val context: Context) :
         const val COOKIES_NAME = "cookies.txt"
     }
 
+    /**
+     * Downloads run on their own small pool so a queue of 100 does not serialise
+     * behind one thread, and search/extract keep a separate thread so a long
+     * download never blocks the screen that is waiting for a search result.
+     * yt-dlp itself is safe to run concurrently: the library keeps one process
+     * per call and tracks them by id.
+     */
+    private val downloadPool = Executors.newFixedThreadPool(3)
     private val pool = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var sink: EventChannel.EventSink? = null
@@ -268,6 +276,14 @@ class YtdlpBridge(private val context: Context) :
                 }
             }
 
+            "clearCookies" -> pool.execute {
+                try {
+                    ok(result, clearCookies())
+                } catch (t: Throwable) {
+                    fail(result, t)
+                }
+            }
+
             "syncCookies" -> pool.execute {
                 try {
                     ok(result, syncCookies())
@@ -285,7 +301,7 @@ class YtdlpBridge(private val context: Context) :
                     result.error("bad_args", "url and dir are required", null)
                     return
                 }
-                pool.execute {
+                downloadPool.execute {
                     try {
                         ok(result, download(url, dir, audioOnly, playlist))
                     } catch (t: Throwable) {
@@ -343,9 +359,17 @@ class YtdlpBridge(private val context: Context) :
         else -> "application/octet-stream"
     }
 
-    /** The cookie file the in-app browser wrote, when it has anything in it. */
-    private fun cookiesFile(): File? {
-        val file = File(context.filesDir, COOKIES_NAME)
+    /**
+     * The cookie file lives in noBackupFilesDir: a YouTube session is a
+     * credential, and filesDir is copied into cloud backups. Nothing here is
+     * ever written into a backup, whatever the manifest says.
+     */
+    private fun cookiesFile(): File {
+        return File(context.noBackupFilesDir, COOKIES_NAME)
+    }
+
+    private fun cookiesForYtdlp(): File? {
+        val file = cookiesFile()
         return if (file.isFile && file.length() > 32L) file else null
     }
 
@@ -359,9 +383,16 @@ class YtdlpBridge(private val context: Context) :
     private fun syncCookies(): String {
         val manager = android.webkit.CookieManager.getInstance()
         manager.setAcceptCookie(true)
+        // The browser keeps recent cookies in memory; without a flush the file
+        // can miss the ones a sign-in just wrote.
+        try {
+            manager.flush()
+        } catch (t: Throwable) {
+            Log.w(TAG, "COOKIES flush failed: ${t.message}")
+        }
         val hosts = listOf("https://www.youtube.com", "https://m.youtube.com", "https://youtube.com")
-        val lines = mutableListOf("# Netscape HTTP Cookie File", "# Written by Joe Tube")
-        var count = 0
+        // The same cookie comes back for every host, so keep one copy per name.
+        val jar = LinkedHashMap<String, String>()
         for (host in hosts) {
             val header = try {
                 manager.getCookie(host)
@@ -369,26 +400,51 @@ class YtdlpBridge(private val context: Context) :
                 Log.w(TAG, "COOKIES read $host failed: ${t.message}")
                 null
             } ?: continue
-            val domain = host.removePrefix("https://")
             for (pair in header.split(";")) {
                 val at = pair.indexOf('=')
                 if (at <= 0) continue
                 val name = pair.substring(0, at).trim()
                 val value = pair.substring(at + 1).trim()
                 if (name.isEmpty()) continue
-                lines.add(".$domain\tTRUE\t/\tTRUE\t0\t$name\t$value")
-                count++
+                jar.putIfAbsent(name, value)
             }
         }
-        val file = File(context.filesDir, COOKIES_NAME)
-        if (count == 0) {
+        val file = cookiesFile()
+        if (jar.isEmpty()) {
             if (file.exists()) file.delete()
             Log.i(TAG, "COOKIES none")
             return "none"
         }
+        val lines = mutableListOf("# Netscape HTTP Cookie File", "# Written by Joe Tube")
+        // One domain with subdomains covers www, m and the bare host, and 0 is a
+        // session cookie, which is what the WebView hands out.
+        for ((name, value) in jar) {
+            lines.add(".youtube.com\tTRUE\t/\tTRUE\t0\t$name\t$value")
+        }
+        file.parentFile?.mkdirs()
         file.writeText(lines.joinToString("\n") + "\n")
-        Log.i(TAG, "COOKIES wrote $count from ${hosts.size} hosts")
-        return "wrote $count"
+        Log.i(TAG, "COOKIES wrote ${jar.size} cookies")
+        return "wrote ${jar.size}"
+    }
+
+    /** Sign out of YouTube inside the app: drop the file and the browser's jar. */
+    private fun clearCookies(): String {
+        var removed = 0
+        try {
+            val file = cookiesFile()
+            if (file.exists()) {
+                removed = 1
+                file.delete()
+            }
+            val manager = android.webkit.CookieManager.getInstance()
+            manager.removeAllCookies(null)
+            manager.flush()
+        } catch (t: Throwable) {
+            Log.w(TAG, "COOKIES clear failed: ${t.message}")
+            return "failed: ${t.message}"
+        }
+        Log.i(TAG, "COOKIES cleared files=$removed")
+        return if (removed > 0) "cleared" else "empty"
     }
 
     private fun baseRequest(url: String, audioOnly: Boolean, playlist: Boolean = false): YoutubeDLRequest {
@@ -406,7 +462,7 @@ class YtdlpBridge(private val context: Context) :
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
         request.addOption("--no-warnings")
-        cookiesFile()?.let { request.addOption("--cookies", it.absolutePath) }
+        cookiesForYtdlp()?.let { request.addOption("--cookies", it.absolutePath) }
         quickjs()?.let { request.addOption("--js-runtimes", "quickjs:$it") }
         if (audioOnly) {
             request.addOption("-f", AUDIO_SELECTOR)

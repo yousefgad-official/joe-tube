@@ -215,6 +215,20 @@ class YtdlpService {
     }
   }
 
+  /// Forget the YouTube session: the cookie file and the browser's jar.
+  Future<String> clearCookies() async {
+    if (isDesktop) {
+      return 'desktop';
+    }
+    try {
+      final String? result = await _channel.invokeMethod<String>('clearCookies');
+      return result ?? 'none';
+    } catch (error) {
+      AppLogger.instance.error('Cookie clear failed', error);
+      return 'failed';
+    }
+  }
+
   Future<YtdlpDownloadResult> download(
     String url,
     String directory, {
