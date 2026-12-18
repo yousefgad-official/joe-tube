@@ -16,7 +16,7 @@ class AppConstants {
   static const int databaseVersion = 3;
 
   static const int maxConcurrentDownloadsDefault = 3;
-  static const int maxConcurrentDownloadsLimit = 8;
+  static const int maxConcurrentDownloadsLimit = 100;
   static const int downloadChunkSizeBytes = 64 * 1024;
 
   static const Duration searchDebounce = Duration(milliseconds: 350);

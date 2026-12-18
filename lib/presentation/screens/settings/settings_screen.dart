@@ -170,7 +170,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ListTile(
             title: Text(l10n.t('downloads.concurrent')),
-            subtitle: Text('${settings.settings.concurrentDownloads}'),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('${settings.settings.concurrentDownloads}'),
+                // Honest about the cost: the same connection is split, and the
+                // device works harder for every extra parallel download.
+                if (settings.settings.concurrentDownloads > 8)
+                  Text(
+                    l10n.t('downloads.concurrentHigh'),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -183,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 IconButton(
                   tooltip: l10n.t('a11y.more'),
-                  onPressed: settings.settings.concurrentDownloads >= 8
+                  onPressed: settings.settings.concurrentDownloads >= AppConstants.maxConcurrentDownloadsLimit
                       ? null
                       : () => settings.setConcurrentDownloads(settings.settings.concurrentDownloads + 1),
                   icon: const Icon(Icons.add_circle_outline),
