@@ -38,10 +38,17 @@ open_drawer() {
 
 # Go to a destination by its label: the bottom bar first, then the drawer, and
 # the drawer is scrolled once because it lists more items than fit on screen.
+# Bring the app back if a stray tap left it: BACK on a root screen closes it.
+ensure_app() {
+  if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*joetube"; then
+    echo "the app is not in front, relaunching"
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+    sleep 8
+  fi
+}
+
 go() {
-  # A dialog left open by an earlier tap swallows every later tap.
-  adb shell input keyevent KEYCODE_BACK
-  sleep 1
+  ensure_app
   if python3 .github/scripts/tap_text.py "$1" > /dev/null 2>&1; then
     sleep 3
     return 0
