@@ -239,33 +239,44 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Center(
                           child: Material(
                             color: Theme.of(context).colorScheme.primary,
-                            borderRadius: BorderRadius.circular(28),
+                            borderRadius: BorderRadius.circular(22),
+                            elevation: 3,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(28),
+                              borderRadius: BorderRadius.circular(22),
                               onTap: () => _downloadSelected(feed.searchItems),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    Text(
-                                      l10n.n('search.downloadSelected', <String, Object>{'count': _selected.length}),
-                                      style: TextStyle(
-                                        color: Theme.of(context).colorScheme.onPrimary,
-                                        fontWeight: FontWeight.w700,
+                              child: SizedBox(
+                                height: 44,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(start: 20, end: 4),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Text(
+                                        l10n.n('search.downloadSelected', <String, Object>{'count': _selected.length}),
+                                        style: TextStyle(
+                                          color: Theme.of(context).colorScheme.onPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Icon(Icons.download, color: Theme.of(context).colorScheme.onPrimary),
-                                    IconButton(
-                                      tooltip: l10n.t('common.cancel'),
-                                      icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onPrimary, size: 18),
-                                      onPressed: () => setState(() {
-                                        _selecting = false;
-                                        _selected.clear();
-                                      }),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.download, color: Theme.of(context).colorScheme.onPrimary),
+                                      SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: IconButton(
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                                          tooltip: l10n.t('common.cancel'),
+                                          icon: Icon(Icons.close,
+                                              color: Theme.of(context).colorScheme.onPrimary, size: 18),
+                                          onPressed: () => setState(() {
+                                            _selecting = false;
+                                            _selected.clear();
+                                          }),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

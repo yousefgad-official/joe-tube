@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/app_localizations.dart';
+
 /// The screen when something failed and there is nothing to show.
 ///
 /// An empty list with no words is not an acceptable answer: this says what
@@ -21,6 +23,7 @@ class FailureState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -42,24 +45,24 @@ class FailureState extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('جرّب تاني'),
+                  label: Text(l10n.t('common.retry')),
                 ),
                 if (details != null && details!.isNotEmpty)
                   OutlinedButton(
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (BuildContext ctx) => AlertDialog(
-                        title: const Text('تفاصيل'),
+                        title: Text(l10n.t('common.details')),
                         content: SingleChildScrollView(child: SelectableText(details!)),
                         actions: <Widget>[
                           TextButton(
                             onPressed: () => Navigator.of(ctx).pop(),
-                            child: const Text('إغلاق'),
+                            child: Text(l10n.t('common.close')),
                           ),
                         ],
                       ),
                     ),
-                    child: const Text('التفاصيل'),
+                    child: Text(l10n.t('common.details')),
                   ),
               ],
             ),

@@ -37,15 +37,15 @@ class MediaTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 6 : 10),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 8 : 12),
         child: Row(
           children: <Widget>[
             if (showThumbnail && !compact) ...<Widget>[
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 child: Container(
-                  width: 92,
-                  height: 54,
+                  width: 136,
+                  height: 76,
                   color: theme.colorScheme.surfaceContainerHighest,
                   child: item.thumbnailUrl == null
                       ? Icon(
@@ -54,8 +54,8 @@ class MediaTile extends StatelessWidget {
                         )
                       : NetworkThumbnail(
                           url: item.thumbnailUrl!,
-                          width: 92,
-                          height: 54,
+                          width: 136,
+                          height: 76,
                           placeholder: Icon(Icons.play_arrow_rounded, color: theme.colorScheme.onSurfaceVariant),
                         ),
                 ),

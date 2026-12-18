@@ -57,7 +57,12 @@ class QuickDownloadButton extends StatelessWidget {
       );
     }
 
-    return IconButton(
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       tooltip: l10n.t(audioOnly ? 'downloads.quickAudio' : 'downloads.quick'),
       icon: Icon(audioOnly ? Icons.headphones_outlined : Icons.download_outlined),
       onPressed: () async {
@@ -82,7 +87,8 @@ class QuickDownloadButton extends StatelessWidget {
           case QuickDownloadResult.busy:
             break;
         }
-      },
+        },
+      ),
     );
   }
 }

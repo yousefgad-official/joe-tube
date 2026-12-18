@@ -88,6 +88,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         ),
       ),
     );
+    name.dispose();
+    description.dispose();
+    rule.dispose();
   }
 
   @override

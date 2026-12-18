@@ -29,7 +29,10 @@ class MediaGridCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            MediaThumbnail(item: item, width: width, height: width * 0.56, allowNetwork: showThumbnail),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: MediaThumbnail(item: item, width: width, height: width * 0.56, allowNetwork: showThumbnail),
+            ),
             const SizedBox(height: 8),
             Text(
               item.title,

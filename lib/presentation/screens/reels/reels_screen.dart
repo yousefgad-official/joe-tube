@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../../core/utils/formatters.dart';
+import '../../widgets/failure_state.dart';
 import '../../widgets/media_thumbnail.dart';
 
 /// Reels: the short vertical videos, one per page, swiped between like a feed.
@@ -46,16 +48,24 @@ class _ReelsScreenState extends State<ReelsScreen> {
     if (feed.reelsLoading && feed.reels.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
+    if (feed.reelsError != null) {
+      return FailureState(
+        message: feed.reelsError!,
+        details: feed.reelsErrorDetail,
+        icon: Icons.wifi_off_rounded,
+        onRetry: () => context.read<FeedProvider>().loadReels(force: true),
+      );
+    }
     if (feed.reels.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('مفيش ريلز دلوقتي', style: theme.textTheme.bodyLarge),
+            Text(AppLocalizations.of(context).t('reels.empty'), style: theme.textTheme.bodyLarge),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => context.read<FeedProvider>().loadReels(force: true),
-              child: const Text('جرّب تاني'),
+              child: Text(AppLocalizations.of(context).t('common.retry')),
             ),
           ],
         ),
@@ -89,7 +99,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
               ),
               Center(
                 child: Semantics(
-                  label: 'تشغيل الريل',
+                  label: AppLocalizations.of(context).t('reels.play'),
                   button: true,
                   child: const Icon(Icons.play_circle_fill, size: 64, color: Colors.white70),
                 ),

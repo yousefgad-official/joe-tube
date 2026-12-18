@@ -18,6 +18,7 @@ class NotificationService {
   static const MethodChannel _channel = MethodChannel('joetube/notifications');
 
   final List<AppNotification> _inApp = <AppNotification>[];
+  int _nextId = 1;
 
   List<AppNotification> get notifications => List<AppNotification>.unmodifiable(_inApp);
 
@@ -73,7 +74,7 @@ class NotificationService {
   }
 
   Future<void> _post(String title, String? body, [String? taskId]) async {
-    _inApp.insert(0, AppNotification(title: title, body: body, at: DateTime.now()));
+    _inApp.insert(0, AppNotification(id: _nextId++, title: title, body: body, at: DateTime.now()));
     if (_inApp.length > 50) {
       _inApp.removeLast();
     }
@@ -111,8 +112,15 @@ class NotificationService {
 }
 
 class AppNotification {
-  const AppNotification({required this.title, required this.body, required this.at});
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.at,
+  });
 
+  /// Increases with every new notification, so "seen up to here" is one number.
+  final int id;
   final String title;
   final String? body;
   final DateTime at;

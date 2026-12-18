@@ -81,11 +81,20 @@ class FeedProvider extends ChangeNotifier {
   List<YtdlpVideo> get reels => _reels;
   bool get reelsLoading => _reelsLoading;
 
+  /// Reels has its own error slot: a failed load used to read as "no reels".
+  String? _reelsError;
+  String? _reelsErrorDetail;
+
+  String? get reelsError => _reelsError;
+  String? get reelsErrorDetail => _reelsErrorDetail;
+
   Future<void> loadReels({bool force = false}) async {
     if (_reelsLoading || (_reelsLoaded && !force)) {
       return;
     }
     _reelsLoading = true;
+    _reelsError = null;
+    _reelsErrorDetail = null;
     notifyListeners();
     try {
       await ContentFilter.instance.load();
@@ -109,8 +118,8 @@ class FeedProvider extends ChangeNotifier {
           )).toList(growable: false);
       _reelsLoaded = true;
     } catch (error) {
-      _error = ErrorText.friendly(error);
-      _errorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
+      _reelsError = ErrorText.friendly(error);
+      _reelsErrorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
       _reels = const <YtdlpVideo>[];
     } finally {
       _reelsLoading = false;

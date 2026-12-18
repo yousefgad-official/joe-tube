@@ -91,7 +91,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     final WatchHistoryEntry? entry = library.historyFor(item.id);
                     return MediaTile(
                       item: item,
-                      showThumbnail: false,
+                      showThumbnail: true,
                       subtitle: <String>[
                         if (entry != null)
                           '${Formatters.durationFromMs(entry.positionMs)} / ${Formatters.durationFromMs(entry.durationMs)}',

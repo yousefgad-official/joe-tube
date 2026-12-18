@@ -382,6 +382,7 @@ class _AppShellState extends State<AppShell> {
         tooltip: AppLocalizations.of(context).t('settings.notifications'),
         onPressed: () async {
           final AppLocalizations l10n = AppLocalizations.of(context);
+          notifications.markAllRead();
           await showDialog<void>(
             context: context,
             builder: (BuildContext ctx) => AlertDialog(
@@ -416,6 +417,7 @@ class _AppShellState extends State<AppShell> {
         },
         icon: Badge(
           isLabelVisible: notifications.hasUnread,
+          label: Text('${notifications.unreadCount}'),
           child: const Icon(Icons.notifications_none),
         ),
       ),
