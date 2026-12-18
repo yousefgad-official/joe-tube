@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/data/database/app_database.dart';
+import 'package:joetube/core/constants/app_constants.dart';
 import 'package:joetube/data/download/download_engine.dart';
 import 'package:joetube/data/platform/app_paths.dart';
 import 'package:joetube/data/repositories/sqlite_download_repository.dart';
@@ -44,8 +45,10 @@ void main() {
   });
 
   test('the concurrency limit is clamped to the allowed range', () {
-    engine.setMaxConcurrent(99);
-    expect(engine.maxConcurrent, 8);
+    // The ceiling is the constant the settings screen offers, so raising the
+    // setting cannot silently disagree with what the engine accepts.
+    engine.setMaxConcurrent(AppConstants.maxConcurrentDownloadsLimit + 50);
+    expect(engine.maxConcurrent, AppConstants.maxConcurrentDownloadsLimit);
     engine.setMaxConcurrent(0);
     expect(engine.maxConcurrent, 1);
   });
