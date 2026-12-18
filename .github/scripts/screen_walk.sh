@@ -42,13 +42,22 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 25
 shot 01_home
 
-for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:الصوتيات" "06_reels:ريلز" "07_storage:التخزين"; do
+for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:الصوتيات" "06_reels:ريلز" "07_storage:التخزين" "11_vault:الخزنة" "12_battery:البطارية" "13_cleaner:المنظف"; do
   name="${pair%%:*}"
   label="${pair#*:}"
   open_drawer
   tap "$label"
   shot "$name"
 done
+
+say "browser from a home site tile"
+open_drawer
+tap "الرئيسية"
+tap "YouTube"
+sleep 8
+shot 14_browser
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 
 say "settings"
 open_drawer
