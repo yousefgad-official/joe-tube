@@ -22,6 +22,7 @@ import '../screens/playlists/playlists_screen.dart';
 import '../screens/search/search_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/storage/storage_screen.dart';
+import '../screens/vault/vault_screen.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/mini_player.dart';
 
@@ -46,6 +47,7 @@ const List<_Destination> _destinations = <_Destination>[
   _Destination(labelKey: 'nav.favorites', icon: Icons.favorite_border, selectedIcon: Icons.favorite),
   _Destination(labelKey: 'nav.storage', icon: Icons.storage_outlined, selectedIcon: Icons.storage),
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
+  _Destination(labelKey: 'nav.vault', icon: Icons.lock_outline, selectedIcon: Icons.lock),
 ];
 
 const int _downloadsIndex = 6;
@@ -131,6 +133,8 @@ class _AppShellState extends State<AppShell> {
         return const StorageScreen();
       case 11:
         return const SettingsScreen();
+      case 12:
+        return const VaultScreen();
       default:
         return FeedScreen(onOpenVideo: _openVideo);
     }

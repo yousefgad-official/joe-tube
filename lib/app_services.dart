@@ -17,6 +17,7 @@ import 'data/repositories/sqlite_local_media_repository.dart';
 import 'data/repositories/sqlite_media_repository.dart';
 import 'data/repositories/sqlite_playlist_repository.dart';
 import 'data/repositories/sqlite_settings_repository.dart';
+import 'data/repositories/sqlite_vault_repository.dart';
 import 'data/youtube/youtube_playback.dart';
 import 'data/ytdlp/ytdlp_service.dart';
 import 'domain/repositories/backup_repository.dart';
@@ -39,6 +40,7 @@ class AppServices {
     DownloadRepository? downloadRepository,
     LibraryRepository? libraryRepository,
     LocalMediaRepository? localMediaRepository,
+    SqliteVaultRepository? vaultRepository,
     SettingsRepository? settingsRepository,
     StorageRepository? storageRepository,
     BackupRepository? backupRepository,
@@ -59,6 +61,7 @@ class AppServices {
     this.downloadRepository = downloadRepository ?? SqliteDownloadRepository(this.database);
     this.libraryRepository = libraryRepository ?? SqliteLibraryRepository(this.database);
     this.localMediaRepository = localMediaRepository ?? SqliteLocalMediaRepository(this.database);
+    this.vaultRepository = vaultRepository ?? SqliteVaultRepository(this.database);
     this.settingsRepository = settingsRepository ?? SqliteSettingsRepository(this.database);
     this.notificationService = notificationService ?? NotificationService();
     this.storagePermissionService = storagePermissionService ?? StoragePermissionService();
@@ -109,6 +112,7 @@ class AppServices {
   late final DownloadRepository downloadRepository;
   late final LibraryRepository libraryRepository;
   late final LocalMediaRepository localMediaRepository;
+  late final SqliteVaultRepository vaultRepository;
   late final SettingsRepository settingsRepository;
   late final StorageRepository storageRepository;
   late final BackupRepository backupRepository;

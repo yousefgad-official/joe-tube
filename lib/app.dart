@@ -20,6 +20,7 @@ import 'presentation/providers/settings_provider.dart';
 import 'presentation/providers/storage_permission_provider.dart';
 import 'presentation/providers/storage_provider.dart';
 import 'presentation/providers/update_provider.dart';
+import 'presentation/providers/vault_provider.dart';
 import 'presentation/shell/app_shell.dart';
 
 class JoeTubeApp extends StatefulWidget {
@@ -77,6 +78,7 @@ class _JoeTubeAppState extends State<JoeTubeApp> {
         ChangeNotifierProvider<UpdateProvider>(
           create: (_) => UpdateProvider(widget.services)..checkIfDue(),
         ),
+        ChangeNotifierProvider<VaultProvider>(create: (_) => VaultProvider(widget.services)..load()),
         ChangeNotifierProxyProvider2<SettingsProvider, LibraryProvider, PlayerProvider>(
           create: (BuildContext ctx) => PlayerProvider(
             widget.services,

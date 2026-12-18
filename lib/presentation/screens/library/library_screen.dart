@@ -9,6 +9,7 @@ import '../../../domain/repositories/media_repository.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/vault_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/media_grid_card.dart';
 import '../../widgets/media_tile.dart';
@@ -52,6 +53,12 @@ class LibraryScreen extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final String view = settings.settings.libraryViewMode;
     final bool allowThumbnails = settings.settings.thumbnailsAllowed;
+    // A locked file is in the vault, so the playback list leaves it out; that is
+    // the whole point of locking it.
+    final VaultProvider vault = context.watch<VaultProvider>();
+    final List<MediaItem> items = library.items
+        .where((MediaItem item) => item.localPath == null || !vault.isLocked(item.localPath!))
+        .toList(growable: false);
 
     return Column(
       children: <Widget>[
@@ -131,7 +138,7 @@ class LibraryScreen extends StatelessWidget {
         ),
         if (library.loading) const LinearProgressIndicator(minHeight: 2),
         Expanded(
-          child: library.items.isEmpty
+          child: items.isEmpty
               ? EmptyState(
                   icon: Icons.video_library_outlined,
                   title: l10n.t('library.empty'),
@@ -161,9 +168,9 @@ class LibraryScreen extends StatelessWidget {
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
                       ),
-                      itemCount: library.items.length,
+                      itemCount: items.length,
                       itemBuilder: (BuildContext context, int index) {
-                        final MediaItem item = library.items[index];
+                        final MediaItem item = items[index];
                         return MediaGridCard(
                           item: item,
                           width: 220,
@@ -171,7 +178,7 @@ class LibraryScreen extends StatelessWidget {
                           onTap: () async {
                             await context.read<PlayerProvider>().playItem(
                                   item,
-                                  queue: library.items,
+                                  queue: items,
                                   index: index,
                                 );
                             onOpenPlayer();
@@ -180,9 +187,9 @@ class LibraryScreen extends StatelessWidget {
                       },
                     )
                   : ListView.builder(
-                      itemCount: library.items.length,
+                      itemCount: items.length,
                       itemBuilder: (BuildContext context, int index) {
-                        final MediaItem item = library.items[index];
+                        final MediaItem item = items[index];
                         return Dismissible(
                           key: ValueKey<String>(item.id),
                           direction: DismissDirection.endToStart,
@@ -227,7 +234,7 @@ class LibraryScreen extends StatelessWidget {
                             onTap: () async {
                               await context.read<PlayerProvider>().playItem(
                                     item,
-                                    queue: library.items,
+                                    queue: items,
                                     index: index,
                                   );
                               onOpenPlayer();
