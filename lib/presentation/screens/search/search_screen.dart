@@ -254,7 +254,8 @@ class _SearchScreenState extends State<SearchScreen> {
                               borderRadius: BorderRadius.circular(22),
                               onTap: () => _downloadSelected(feed.searchItems),
                               child: SizedBox(
-                                height: 44,
+                                // The reference sheet measures the batch pill at 48dp.
+                                height: 48,
                                 child: Padding(
                                   padding: const EdgeInsetsDirectional.only(start: 20, end: 4),
                                   child: Row(

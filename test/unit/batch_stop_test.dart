@@ -72,4 +72,4 @@ void main() {
     expect(await pending, QuickDownloadResult.cancelled);
     expect(downloads.isPreparing(url), isFalse);
   });
-
+}
