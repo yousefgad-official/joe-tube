@@ -44,9 +44,10 @@ class FeedProvider extends ChangeNotifier {
   /// feed without ever leaving the app's subject.
   static const List<String> homeCategoryQueries = <String>[
     quranHomeQuery,
+    'تلاوة القرآن الكريم كامل يوتيوب',
+    'تلاوة القرآن الكريم صوتيات',
     'أشهر تلاوات القرآن الكريم',
-    'تلاوة الشيخ عبد الباسط عبد الصمد',
-    'قصار السور تلاوة',
+    'اشتراكات تلاوات القرآن الكريم',
   ];
 
   int _homeCategory = 0;

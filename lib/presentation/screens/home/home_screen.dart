@@ -144,11 +144,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           CategoryStrip(
+            // The strip the reference app keeps under the search field. The
+            // labels are its five shelves; the content behind them stays Quran.
             labels: <String>[
-              l10n.t('home.tabForYou'),
-              l10n.t('home.tabMostPlayed'),
-              l10n.t('home.tabReciters'),
-              l10n.t('home.tabShortSurahs'),
+              l10n.t('home.tabSearch'),
+              l10n.t('home.tabYoutube'),
+              l10n.t('home.tabMusic'),
+              l10n.t('home.tabMore'),
+              l10n.t('home.tabSubs'),
             ],
             selected: feed.homeCategory,
             onSelected: (int index) => context.read<FeedProvider>().loadHomeCategory(index),
