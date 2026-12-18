@@ -40,9 +40,17 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(
           NavigationDelegate(
-            onPageStarted: (String url) => setState(() => _url = url),
+            // A page can finish loading after the screen is gone: rebuilding
+            // then throws, so every callback checks it is still mounted.
+            onPageStarted: (String url) {
+              if (mounted) {
+                setState(() => _url = url);
+              }
+            },
             onPageFinished: (String url) {
-              setState(() => _url = url);
+              if (mounted) {
+                setState(() => _url = url);
+              }
               _saveCookies(url);
             },
           ),
@@ -57,6 +65,9 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
   Future<void> _saveCookies(String url) async {
     final String host = Uri.tryParse(url)?.host ?? '';
     if (!host.endsWith('youtube.com') && !host.endsWith('youtu.be')) {
+      return;
+    }
+    if (!mounted) {
       return;
     }
     await context.read<DownloadProvider>().syncCookies();

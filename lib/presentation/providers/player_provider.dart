@@ -30,6 +30,7 @@ class PlayerProvider extends ChangeNotifier {
   EqualizerController? _equalizer;
 
   Timer? _ticker;
+  final List<StreamSubscription<dynamic>> _audioSubs = <StreamSubscription<dynamic>>[];
   Timer? _sleepTimer;
   Duration? _sleepRemaining;
 
@@ -182,15 +183,18 @@ class PlayerProvider extends ChangeNotifier {
     }
     await player.setSpeed(_speed);
     await player.setVolume(_volume);
-    player.processingStateStream.listen((ProcessingState state) {
+    // Every listen here outlives the player it belongs to unless it is kept and
+    // cancelled, and a disposed AudioPlayer's streams then call into a provider
+    // that has already let go of it.
+    _audioSubs.add(player.processingStateStream.listen((ProcessingState state) {
       if (state == ProcessingState.completed) {
         _handleCompletion();
       }
-    });
-    player.playingStream.listen((bool playing) {
+    }));
+    _audioSubs.add(player.playingStream.listen((bool playing) {
       _playing = playing;
       notifyListeners();
-    });
+    }));
     _duration = player.duration ?? _duration;
     await player.play();
     _playing = true;
@@ -478,6 +482,10 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> _disposeEngines() async {
+    for (final StreamSubscription<dynamic> sub in _audioSubs) {
+      await sub.cancel();
+    }
+    _audioSubs.clear();
     _ticker?.cancel();
     _ticker = null;
     final VideoPlayerController? video = _video;
