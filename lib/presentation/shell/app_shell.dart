@@ -217,6 +217,11 @@ class _AppShellState extends State<AppShell> {
         ? StreamUrlCache.instance.read(video.id.isEmpty ? video.webpageUrl : video.id) ?? ''
         : video.streamUrl;
     if (cached.isEmpty) {
+      // Two players playing at once is never what a tap means.
+      await context.read<PlayerProvider>().stop();
+      if (!mounted) {
+        return;
+      }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => StreamPlayerScreen(video: video)),
       );

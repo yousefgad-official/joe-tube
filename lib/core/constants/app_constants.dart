@@ -33,7 +33,6 @@ class AppConstants {
   static const Duration searchDebounce = Duration(milliseconds: 350);
   static const Duration speedSampleWindow = Duration(seconds: 2);
 
-  static const String youtubeEmbedBase = 'https://www.youtube.com/embed/';
   static const String youtubeWatchBase = 'https://www.youtube.com/watch?v=';
   static const String youtubeApiBase = 'https://www.googleapis.com/youtube/v3';
 

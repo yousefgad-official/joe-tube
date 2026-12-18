@@ -21,6 +21,8 @@ class LyricsService {
       return null;
     }
     final HttpClient client = _clientFactory();
+    // A lyrics lookup that hangs must not keep the player waiting.
+    client.connectionTimeout = const Duration(seconds: 8);
     try {
       final Uri uri = Uri.parse(endpoint).replace(queryParameters: <String, String>{
         'track_name': query,
@@ -28,11 +30,13 @@ class LyricsService {
       });
       final HttpClientRequest request = await client.getUrl(uri);
       request.headers.set('User-Agent', 'JoeTube');
-      final HttpClientResponse response = await request.close();
+      final HttpClientResponse response =
+          await request.close().timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) {
         return null;
       }
-      final String body = await response.transform(utf8.decoder).join();
+      final String body =
+          await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 10));
       return parseLyrics(jsonDecode(body));
     } catch (_) {
       return null;

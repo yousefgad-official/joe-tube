@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../data/ytdlp/stream_url_cache.dart';
@@ -18,6 +19,8 @@ import '../../../core/utils/url_guard.dart';
 import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../domain/entities/media_item.dart';
+import '../../providers/player_provider.dart';
 
 /// Resolves a video through yt-dlp and plays the direct stream with ExoPlayer
 /// (video_player). No WebView, no embedded site player, no ads.
@@ -225,8 +228,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       }
       setState(() => _status = 'بنجهز الفيديو… ${watch.elapsed.inSeconds} ثانية');
     });
-    // ignore: avoid_print
-    print('JOETUBE_PERF resolve_start url=${widget.video.webpageUrl}');
+    AppLogger.instance.debug('resolve start');
     try {
       await ContentFilter.instance.load();
       if (ContentFilter.instance.blocksContent(
@@ -285,18 +287,39 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         Uri.parse(resolved.streamUrl),
         httpHeaders: resolved.httpHeaders,
       );
-      // ignore: avoid_print
-      print('JOETUBE_PERF player_init_start ms=${watch.elapsedMilliseconds} '
-          'headers=${resolved.httpHeaders.length}');
+      AppLogger.instance.debug(
+        'player init start ms=${watch.elapsedMilliseconds} headers=${resolved.httpHeaders.length}',
+      );
       await controller.initialize().timeout(const Duration(seconds: 45));
-      // ignore: avoid_print
-      print('JOETUBE_PERF player_init_done ms=${watch.elapsedMilliseconds} '
-          'size=${controller.value.size} duration=${controller.value.duration.inSeconds}s');
+      AppLogger.instance.debug(
+        'player init done ms=${watch.elapsedMilliseconds} '
+        'size=${controller.value.size} duration=${controller.value.duration.inSeconds}s',
+      );
       controller.addListener(_onTick);
       if (_speed != 1) {
         await controller.setPlaybackSpeed(_speed);
       }
       await controller.play();
+      if (mounted && generation == _resolveGeneration) {
+        // The mini player and Continue watching follow the screen now.
+        await context.read<PlayerProvider>().adoptResolved(
+              MediaItem(
+                id: widget.video.id.isEmpty ? widget.video.webpageUrl : widget.video.id,
+                title: resolved.title.isEmpty ? widget.video.title : resolved.title,
+                kind: MediaKind.video,
+                sourceType: MediaSourceType.directUrl,
+                sourceId: widget.video.webpageUrl.isEmpty
+                    ? resolved.streamUrl
+                    : widget.video.webpageUrl,
+                author: widget.video.uploader.isEmpty ? null : widget.video.uploader,
+                thumbnailUrl:
+                    widget.video.thumbnail.isEmpty ? null : widget.video.thumbnail,
+                durationMs: resolved.durationSeconds > 0
+                    ? (resolved.durationSeconds * 1000).round()
+                    : (widget.video.durationSeconds * 1000).round(),
+              ),
+            );
+      }
       if (!mounted || generation != _resolveGeneration) {
         await controller.dispose();
         return;
@@ -310,7 +333,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       final bool botCheck = raw.contains('BOT_CHECK');
       final bool timedOut = error is TimeoutException;
       // ignore: avoid_print
-      print('JOETUBE_PERF resolve_fail ms=${watch.elapsedMilliseconds} bot=$botCheck timeout=$timedOut');
+      AppLogger.instance.warning('resolve failed ms=${watch.elapsedMilliseconds} bot=$botCheck timeout=$timedOut');
       if (!mounted || generation != _resolveGeneration) {
         return;
       }

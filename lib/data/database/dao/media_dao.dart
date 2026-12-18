@@ -2,6 +2,7 @@ import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../../domain/entities/media_item.dart';
 import '../../../domain/repositories/media_repository.dart';
+import '../../../core/utils/sql_like.dart';
 
 class MediaDao {
   const MediaDao(this.db);
@@ -102,10 +103,12 @@ class MediaDao {
   }
 
   Future<List<MediaItem>> search(String query, {int limit = 50}) async {
-    final String like = '%${query.trim()}%';
+    // `%` and `_` in the query are text the user typed, not wildcards.
+    final String like = '%${escapeLike(query.trim())}%';
     final List<Map<String, Object?>> rows = await db.query(
       table,
-      where: 'title LIKE ? OR author LIKE ? OR description LIKE ?',
+      where: r"title LIKE ? ESCAPE '\' OR author LIKE ? ESCAPE '\' "
+          r"OR description LIKE ? ESCAPE '\'",
       whereArgs: <Object?>[like, like, like],
       orderBy: 'updated_at DESC',
       limit: limit,

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+
+import '../../core/utils/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/filter/content_filter.dart';
@@ -146,13 +148,12 @@ class FeedProvider extends ChangeNotifier {
       }
       final Stopwatch watch = Stopwatch()..start();
       take(await _service.search(trimmed, limit: 4));
-      // ignore: avoid_print
-      print('JOETUBE_PERF search_first_ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
+      AppLogger.instance
+          .debug('search first ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
       _searchLoading = false;
       notifyListeners();
       take(await _service.search(trimmed, limit: 12));
-      // ignore: avoid_print
-      print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
+      AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
     } catch (error) {
       _searchError = ErrorText.friendly(error);
       _searchErrorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
@@ -229,21 +230,18 @@ class FeedProvider extends ChangeNotifier {
       if (home) {
         final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
         accept(results);
-        // ignore: avoid_print
-        print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${results.length}');
+          AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} raw=${results.length}');
       } else {
         // Two passes: the first few results are on screen while the rest are
         // still coming, instead of one blank screen until every row arrives.
         final List<YtdlpVideo> first = await _service.search(trimmed, limit: 4);
         accept(first);
-        // ignore: avoid_print
-        print('JOETUBE_PERF search_first_ms=${watch.elapsedMilliseconds} raw=${first.length}');
+          AppLogger.instance.debug('search first ms=${watch.elapsedMilliseconds} raw=${first.length}');
         _loading = false;
         notifyListeners();
         final List<YtdlpVideo> rest = await _service.search(trimmed, limit: 12);
         accept(rest);
-        // ignore: avoid_print
-        print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} raw=${rest.length}');
+          AppLogger.instance.debug('search rest ms=${watch.elapsedMilliseconds} raw=${rest.length}');
       }
       await _writeCache(trimmed, _items);
     } catch (error) {
@@ -258,7 +256,13 @@ class FeedProvider extends ChangeNotifier {
     }
   }
 
-  static String _cacheKey(String query) => 'feed_cache_${query.hashCode}';
+  /// The query itself, lower-cased and trimmed, is the key. A hashCode is not
+  /// unique, so two different searches could read each other's cached results.
+  static String _cacheKey(String query) {
+    final String clean = query.trim().toLowerCase();
+    final String safe = Uri.encodeComponent(clean);
+    return 'feed_cache_$safe';
+  }
 
   Future<List<YtdlpVideo>> _readCache(String query) async {
     try {

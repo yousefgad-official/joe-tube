@@ -117,6 +117,23 @@ class PlayerProvider extends ChangeNotifier {
     await _load(item);
   }
 
+  /// A stream that StreamPlayerScreen resolved itself. The screen keeps the
+  /// player, but the queue, the mini player and the history should know what
+  /// is on screen, and starting a second engine here would double the sound.
+  Future<void> adoptResolved(MediaItem item) async {
+    if (_queue.current?.id == item.id) {
+      return;
+    }
+    _queue.replace(<MediaItem>[item]);
+    notifyListeners();
+    await _library.saveProgress(
+      mediaId: item.id,
+      positionMs: 0,
+      durationMs: item.durationMs,
+      privateMode: _settings.settings.privateMode,
+    );
+  }
+
   Future<void> playQueue(List<MediaItem> items, {int startIndex = 0}) async {
     if (items.isEmpty) {
       return;
@@ -171,6 +188,11 @@ class PlayerProvider extends ChangeNotifier {
     _audio = player;
     _equalizer = EqualizerController(player: player, effect: effect);
     await _equalizer!.apply(_settings.settings.equalizerBands);
+    // Applying gains is not the same as turning the effect on: Android keeps it
+    // bypassed until it is enabled, so a custom curve used to do nothing.
+    await _equalizer!.setEnabled(
+      _settings.settings.equalizerBands.any((double gain) => gain.abs() > 0.01),
+    );
     final audio_service.MediaItem tag = audio_service.MediaItem(
       id: item.id,
       title: item.title,

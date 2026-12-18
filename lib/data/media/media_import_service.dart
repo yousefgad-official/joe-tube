@@ -87,7 +87,8 @@ class MediaImportService {
       kind: isAudio(path) ? MediaKind.audio : MediaKind.video,
       sourceType: MediaSourceType.localFile,
       sourceId: path,
-      author: p.basename(p.dirname(path)),
+      // The folder a file sits in is not who made it.
+      author: '',
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       mimeType: mimeFor(path),

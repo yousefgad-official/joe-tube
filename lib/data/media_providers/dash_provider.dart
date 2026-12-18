@@ -71,7 +71,9 @@ class DashProvider implements MediaSourceProvider {
         formats: formats,
         kind: MediaKind.video,
         httpStatus: response.statusCode,
-        supportsResume: true,
+        // A DASH manifest says nothing about byte ranges; claiming resume
+        // would make the engine jump to a position the server cannot serve.
+        supportsResume: response.headers.value('accept-ranges') == 'bytes',
       );
     } catch (error) {
       return SourceAnalysis(

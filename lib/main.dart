@@ -13,7 +13,7 @@ Future<void> main() async {
   final Stopwatch boot = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   // ignore: avoid_print
-  print('JOETUBE_PERF main_start');
+  AppLogger.instance.debug('boot main_start');
 
   // Background audio on Android needs the media session registered before any
   // player is created. On desktop it is a no-op.
@@ -60,7 +60,7 @@ Future<void> main() async {
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
     // ignore: avoid_print
-    print('JOETUBE_PERF first_frame_ms=${boot.elapsedMilliseconds}');
+    AppLogger.instance.debug('first frame ms=${boot.elapsedMilliseconds}');
     // Android 13 and later drops every notification until POST_NOTIFICATIONS is
     // granted, so ask once, right after the first frame instead of at the moment
     // a download finishes (a post before the answer would be lost).

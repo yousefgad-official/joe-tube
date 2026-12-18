@@ -226,7 +226,7 @@ class _AudioCenterScreenState extends State<AudioCenterScreen> {
                 const SizedBox(height: 4),
                 Text(
                   supported
-                      ? l10n.t('audio.equalizer')
+                      ? l10n.t('audio.equalizerBandsHint')
                       : '${l10n.t('common.off')} - ${l10n.t('about.platform')}',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
