@@ -112,6 +112,16 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // Real battery numbers for the battery screen: the phone's own values,
+        // never an invented percentage.
+        MethodChannel(messenger, "$channelPrefix/battery").setMethodCallHandler { call, result ->
+            if (call.method == "state") {
+                result.success(batteryState())
+            } else {
+                result.notImplemented()
+            }
+        }
+
         // Installing an update the user agreed to: a content:// URI through the
         // app's own FileProvider, because a file:// URI is refused on Android 7+.
         MethodChannel(messenger, "$channelPrefix/updater").setMethodCallHandler { call, result ->
@@ -337,6 +347,26 @@ class MainActivity : FlutterActivity() {
         } catch (t: Throwable) {
             android.util.Log.e("JOETUBE_NOTIFY", "post failed: ${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    private fun batteryState(): Map<String, Any?> {
+        val manager = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        val intent = registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        val level = manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val status = intent?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        val temperature = (intent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
+        val voltage = (intent?.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) / 1000.0
+        val currentUa = manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        return mapOf(
+            "level" to level,
+            "charging" to charging,
+            "temperature" to temperature,
+            "voltage" to voltage,
+            "currentMa" to currentUa / 1000.0,
+            "healthy" to (level >= 20 && temperature in 0.0..40.0 && voltage >= 3.3)
+        )
     }
 
     /** True when the system will let this app hand an APK to the installer. */
