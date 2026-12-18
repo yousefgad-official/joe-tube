@@ -108,24 +108,35 @@ adb shell input keyevent KEYCODE_ENTER
 sleep 15
 shot 10_search_results
 
-say "audio: play a sample so the player and the mini player get proven"
-ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:duration=20" \
-  -metadata title="Sample Song" -metadata artist="Joe Tube" \
-  -codec:a libmp3lame -q:a 6 /tmp/sample.mp3 > /dev/null 2>&1 || true
-adb shell mkdir -p /sdcard/Music
-adb push /tmp/sample.mp3 /sdcard/Music/sample.mp3 > /dev/null 2>&1 || true
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-  -d file:///sdcard/Music/sample.mp3 > /dev/null 2>&1 || true
-adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null 2>&1 || true
-sleep 8
-go "مركز الصوت"
-shot 15_audio_with_file
-tap "sample"
-sleep 5
-shot 16_now_playing
-adb shell input keyevent KEYCODE_BACK
+say "download one track for real, then prove the player and the mini player"
+go "بحث"
+tap "ابحث"
+adb shell input text "quran"
+adb shell input keyevent KEYCODE_ENTER
+sleep 18
+shot 15_search_before_download
+tap "تنزيل الصوت"
+if [ ! -f "$OUT/16_download_started.png" ]; then :; fi
 sleep 4
-shot 17_mini_player
+shot 16_download_started
+go "التنزيلات"
+sleep 6
+shot 17_downloads_active
+# give the download time to land, then look at the library and open the player
+for i in $(seq 1 8); do
+  sleep 15
+done
+go "التنزيلات"
+shot 18_downloads_after_wait
+go "المكتبة"
+sleep 4
+shot 19_library_after_download
+adb shell input tap 160 250
+sleep 6
+shot 20_now_playing
+adb shell input keyevent KEYCODE_BACK
+sleep 3
+shot 21_mini_player
 
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
