@@ -409,11 +409,20 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     );
   }
 
+  int _lastSecond = -1;
+
   void _onTick() {
     final VideoPlayerController? controller = _controller;
     if (controller == null || !mounted) {
       return;
     }
+    // The controller ticks many times a second and the progress bar only moves
+    // on whole seconds, so the screen is rebuilt once a second instead.
+    final int second = controller.value.position.inSeconds;
+    if (second == _lastSecond && controller.value.isPlaying) {
+      return;
+    }
+    _lastSecond = second;
     setState(() {});
   }
 

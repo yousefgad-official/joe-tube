@@ -477,8 +477,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 }
 
-/// "Check for update": the daily check runs by itself, and this row is the way
-/// to ask on purpose. Nothing installs without the user pressing Install.
 /// Signing out is the only way to remove a YouTube session the browser stored,
 /// and the session is a credential: it must be reachable, not hidden.
 class _YouTubeSessionTile extends StatelessWidget {
@@ -498,7 +496,7 @@ class _YouTubeSessionTile extends StatelessWidget {
           messenger.showSnackBar(
             SnackBar(
               content: Text(
-                result == 'failed'
+                result.startsWith('failed')
                     ? l10n.t('msg.failed')
                     : l10n.t('settings.youtubeSignedOut'),
               ),
@@ -511,6 +509,8 @@ class _YouTubeSessionTile extends StatelessWidget {
   }
 }
 
+/// "Check for update": the daily check runs by itself, and this row is the way
+/// to ask on purpose. Nothing installs without the user pressing Install.
 class _UpdateTile extends StatelessWidget {
   const _UpdateTile();
 
