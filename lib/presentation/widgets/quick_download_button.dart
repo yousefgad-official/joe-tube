@@ -63,30 +63,30 @@ class QuickDownloadButton extends StatelessWidget {
       child: IconButton(
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      tooltip: l10n.t(audioOnly ? 'downloads.quickAudio' : 'downloads.quick'),
-      icon: Icon(audioOnly ? Icons.headphones_outlined : Icons.download_outlined),
-      onPressed: () async {
-        final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-        final QuickDownloadResult result = await downloads.quickDownload(
-          url: url,
-          title: title,
-          audioOnly: audioOnly,
-        );
-        // "Already downloaded" is not a failure, and saying so sent people
-        // looking for a problem that was not there.
-        switch (result) {
-          case QuickDownloadResult.alreadyDownloaded:
-            messenger.showSnackBar(
-              SnackBar(content: Text(l10n.t('downloads.alreadyHave'))),
-            );
-          case QuickDownloadResult.failed:
-            messenger.showSnackBar(
-              SnackBar(content: Text(l10n.t('downloads.quickFailed'))),
-            );
-          case QuickDownloadResult.started:
-          case QuickDownloadResult.busy:
-            break;
-        }
+        tooltip: l10n.t(audioOnly ? 'downloads.quickAudio' : 'downloads.quick'),
+        icon: Icon(audioOnly ? Icons.headphones_outlined : Icons.download_outlined),
+        onPressed: () async {
+          final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+          final QuickDownloadResult result = await downloads.quickDownload(
+            url: url,
+            title: title,
+            audioOnly: audioOnly,
+          );
+          // "Already downloaded" is not a failure, and saying so sent people
+          // looking for a problem that was not there.
+          switch (result) {
+            case QuickDownloadResult.alreadyDownloaded:
+              messenger.showSnackBar(
+                SnackBar(content: Text(l10n.t('downloads.alreadyHave'))),
+              );
+            case QuickDownloadResult.failed:
+              messenger.showSnackBar(
+                SnackBar(content: Text(l10n.t('downloads.quickFailed'))),
+              );
+            case QuickDownloadResult.started:
+            case QuickDownloadResult.busy:
+              break;
+          }
         },
       ),
     );

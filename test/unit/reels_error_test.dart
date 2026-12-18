@@ -17,8 +17,8 @@ class _BrokenYtdlp extends YtdlpService {
     if (failing) {
       throw Exception('youtube.com unreachable');
     }
-    return <YtdlpVideo>[
-      const YtdlpVideo(
+    return const <YtdlpVideo>[
+      YtdlpVideo(
         id: 'v1',
         title: 'short',
         webpageUrl: 'https://www.youtube.com/shorts/v1',
