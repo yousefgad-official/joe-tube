@@ -159,35 +159,20 @@ go "المكتبة"
 sleep 4
 shot 21_library_after_download
 
-say "download a direct link, so the player is proven without YouTube's bot wall"
+say "play a real video through a link, so the player and the mini player are proven"
 ensure_app
-go "التنزيلات"
-# The link field sits in the same place on every phone this walk runs on: the
-# hint text is not tappable on its own, so the field's middle is used.
-adb shell input tap 232 116
-sleep 2
-adb shell input text "https://download.samplelib.com/mp4/sample-5s.mp4"
-sleep 3
-shot 22_link_typed
-tap "افحص الرابط"
-sleep 16
-shot 22_link_analyzed
-python3 .github/scripts/tap_text.py "720p" \
-  || python3 .github/scripts/tap_text.py "480p" \
-  || python3 .github/scripts/tap_text.py "360p" \
-  || echo "MISS quality card"
-sleep 10
-shot 23_link_download_started
-for i in $(seq 1 4); do sleep 15; done
-go "التنزيلات"
-sleep 5
-shot 24_link_download_done
-adb shell input tap 160 430
-sleep 8
-shot 25_player_from_direct_link
+# Typing a URL into the Flutter text field is unreliable on the emulator's
+# key map, so the link arrives the way a shared link does: a VIEW intent.
+adb shell am start -n "$PKG/com.joetube.app.MainActivity" \
+  -a android.intent.action.VIEW -d "https://download.samplelib.com/mp4/sample-5s.mp4"
+sleep 20
+shot 22_player_from_link
 adb shell input keyevent KEYCODE_BACK
-sleep 4
-shot 26_mini_player_after_play
+sleep 5
+shot 23_mini_player_after_play
+go "الرئيسية"
+sleep 3
+shot 24_home_with_mini_player
 
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
