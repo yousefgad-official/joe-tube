@@ -31,11 +31,12 @@ void main() {
       'playlist_items',
       'playlists',
       'search_history',
+      'vault_files',
       'watch_history',
     ]) {
       expect(names, contains(expected));
     }
-    expect(await db.getVersion(), 3);
+    expect(await db.getVersion(), 4);
     await database.close();
   });
 
@@ -91,5 +92,25 @@ void main() {
     expect(runner.latestVersion, 3);
     final List<int> versions = allMigrations.map((Migration m) => m.version).toList();
     expect(versions, <int>[1, 2, 3]);
+  });
+
+  test('the vault table holds a locked file and nothing else leaks into it', () async {
+    final AppDatabase database = AppDatabase(
+      factory: databaseFactoryFfi,
+      overridePath: inMemoryDatabasePath,
+    );
+    final Database db = await database.database;
+    await db.insert('vault_files', <String, Object?>{
+      'id': 'v1',
+      'title': 'clip',
+      'file_path': '/storage/emulated/0/Download/clip.mp4',
+      'is_audio': 0,
+      'size_bytes': 1024,
+      'added_at': '2026-12-18T00:00:00.000Z',
+    });
+    final List<Map<String, Object?>> rows = await db.query('vault_files');
+    expect(rows, hasLength(1));
+    expect(rows.first['file_path'], endsWith('clip.mp4'));
+    await database.close();
   });
 }

@@ -13,7 +13,7 @@ class AppConstants {
   static const String creditLine = 'Programmed by Eng. Youssef Gad';
 
   static const String databaseName = 'joetube.db';
-  static const int databaseVersion = 3;
+  static const int databaseVersion = 4;
 
   static const int maxConcurrentDownloadsDefault = 3;
   static const int maxConcurrentDownloadsLimit = 100;

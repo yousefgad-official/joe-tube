@@ -174,11 +174,36 @@ class MigrationV3 extends Migration {
   }
 }
 
+/// The vault: files the user locked away. They stay on the phone, they are just
+/// kept out of the playback tab and out of every list until the vault is opened.
+class MigrationV4 extends Migration {
+  const MigrationV4();
+
+  @override
+  int get version => 4;
+
+  @override
+  Future<void> up(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE vault_files (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        is_audio INTEGER NOT NULL DEFAULT 0,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        added_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX idx_vault_added ON vault_files (added_at DESC)');
+  }
+}
+
 /// Ordered list of every migration the app knows about.
 const List<Migration> allMigrations = <Migration>[
   MigrationV1(),
   MigrationV2(),
   MigrationV3(),
+  MigrationV4(),
 ];
 
 /// Applies migrations between [fromVersion] and [toVersion] inclusive.
