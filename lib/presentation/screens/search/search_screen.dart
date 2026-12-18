@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
+import '../../../domain/entities/download_task.dart';
 import '../../../domain/entities/quick_download_result.dart';
 import '../../../domain/entities/library_entities.dart';
 import '../../providers/feed_provider.dart';
@@ -32,6 +33,11 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
+
+  /// The batch queue: one run at a time, and a stop that the loop honours.
+  int _batchRun = 0;
+  bool _batchStopped = false;
+  String? _batchCurrentUrl;
   bool _searched = false;
 
   /// Batch download: long-press a row to start selecting, then one yellow pill
@@ -125,14 +131,17 @@ class _SearchScreenState extends State<SearchScreen> {
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (BuildContext ctx) => AlertDialog(
-                        title: const Text('تفاصيل'),
+                        title: Text(l10n.t('common.details')),
                         content: SingleChildScrollView(child: SelectableText(feed.searchErrorDetail)),
                         actions: <Widget>[
-                          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إغلاق')),
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: Text(l10n.t('common.close')),
+                          ),
                         ],
                       ),
                     ),
-                    child: const Text('تفاصيل'),
+                    child: Text(l10n.t('common.details')),
                   ),
               ],
             ),
@@ -303,6 +312,10 @@ class _SearchScreenState extends State<SearchScreen> {
       _selected.clear();
     });
     int started = 0;
+    // The batch runs one link at a time on purpose: five extracts at once is how
+    // a source decides you are a bot. What it was missing is a stop.
+    _batchStopped = false;
+    final int run = ++_batchRun;
     // A batch of five used to run five full extracts with nothing on screen.
     // Now it says where it is, and it can be stopped.
     final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> progress =
@@ -311,21 +324,35 @@ class _SearchScreenState extends State<SearchScreen> {
         content: Text(l10n.n('search.downloadingProgress',
             <String, Object>{'done': 0, 'total': chosen.length})),
         duration: const Duration(minutes: 10),
+        action: SnackBarAction(
+          label: l10n.t('search.stopQueue'),
+          onPressed: () => _stopBatch(downloads, current: _batchCurrentUrl),
+        ),
       ),
     );
     for (int i = 0; i < chosen.length; i++) {
       final YtdlpVideo video = chosen[i];
-      if (!mounted) {
-        return;
+      if (!mounted || _batchStopped || run != _batchRun) {
+        break;
       }
       progress.close();
+      _batchCurrentUrl = video.webpageUrl;
       messenger.showSnackBar(SnackBar(
         content: Text(l10n.n('search.downloadingProgress',
             <String, Object>{'done': i, 'total': chosen.length})),
         duration: const Duration(seconds: 1),
+        action: SnackBarAction(
+          label: l10n.t('search.stopQueue'),
+          onPressed: () => _stopBatch(downloads, current: _batchCurrentUrl),
+        ),
       ));
       final QuickDownloadResult result =
           await downloads.quickDownload(url: video.webpageUrl, title: video.title);
+      if (result == QuickDownloadResult.cancelled) {
+        // The stop arrived while this link was being read: nothing was queued
+        // for it, so the queue is genuinely stopped here.
+        break;
+      }
       if (result == QuickDownloadResult.alreadyDownloaded) {
         messenger.showSnackBar(SnackBar(content: Text(l10n.t('downloads.alreadyHave'))));
         continue;
@@ -333,9 +360,39 @@ class _SearchScreenState extends State<SearchScreen> {
       if (result == QuickDownloadResult.started) {
         started++;
       }
+      if (_batchStopped) {
+        // The stop arrived while this file was starting: it must not keep
+        // running in the background after the user said stop.
+        final DownloadTask? task = downloads.taskForUrl(video.webpageUrl);
+        if (task != null) {
+          await downloads.cancel(task.id);
+        }
+        break;
+      }
     }
+    _batchCurrentUrl = null;
     messenger.showSnackBar(
-      SnackBar(content: Text(l10n.n('search.downloadedCount', <String, Object>{'count': started}))),
+      SnackBar(
+        content: Text(l10n.n(_batchStopped ? 'search.downloadedStopped' : 'search.downloadedCount',
+            <String, Object>{'count': started})),
+      ),
     );
+  }
+
+  /// Stops the queue where it is: what finished stays, what has not started
+  /// never starts, and a link being read is not queued at all.
+  void _stopBatch(DownloadProvider downloads, {String? current}) {
+    _batchStopped = true;
+    _batchRun++;
+    if (current != null) {
+      downloads.cancelPreparing(current);
+      final DownloadTask? task = downloads.taskForUrl(current);
+      if (task != null) {
+        downloads.cancel(task.id);
+      }
+    }
+    if (mounted) {
+      setState(() {});
+    }
   }
 }

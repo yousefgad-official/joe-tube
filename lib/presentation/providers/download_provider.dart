@@ -171,9 +171,15 @@ class DownloadProvider extends ChangeNotifier {
       return QuickDownloadResult.busy;
     }
     _quickBusy.add(url);
+    _quickCancelled.remove(url);
     notifyListeners();
     try {
       final SourceAnalysis analysis = await _services.sourceResolver.analyze(url);
+      // Stopping the queue while a link is being resolved cannot abort the
+      // extract, but it must not queue the file afterwards either.
+      if (_quickCancelled.remove(url)) {
+        return QuickDownloadResult.cancelled;
+      }
       final AppSettings settings = await _services.settingsRepository.load();
       final MediaFormat? format = defaultFormatFor(
         analysis,
@@ -201,6 +207,17 @@ class DownloadProvider extends ChangeNotifier {
   /// True while a row's link is still being resolved, so the button can show a
   /// spinner instead of looking dead.
   bool isPreparing(String url) => _quickBusy.contains(url);
+
+  /// Links the user stopped while they were still being resolved. A stopped
+  /// link is never queued, so the queue really stops where the user said.
+  final Set<String> _quickCancelled = <String>{};
+
+  void cancelPreparing(String url) {
+    if (_quickBusy.contains(url)) {
+      _quickCancelled.add(url);
+    }
+    notifyListeners();
+  }
 
   /// The newest task for a link, so a row can show its progress and its cancel.
   DownloadTask? taskForUrl(String url) {

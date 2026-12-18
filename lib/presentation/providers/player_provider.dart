@@ -20,7 +20,13 @@ import 'settings_provider.dart';
 /// `just_audio` for audio (with background playback and lock-screen controls on
 /// Android). Queue logic lives in [PlaybackQueue] so it can be unit tested.
 class PlayerProvider extends ChangeNotifier {
-  PlayerProvider(AppServices services, this._library, this._settings);
+  /// [desktop] exists so a test can act like the desktop it is describing: on a
+  /// Linux test runner `Platform.isLinux` would otherwise make every test take
+  /// the system-player branch by accident.
+  PlayerProvider(AppServices services, this._library, this._settings, {bool? desktop})
+      : _desktop = desktop ?? (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  final bool _desktop;
   final LibraryProvider _library;
   final SettingsProvider _settings;
 
@@ -176,16 +182,13 @@ class PlayerProvider extends ChangeNotifier {
       }
       final String? localPath = item.localPath;
       // Windows has no in-app player plugin: hand the file to the system player
-      // instead of showing a plugin exception as the error.
-      if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
-          localPath != null &&
-          localPath.isNotEmpty) {
-        final bool opened = await launchUrl(Uri.file(localPath));
+      // instead of showing a plugin exception as the error. This is the only
+      // place that opens a file from outside the app, so history, the library
+      // and the player all get the same answer.
+      if (_desktop) {
         _initialising = false;
         _playing = false;
-        _error = opened
-            ? 'الفيديو بيتشغل في مشغل الجهاز.'
-            : 'مش قادر أفتح الملف في مشغل الجهاز.';
+        _error = await _openWithSystemPlayer(localPath, remoteUrl: item.sourceId);
         notifyListeners();
         return;
       }
@@ -202,6 +205,35 @@ class PlayerProvider extends ChangeNotifier {
     } finally {
       _initialising = false;
       notifyListeners();
+    }
+  }
+
+
+  /// Hands a local file to the system player on a desktop.
+  ///
+  /// A row from history or the library can outlive its file - the user cleaned
+  /// the folder, or moved the card. Asking the system to open a path that is not
+  /// there throws a raw platform exception in English, so the file is checked
+  /// first and the answer is always one short Arabic sentence.
+  Future<String> _openWithSystemPlayer(String? localPath, {String? remoteUrl}) async {
+    final bool hasFile = localPath != null && localPath.trim().isNotEmpty;
+    if (hasFile && !File(localPath).existsSync()) {
+      // The row outlived its file: say so instead of asking the system to open
+      // a path that is not there.
+      return 'الملف مش موجود على الجهاز.';
+    }
+    final Uri? target = hasFile
+        ? Uri.file(localPath!)
+        : (remoteUrl != null && remoteUrl.startsWith('http') ? Uri.tryParse(remoteUrl) : null);
+    if (target == null) {
+      return 'الملف مش موجود على الجهاز.';
+    }
+    try {
+      final bool opened = await launchUrl(target);
+      return opened ? 'الفيديو بيتشغل في مشغل الجهاز.' : 'مش قادر أفتح الملف في مشغل الجهاز.';
+    } catch (error) {
+      AppLogger.instance.error('Opening $target in the system player failed', error);
+      return 'مش قادر أفتح الملف في مشغل الجهاز.';
     }
   }
 

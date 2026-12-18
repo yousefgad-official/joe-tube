@@ -11,4 +11,8 @@ enum QuickDownloadResult {
 
   /// The button was already working on this link.
   busy,
+
+  /// The user stopped the queue before this link was queued. Nothing runs in
+  /// the background for it.
+  cancelled,
 }

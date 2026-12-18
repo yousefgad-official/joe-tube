@@ -85,6 +85,7 @@ class QuickDownloadButton extends StatelessWidget {
               );
             case QuickDownloadResult.started:
             case QuickDownloadResult.busy:
+            case QuickDownloadResult.cancelled:
               break;
           }
         },
