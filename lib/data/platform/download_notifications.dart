@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../../core/utils/error_text.dart';
 import '../../domain/entities/download_task.dart';
 
 /// The download queue's own notifications.
@@ -41,6 +42,28 @@ class DownloadNotifications {
     try {
       await _channel.invokeMethod<void>('update', <String, Object?>{
         'items': tasks.map(_toMap).toList(growable: false),
+      });
+    } on PlatformException {
+      // A notification is a nicety; never fail a download because of it.
+    } on MissingPluginException {
+      // Desktop and tests.
+    }
+  }
+
+  /// A finished download says so once, and stays until the user taps it.
+  /// Tapping opens the app on that download.
+  Future<void> completed(DownloadTask task) => _event('completed', task);
+
+  /// A failed download says why, once, and opens the row that failed.
+  Future<void> failed(DownloadTask task) => _event('failed', task);
+
+  Future<void> _event(String kind, DownloadTask task) async {
+    try {
+      await _channel.invokeMethod<void>('event', <String, Object?>{
+        'kind': kind,
+        'id': task.id,
+        'title': task.title,
+        'reason': ErrorText.code(task.errorMessage ?? ''),
       });
     } on PlatformException {
       // A notification is a nicety; never fail a download because of it.

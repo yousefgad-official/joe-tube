@@ -38,6 +38,10 @@ class MainActivity : FlutterActivity() {
     /** A link opened with VIEW, or shared as text with SEND. */
     private fun currentLink(): String? {
         val incoming = intent ?: return null
+        // A notification tap asks for a screen inside the app, not for a link.
+        if (incoming.getStringExtra("joetube_route") == "downloads") {
+            return "joetube://downloads"
+        }
         if (incoming.action == android.content.Intent.ACTION_VIEW) {
             return incoming.data?.toString()
         }
@@ -105,10 +109,11 @@ class MainActivity : FlutterActivity() {
                 "show" -> {
                     val title = call.argument<String>("title") ?: "Joe Tube"
                     val body = call.argument<String>("body") ?: ""
+                    val taskId = call.argument<String>("taskId") ?: ""
                     // Android 13+ drops every notification until the user grants
                     // POST_NOTIFICATIONS, so ask the first time we need it.
                     ensureNotificationPermission()
-                    showNotification(title, body)
+                    showNotification(title, body, taskId)
                     result.success(null)
                 }
                 "state" -> result.success(notificationState())
@@ -340,12 +345,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun showNotification(title: String, body: String) {
+    private fun showNotification(title: String, body: String, taskId: String = "") {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "joetube_downloads"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Joe Tube downloads", NotificationManager.IMPORTANCE_DEFAULT)
-            channel.description = "Download finished or failed"
+            val channel = NotificationChannel(
+                channelId,
+                getString(R.string.done_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+            channel.description = getString(R.string.done_channel_description)
             manager.createNotificationChannel(channel)
         }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -358,8 +367,25 @@ class MainActivity : FlutterActivity() {
             .setContentText(body)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setAutoCancel(true)
+        // Tapping opens the app on the downloads tab, where the row is.
+        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            putExtra("joetube_route", "downloads")
+            if (taskId.isNotEmpty()) {
+                putExtra("joetube_task", taskId)
+            }
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        if (launch != null) {
+            val pending = PendingIntent.getActivity(
+                this,
+                taskId.hashCode(),
+                launch,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setContentIntent(pending)
+        }
         try {
-            manager.notify(title.hashCode(), builder.build())
+            manager.notify(if (taskId.isEmpty()) title.hashCode() else taskId.hashCode(), builder.build())
             android.util.Log.i("JOETUBE_NOTIFY", "posted title=$title state=${notificationState()}")
         } catch (t: Throwable) {
             android.util.Log.e("JOETUBE_NOTIFY", "post failed: ${t.javaClass.simpleName}: ${t.message}")

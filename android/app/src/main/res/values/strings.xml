@@ -9,4 +9,6 @@
     <string name="download_percent">%1$d%%</string>
     <string name="vault_confirm_title">Open the vault</string>
     <string name="vault_confirm_body">Confirm it is you before the vault opens</string>
+    <string name="done_channel_name">Download results</string>
+    <string name="done_channel_description">Finished and failed downloads</string>
 </resources>

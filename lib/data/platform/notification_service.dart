@@ -59,15 +59,15 @@ class NotificationService {
     }
   }
 
-  Future<void> downloadFinished(String title, {String? path}) async {
-    await _post(title, path);
+  Future<void> downloadFinished(String title, {String? path, String? taskId}) async {
+    await _post(title, path, taskId);
   }
 
-  Future<void> downloadFailed(String title, String reason) async {
-    await _post(title, reason);
+  Future<void> downloadFailed(String title, String reason, {String? taskId}) async {
+    await _post(title, reason, taskId);
   }
 
-  Future<void> _post(String title, String? body) async {
+  Future<void> _post(String title, String? body, [String? taskId]) async {
     _inApp.insert(0, AppNotification(title: title, body: body, at: DateTime.now()));
     if (_inApp.length > 50) {
       _inApp.removeLast();
@@ -77,6 +77,7 @@ class NotificationService {
         await _channel.invokeMethod<void>('show', <String, Object?>{
           'title': title,
           'body': body ?? '',
+          'taskId': taskId ?? '',
         });
       } on PlatformException {
         // A notification is a nicety; never fail a download because of it.

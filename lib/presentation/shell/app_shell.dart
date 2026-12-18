@@ -80,6 +80,11 @@ class _AppShellState extends State<AppShell> {
     _linkChannel.setMethodCallHandler((MethodCall call) async {
       if (call.method == 'open' && call.arguments is String) {
         final String url = call.arguments as String;
+        // A notification tap asks for a screen, not for a video.
+        if (url.startsWith('joetube://downloads')) {
+          _go(_downloadsIndex);
+          return;
+        }
         if (url.isNotEmpty && mounted) {
           _openVideo(
             YtdlpVideo(

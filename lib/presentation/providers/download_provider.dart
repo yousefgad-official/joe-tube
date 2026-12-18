@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../app_services.dart';
+import '../../core/utils/error_text.dart';
 import '../../core/utils/id_generator.dart';
 import '../../core/utils/logger.dart';
 import '../../domain/entities/app_settings.dart';
@@ -302,11 +303,15 @@ class DownloadProvider extends ChangeNotifier {
     // One notification per running file, kept alive by the foreground service.
     _services.downloadNotifications.update(active, force: active.isEmpty);
     if (task.status == DownloadStatus.completed && _notifiedCompletions.add(task.id)) {
-      _services.notificationService.downloadFinished(task.title, path: task.filePath);
+      _services.notificationService.downloadFinished(task.title, path: task.filePath, taskId: task.id);
     }
   }
 
   void _onTaskFailed(DownloadTask task) {
-    _services.notificationService.downloadFailed(task.title, task.errorMessage ?? 'error');
+    _services.notificationService.downloadFailed(
+      task.title,
+      ErrorText.code(task.errorMessage ?? 'error'),
+      taskId: task.id,
+    );
   }
 }

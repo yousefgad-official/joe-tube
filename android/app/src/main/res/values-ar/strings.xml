@@ -9,4 +9,6 @@
     <string name="download_percent">%1$d%%</string>
     <string name="vault_confirm_title">فتح الخزنة</string>
     <string name="vault_confirm_body">اتأكد إنك صاحب الجهاز قبل ما تفتح الخزنة</string>
+    <string name="done_channel_name">نتائج التنزيل</string>
+    <string name="done_channel_description">التنزيلات اللي خلصت واللي فشلت</string>
 </resources>
