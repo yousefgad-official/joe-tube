@@ -178,13 +178,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               tooltip: l10n.t('a11y.pickFolder'),
               icon: const Icon(Icons.folder_open),
               onPressed: () async {
+                // Taken before the first await: the dialog can outlive this
+                // widget, and reading context afterwards is what the analyzer
+                // warns about.
+                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
                 final String? path = await FilePicker.getDirectoryPath();
                 if (path == null) {
                   return;
                 }
                 // A folder the app cannot write to would only fail later, on a
                 // download the user already asked for: try it now.
-                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
                 if (!await _canWrite(path)) {
                   messenger.showSnackBar(
                     SnackBar(content: Text(l10n.t('settings.folderNotWritable'))),
