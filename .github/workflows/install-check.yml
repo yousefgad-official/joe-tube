@@ -44,9 +44,22 @@ jobs:
             sleep 20
             adb exec-out screencap -p > launched.png
             ls -l launched.png
+            echo "=== who claims a shared text link (ACTION_SEND text/plain)"
+            adb shell cmd package query-activities -a android.intent.action.SEND -t text/plain 2>&1 | grep -iE "name=|joetube" | head -20
+            echo "=== who claims a youtube link (ACTION_VIEW https://www.youtube.com/watch?v=x)"
+            adb shell cmd package query-activities -a android.intent.action.VIEW -d "https://www.youtube.com/watch?v=dQw4w9WgXcQ" 2>&1 | grep -iE "name=|joetube" | head -20
+            echo "=== who claims a video file (ACTION_VIEW content video/mp4)"
+            adb shell cmd package query-activities -a android.intent.action.VIEW -t video/mp4 2>&1 | grep -iE "name=|joetube" | head -20
+            echo "=== the resolver's own answer for a shared link"
+            adb shell am start -a android.intent.action.SEND -t text/plain -e android.intent.extra.TEXT "https://www.youtube.com/watch?v=dQw4w9WgXcQ" 2>&1 | tail -5
+            sleep 6
+            adb exec-out screencap -p > chooser.png
+            ls -l chooser.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: install-evidence
-          path: launched.png
+          path: |
+            launched.png
+            chooser.png
           if-no-files-found: warn
