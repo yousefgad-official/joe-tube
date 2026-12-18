@@ -66,7 +66,7 @@ class DownloadEngine {
     int maxConcurrent = AppConstants.maxConcurrentDownloadsDefault,
     int speedLimitKbps = 0,
     bool wifiOnly = false,
-    Future<bool> Function()? isMetered,
+    Future<bool?> Function()? isMetered,
     HttpClient Function()? clientFactory,
     YtdlpDownload? ytdlpDownload,
   })  : _repository = repository,
@@ -91,7 +91,7 @@ class DownloadEngine {
   int _speedLimitKbps;
   bool _wifiOnly;
   bool _downloadPlaylists = false;
-  final Future<bool> Function()? _isMetered;
+  final Future<bool?> Function()? _isMetered;
 
   int get maxConcurrent => _maxConcurrent;
   int get speedLimitKbps => _speedLimitKbps;
@@ -149,17 +149,23 @@ class DownloadEngine {
         if (next == null) {
           break;
         }
-        if (_wifiOnly && await _meteredNow()) {
-          // Wi-Fi only is a promise about the user's data bill: hold the task,
-          // visibly, with the reason instead of spending their allowance.
-          final DownloadTask held = next.copyWith(
-            status: DownloadStatus.paused,
-            errorMessage: 'مستني شبكة واي فاي',
-            updatedAt: DateTime.now(),
-          );
-          await _repository.upsert(held);
-          onChanged?.call(held);
-          break;
+        if (_wifiOnly) {
+          final bool? metered = await _meteredNow();
+          if (metered != false) {
+            // Wi-Fi only is a promise about the user's data bill: hold the task,
+            // visibly, with the reason instead of spending their allowance. An
+            // unreadable connection is held too, and says so.
+            final DownloadTask held = next.copyWith(
+              status: DownloadStatus.paused,
+              errorMessage: metered == null
+                  ? 'مش قادر أتأكد من نوع الشبكة، هستنى واي فاي'
+                  : 'مستني شبكة واي فاي',
+              updatedAt: DateTime.now(),
+            );
+            await _repository.upsert(held);
+            onChanged?.call(held);
+            break;
+          }
         }
         final DownloadTask running = next.copyWith(
           status: DownloadStatus.running,
@@ -176,8 +182,9 @@ class DownloadEngine {
     }
   }
 
-  Future<bool> _meteredNow() async {
-    final Future<bool> Function()? check = _isMetered;
+  /// True when metered, false when free, null when it could not be read.
+  Future<bool?> _meteredNow() async {
+    final Future<bool?> Function()? check = _isMetered;
     if (check == null) {
       return false;
     }
@@ -185,7 +192,7 @@ class DownloadEngine {
       return await check();
     } catch (error) {
       AppLogger.instance.warning('Could not read the network type: $error');
-      return false;
+      return null;
     }
   }
 

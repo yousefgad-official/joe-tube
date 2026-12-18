@@ -251,20 +251,25 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun isMetered(): Boolean {
+    /**
+     * "metered", "unmetered" or "unknown". Unknown is its own answer: a failed
+     * lookup used to read as "not metered", which let a "Wi-Fi only" download
+     * spend the user's data allowance without ever saying so.
+     */
+    private fun isMetered(): String {
         return try {
             val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            val network = manager.activeNetwork ?: return false
-            val caps = manager.getNetworkCapabilities(network) ?: return false
-            if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) {
-                false
+            val network = manager.activeNetwork ?: return "unknown"
+            val caps = manager.getNetworkCapabilities(network) ?: return "unknown"
+            if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                "unknown"
+            } else if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) {
+                "unmetered"
             } else {
-                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                "metered"
             }
         } catch (t: Throwable) {
-            // Unknown is treated as unmetered: a wrong "metered" would block a
-            // download the user asked for.
-            false
+            "unknown"
         }
     }
 

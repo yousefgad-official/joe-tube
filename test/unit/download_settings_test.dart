@@ -76,6 +76,29 @@ void main() {
     await guarded.dispose();
   });
 
+  test('an unreadable connection is held and says why, not treated as Wi-Fi', () async {
+    final DownloadEngine guarded = DownloadEngine(
+      repository: SqliteDownloadRepository(database),
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      wifiOnly: true,
+      isMetered: () async => null,
+    );
+    await repository.upsert(DownloadTask(
+      id: 'dl_unknown_net',
+      url: 'http://127.0.0.1:1/never.bin',
+      title: 'clip unknown network',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+
+    await guarded.pump();
+    final DownloadTask? task = await repository.byId('dl_unknown_net');
+    expect(task!.status, DownloadStatus.paused);
+    expect(task.errorMessage, contains('مش قادر أتأكد'));
+    await guarded.dispose();
+  });
+
   test('Wi-Fi only does not hold a download on an unmetered network', () async {
     final DownloadEngine guarded = DownloadEngine(
       repository: SqliteDownloadRepository(database),

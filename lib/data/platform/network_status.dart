@@ -24,17 +24,27 @@ class NetworkStatus {
     }
   }
 
-  Future<bool> isMetered() async {
+  /// True when the connection may cost the user money, false when it is free,
+  /// and null when the answer could not be read. Null is not false: a download
+  /// that promised to wait for Wi-Fi must not treat a failed lookup as consent.
+  Future<bool?> isMetered() async {
     if (!Platform.isAndroid) {
       return false;
     }
     try {
-      final bool? value = await _channel.invokeMethod<bool>('isMetered');
-      return value ?? false;
+      final String? value = await _channel.invokeMethod<String>('isMetered');
+      switch (value) {
+        case 'metered':
+          return true;
+        case 'unmetered':
+          return false;
+        default:
+          return null;
+      }
     } on PlatformException {
-      return false;
+      return null;
     } on MissingPluginException {
-      return false;
+      return null;
     }
   }
 }
