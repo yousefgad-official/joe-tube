@@ -27,8 +27,29 @@ tap() {
 }
 
 open_drawer() {
-  tap "Open navigation menu" || true
-  sleep 1
+  # The drawer button's own label is not always exposed, so fall back to its
+  # position: the hamburger sits at the top corner of the app bar.
+  python3 .github/scripts/tap_text.py "Open navigation menu" > /dev/null 2>&1 \
+    || adb shell input tap 40 52
+  sleep 2
+}
+
+# Go to a destination by its label: the bottom bar first, then the drawer, and
+# the drawer is scrolled once because it lists more items than fit on screen.
+go() {
+  if python3 .github/scripts/tap_text.py "$1" > /dev/null 2>&1; then
+    sleep 3
+    return 0
+  fi
+  open_drawer
+  if python3 .github/scripts/tap_text.py "$1" > /dev/null 2>&1; then
+    sleep 3
+    return 0
+  fi
+  adb shell input swipe 160 500 160 200 300
+  sleep 2
+  python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"
+  sleep 3
 }
 
 say "install"
@@ -42,17 +63,12 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 25
 shot 01_home
 
-for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:الصوتيات" "06_reels:ريلز" "07_storage:التخزين" "11_vault:الخزنة" "12_battery:البطارية" "13_cleaner:المنظف"; do
+for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:مركز الصوت" "06_reels:ريلز" "07_storage:التخزين" "11_vault:الخزنة" "12_battery:البطارية" "13_cleaner:المنظف"; do
   name="${pair%%:*}"
   label="${pair#*:}"
-  open_drawer
-  tap "$label"
+  go "$label"
   shot "$name"
-  # Back to the home tab through the drawer: BACK can leave the app or land on a
-  # full-screen player, and then every later screenshot is the wrong screen.
-  open_drawer
-  tap "الرئيسية"
-  sleep 2
+  go "الرئيسية"
 done
 
 say "browser from a home site tile"
@@ -65,8 +81,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 
 say "settings"
-open_drawer
-tap "الإعدادات"
+go "الإعدادات"
 shot 08_settings
 tap "تحقّق من تحديث"
 shot 09_update_check
@@ -74,8 +89,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 
 say "search"
-open_drawer
-tap "بحث"
+go "بحث"
 tap "ابحث"
 adb shell input text "quran"
 adb shell input keyevent KEYCODE_ENTER
