@@ -28,9 +28,10 @@ class LibraryScreen extends StatelessWidget {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     // Reading the user's own videos and songs needs the media permission; ask
     // for it here, at the moment the screen needs it, not at start-up.
-    if (!await ensureStoragePermission(context)) {
-      return;
-    }
+    // The system picker hands over the file the user chose, so a refused media
+    // permission explains itself but must not stop the import: asking is help,
+    // not a gate.
+    await ensureStoragePermission(context);
     final List<PlatformFile> picked = await FilePicker.pickFiles(type: FileType.media);
     if (picked.isEmpty) {
       return;

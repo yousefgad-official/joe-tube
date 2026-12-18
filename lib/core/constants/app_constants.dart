@@ -5,7 +5,7 @@ class AppConstants {
   static const String appName = 'Joe Tube';
   static const String appTagline = 'Video, audio and media, on your terms.';
   static const String version = '2.9.1';
-  static const int buildNumber = 200;
+  static const int buildNumber = 291;
   static const String releaseName = 'JOE TUBE v2.0 - Universal Download Engine';
 
   /// The credit line the client asked for, word for word. It lives here so it

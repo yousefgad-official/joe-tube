@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -178,10 +179,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icon: const Icon(Icons.folder_open),
               onPressed: () async {
                 final String? path = await FilePicker.getDirectoryPath();
-                if (path != null) {
-                  await settings.setDownloadFolder(path);
-                  services.paths.setDownloadRoot(path);
+                if (path == null) {
+                  return;
                 }
+                // A folder the app cannot write to would only fail later, on a
+                // download the user already asked for: try it now.
+                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+                if (!await _canWrite(path)) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(l10n.t('settings.folderNotWritable'))),
+                  );
+                  return;
+                }
+                await settings.setDownloadFolder(path);
+                services.paths.setDownloadRoot(path);
               },
             ),
           ),
@@ -603,4 +614,21 @@ class _UpdateTile extends StatelessWidget {
       onTap: busy ? null : () => _run(context),
     );
   }
+
+/// Writes and removes a probe file, so a read-only folder is refused here
+/// instead of failing the first download that lands in it.
+Future<bool> _canWrite(String path) async {
+  try {
+    final Directory dir = Directory(path);
+    if (!dir.existsSync()) {
+      await dir.create(recursive: true);
+    }
+    final File probe = File(p.join(path, '.joetube-write-test'));
+    await probe.writeAsString('ok', flush: true);
+    await probe.delete();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 }

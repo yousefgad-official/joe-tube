@@ -31,9 +31,10 @@ class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStat
     final AppLocalizations l10n = AppLocalizations.of(context);
     final VaultProvider vault = context.read<VaultProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    if (!await ensureStoragePermission(context)) {
-      return;
-    }
+    // The system picker hands over the file the user chose, so a refused media
+    // permission explains itself but must not stop the import: asking is help,
+    // not a gate.
+    await ensureStoragePermission(context);
     final List<PlatformFile> picked = await FilePicker.pickFiles(type: FileType.media);
     if (picked.isEmpty) {
       return;
