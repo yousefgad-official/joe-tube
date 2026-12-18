@@ -39,11 +39,28 @@ open_drawer() {
 # Go to a destination by its label: the bottom bar first, then the drawer, and
 # the drawer is scrolled once because it lists more items than fit on screen.
 # Bring the app back if a stray tap left it: BACK on a root screen closes it.
+# Wait until the app owns the focused window. Taps sent before it draws its
+# first frame make Android blame the app for an input timeout and kill it, so
+# every relaunch waits here instead of sleeping a fixed number of seconds.
+wait_for_app() {
+  local i=0
+  while [ "$i" -lt 60 ]; do
+    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*joetube"; then
+      return 0
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "the app never took focus within 60s"
+  return 1
+}
+
 ensure_app() {
   if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*joetube"; then
     echo "the app is not in front, relaunching"
     adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-    sleep 8
+    wait_for_app || true
+    sleep 3
   fi
 }
 
@@ -71,8 +88,9 @@ adb shell pm grant "$PKG" android.permission.READ_MEDIA_VIDEO 2>/dev/null || tru
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO 2>/dev/null || true
 
 say "launch"
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-sleep 25
+adb shell am start -W -n "$PKG/com.joetube.app.MainActivity" | tee "$OUT/cold_start.txt" || true
+wait_for_app || true
+sleep 20
 shot 01_home
 
 for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:مركز الصوت" "06_reels:ريلز" "07_storage:التخزين" "11_vault:الخزنة" "12_battery:البطارية" "13_cleaner:المنظف"; do
