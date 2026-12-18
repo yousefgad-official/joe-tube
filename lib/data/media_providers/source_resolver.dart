@@ -5,6 +5,7 @@ import 'direct_http_provider.dart';
 import 'hls_provider.dart';
 import 'local_file_provider.dart';
 import 'media_source_provider.dart';
+import 'ytdlp_provider.dart';
 import 'youtube_provider.dart';
 
 /// Picks the provider for a link and runs it. Providers are ordered by
@@ -15,6 +16,7 @@ class SourceResolver {
             <MediaSourceProvider>[
               const LocalFileProvider(),
               const YoutubeProvider(),
+              const YtdlpProvider(),
               const HlsProvider(),
               const DashProvider(),
               const DirectHttpProvider(),

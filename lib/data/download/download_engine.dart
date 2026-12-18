@@ -282,7 +282,9 @@ class DownloadEngine {
       // YouTube goes through yt-dlp: it is the only path that can produce a
       // file from a watch page, and refusing it would make the app unable to
       // download the source people actually paste.
-      final bool isYoutube = working.providerId == 'youtube' && _ytdlpDownload != null;
+      final String? provider = working.providerId;
+      final bool isYoutube =
+          (provider == 'youtube' || provider == 'ytdlp') && _ytdlpDownload != null;
       final bool isHls = working.url.toLowerCase().contains('.m3u8');
       working = isYoutube
           ? await _downloadYtdlp(working, dir)
