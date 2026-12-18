@@ -235,6 +235,13 @@ adb shell input keyevent KEYCODE_BACK
 sleep 4
 shot 28_mini_player
 
+say "notifications: a real one on the shade, not a claim"
+adb shell cmd statusbar expand-notifications || true
+sleep 4
+shot 29_notifications
+adb shell cmd statusbar collapse || true
+sleep 2
+
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -40 || true
