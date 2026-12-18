@@ -48,6 +48,11 @@ for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:الت�
   open_drawer
   tap "$label"
   shot "$name"
+  # Back to the home tab through the drawer: BACK can leave the app or land on a
+  # full-screen player, and then every later screenshot is the wrong screen.
+  open_drawer
+  tap "الرئيسية"
+  sleep 2
 done
 
 say "browser from a home site tile"
