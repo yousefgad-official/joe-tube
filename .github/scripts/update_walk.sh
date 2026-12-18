@@ -54,7 +54,20 @@ SCREEN_H=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | cut -dx -f2 | tr -dc
 SCREEN_H=${SCREEN_H:-640}
 NAV_Y=$((SCREEN_H * 88 / 100))
 
+nav_tap() {
+  case "$1" in
+    "الرئيسية") adb shell input tap 293 "$NAV_Y" ;;
+    "ريلز") adb shell input tap 212 "$NAV_Y" ;;
+    "المكتبة") adb shell input tap 134 "$NAV_Y" ;;
+    "التنزيلات") adb shell input tap 72 "$NAV_Y" ;;
+    "الإعدادات") adb shell input tap 20 "$NAV_Y" ;;
+    *) return 1 ;;
+  esac
+  sleep 3
+}
+
 go() {
+  nav_tap "$1" && { sleep 2; return 0; }
   python3 .github/scripts/tap_text.py "$1" --min-y "$NAV_Y" > /dev/null 2>&1 && { sleep 3; return 0; }
   open_drawer
   python3 .github/scripts/tap_text.py "$1" || echo "MISS nav $1"
@@ -132,7 +145,8 @@ say "install it"
 python3 .github/scripts/tap_text.py "ثبّت" --last || python3 .github/scripts/tap_text.py "تثبيت" --last || python3 .github/scripts/tap_text.py "Install" --last || echo "MISS install button"
 sleep 8
 shot 05_system_installer
-python3 .github/scripts/tap_text.py "تثبيت" || python3 .github/scripts/tap_text.py "Install" || echo "MISS confirm install"
+# The system installer answers in the device language, which here is English.
+python3 .github/scripts/tap_text.py "Update" --last || python3 .github/scripts/tap_text.py "تحديث" --last || python3 .github/scripts/tap_text.py "Install" --last || echo "MISS confirm install"
 sleep 20
 echo "after $(version_code)"
 ensure_app
