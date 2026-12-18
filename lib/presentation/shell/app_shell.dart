@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -64,7 +66,6 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   static const MethodChannel _linkChannel = MethodChannel('joetube/links');
 
@@ -92,35 +93,29 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  static const int _vaultIndex = 12;
-
   bool _askingForLock = false;
 
-  Future<void> _go(int index) async {
-    // The vault asks the phone's own lock first: a vault that opens for anyone
-    // holding the phone is not a vault. A second tap while the prompt is up is
-    // ignored instead of leaving a second answer waiting forever.
-    if (index == _vaultIndex && _index != _vaultIndex && !_askingForLock) {
-      _askingForLock = true;
-      bool allowed = false;
-      try {
-        allowed = await const DeviceLock()
-            .authenticate()
-            .timeout(const Duration(seconds: 60), onTimeout: () => false);
-      } finally {
-        _askingForLock = false;
-      }
-      if (!allowed) {
-        return;
-      }
+  /// The phone's own lock, asked once, with a deadline. A second tap while the
+  /// prompt is up is ignored instead of leaving a second answer waiting.
+  Future<bool> _unlockVault() async {
+    if (_askingForLock) {
+      return false;
     }
+    _askingForLock = true;
+    try {
+      return await const DeviceLock()
+          .authenticate()
+          .timeout(const Duration(seconds: 60), onTimeout: () => false);
+    } finally {
+      _askingForLock = false;
+    }
+  }
+
+  Future<void> _go(int index) async {
     if (!mounted) {
       return;
     }
     setState(() => _index = index);
-    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-      Navigator.of(context).pop();
-    }
   }
 
   Widget _screen(int index) {
@@ -133,16 +128,25 @@ class _AppShellState extends State<AppShell> {
         // The search-first surface: one search field, the tab strip, the site
         // tiles and the feed, with My Files one tap away.
         return HomeScreen(
-          onOpenDownloads: () => _pushScreen(ExtraScreen.myFiles),
-          onOpenLibrary: () => _pushScreen(ExtraScreen.myFiles),
+          onOpenDownloads: () => unawaited(_pushScreen(ExtraScreen.myFiles)),
+          onOpenLibrary: () => unawaited(_pushScreen(ExtraScreen.myFiles)),
           onOpenPlayer: _openNowPlaying,
+          onOpenVideo: _openVideo,
         );
     }
   }
 
   /// The screens that used to be bar items. They are reached from Settings, so
   /// nothing the app could do before became unreachable.
-  void _pushScreen(ExtraScreen screen) {
+  Future<void> _pushScreen(ExtraScreen screen) async {
+    // The vault asks the phone's own lock first, whichever door it is opened
+    // from: a vault that opens for anyone holding the phone is not a vault.
+    if (screen == ExtraScreen.vault && !await _unlockVault()) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
     final Widget page;
     switch (screen) {
       case ExtraScreen.myFiles:
@@ -172,7 +176,10 @@ class _AppShellState extends State<AppShell> {
       case ExtraScreen.cleaner:
         page = const CleanerScreen();
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (!mounted) {
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   /// The now-playing screen replaces the old player tab, which rendered a
@@ -322,11 +329,13 @@ class _AppShellState extends State<AppShell> {
     }
 
     return Scaffold(
-      key: _scaffoldKey,
-      appBar: AppBar(
-        title: Text(_title(_index, l10n)),
-        actions: _actions(context),
-      ),
+      // The player brings its own bar; two of them stacked is 112dp of chrome.
+      appBar: _index == _playIndex
+          ? null
+          : AppBar(
+              title: Text(_title(_index, l10n)),
+              actions: _actions(context),
+            ),
       body: body,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _primaryIndex(_index),
@@ -343,8 +352,8 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  // Bottom bar: home, reels, library, downloads, settings. Everything else
-  // lives in the drawer so the five that matter stay one tap away.
+  // Bottom bar: the search-first download surface, the player and settings.
+  // Everything else is one tap inside Settings -> Tools.
   static const List<int> _primaryDestinations = <int>[0, 1, 2];
 
   int _primaryIndex(int index) {

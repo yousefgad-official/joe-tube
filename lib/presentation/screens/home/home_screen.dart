@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +19,8 @@ import '../../widgets/category_strip.dart';
 import '../../widgets/site_grid.dart';
 import '../browser/in_app_browser_screen.dart';
 import '../../widgets/storage_permission_gate.dart';
+import '../../../core/utils/error_text.dart';
+import '../../../data/ytdlp/ytdlp_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -24,11 +28,15 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenDownloads,
     required this.onOpenLibrary,
     required this.onOpenPlayer,
+    this.onOpenVideo,
   });
 
   final VoidCallback onOpenDownloads;
   final VoidCallback onOpenLibrary;
   final VoidCallback onOpenPlayer;
+
+  /// Opens a shelf item. The shell owns how a video is played.
+  final ValueChanged<YtdlpVideo>? onOpenVideo;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -143,6 +151,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+          if (feed.loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
           CategoryStrip(
             // The strip the reference app keeps under the search field. The
             // labels are its five shelves; the content behind them stays Quran.
@@ -154,8 +167,65 @@ class _HomeScreenState extends State<HomeScreen> {
               l10n.t('home.tabSubs'),
             ],
             selected: feed.homeCategory,
-            onSelected: (int index) => context.read<FeedProvider>().loadHomeCategory(index),
+            onSelected: (int index) =>
+                unawaited(context.read<FeedProvider>().loadHomeCategory(index)),
           ),
+          // The shelf the strip selects, drawn right under it. Without this the
+          // strip cost a full yt-dlp search per tap and changed nothing.
+          if (feed.items.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SizedBox(
+                height: 176,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: feed.items.take(12).length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final YtdlpVideo video = feed.items.take(12).elementAt(index);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: SizedBox(
+                        width: 200,
+                        child: Card(
+                          child: InkWell(
+                            onTap: () => widget.onOpenVideo?.call(video),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Expanded(
+                                    child: Text(
+                                      video.title,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    video.uploader,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            )
+          else if (feed.error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(ErrorText.friendly(feed.error!), style: theme.textTheme.bodySmall),
+            ),
           SiteGrid(onOpen: (SiteShortcut site) => _openBrowser(site.url)),
           SectionHeader(title: l10n.t('home.quickActions')),
           Padding(

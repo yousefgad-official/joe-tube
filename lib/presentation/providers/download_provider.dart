@@ -330,7 +330,7 @@ class DownloadProvider extends ChangeNotifier {
   void _onTaskFailed(DownloadTask task) {
     _services.notificationService.downloadFailed(
       task.title,
-      ErrorText.code(task.errorMessage ?? 'error'),
+      ErrorText.friendly(task.errorMessage ?? 'error'),
       taskId: task.id,
     );
   }
