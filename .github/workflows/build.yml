@@ -110,13 +110,21 @@ jobs:
           $env:JOETUBE_YTDLP = (Resolve-Path "build/windows/x64/runner/Release/yt-dlp.exe").Path
           Write-Host "YTDLP_SMOKE using $env:JOETUBE_YTDLP"
           flutter test test/ytdlp_windows_smoke_test.dart --reporter expanded
+      - name: Read the version
+        id: ver
+        shell: pwsh
+        run: |
+          $line = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+          $name = ($line -split '\+')[0]
+          "name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "version $name"
       - name: Package portable ZIP
         shell: pwsh
         run: |
           $src = "build/windows/x64/runner/Release"
           if (-not (Test-Path $src)) { throw "Windows release output not found at $src" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "$src/*" -DestinationPath "dist/JoeTube-2.0.0-windows.zip" -Force
+          Compress-Archive -Path "$src/*" -DestinationPath "dist/JoeTube-${{ steps.ver.outputs.name }}-windows.zip" -Force
           Get-ChildItem dist | Format-Table Name, Length
       - name: Package installer (best effort)
         shell: pwsh
@@ -126,13 +134,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $iss = @'
           [Setup]
+          AppId={{6F1B7C52-3A4E-4A0E-9C1D-6A0F2D9B71E4}
           AppName=Joe Tube
-          AppVersion=2.9.1
+          AppVersion=${{ steps.ver.outputs.name }}
           AppPublisher=JOE TUBE
+          UsePreviousAppDir=yes
+          UsePreviousGroup=yes
+          CloseApplications=yes
           DefaultDirName={autopf}\Joe Tube
           DefaultGroupName=Joe Tube
           OutputDir=dist
-          OutputBaseFilename=JoeTube-2.9.1-windows-setup
+          OutputBaseFilename=JoeTube-${{ steps.ver.outputs.name }}-windows-setup
           Compression=lzma
           ArchitecturesAllowed=x64compatible
           ArchitecturesInstallIn64BitMode=x64compatible
