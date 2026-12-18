@@ -55,8 +55,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             icon: const Icon(Icons.content_copy_outlined),
             onPressed: () async {
               final PlaylistProvider provider = context.read<PlaylistProvider>();
-              final List<MediaItem> duplicates = await provider.duplicates();
-              final int removed = await provider.removeDuplicates();
+              final List<MediaItem> duplicates =
+                  await provider.duplicates(widget.playlist.id);
+              final int removed = await provider.removeDuplicates(widget.playlist.id);
               if (!context.mounted) {
                 return;
               }

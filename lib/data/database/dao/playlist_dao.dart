@@ -152,22 +152,26 @@ class PlaylistDao {
     await touch(playlistId);
   }
 
-  /// Media that appears more than once across all playlists.
-  Future<List<MediaItem>> duplicates() async {
+  /// Media that appears more than once in one playlist. Counting across every
+  /// playlist made a song that sits in two lists look like a duplicate that
+  /// [removeDuplicates] then never removed.
+  Future<List<MediaItem>> duplicates(String playlistId) async {
     final List<Map<String, Object?>> rows = await db.rawQuery('''
       SELECT m.* FROM ${MediaDao.table} m
       WHERE m.id IN (
-        SELECT media_id FROM $items GROUP BY media_id HAVING COUNT(*) > 1
+        SELECT media_id FROM $items WHERE playlist_id = ?
+        GROUP BY media_id HAVING COUNT(*) > 1
       )
       ORDER BY m.title
-    ''');
+    ''', <Object?>[playlistId]);
     return rows.map(_mediaFromRow).toList(growable: false);
   }
 
-  Future<int> removeDuplicates() async {
+  Future<int> removeDuplicates(String playlistId) async {
     final List<Map<String, Object?>> rows = await db.rawQuery('''
-      SELECT id, playlist_id, media_id, position FROM $items ORDER BY playlist_id, media_id, position
-    ''');
+      SELECT id, playlist_id, media_id, position FROM $items
+      WHERE playlist_id = ? ORDER BY playlist_id, media_id, position
+    ''', <Object?>[playlistId]);
     final Set<String> seen = <String>{};
     final List<String> toDelete = <String>[];
     for (final Map<String, Object?> row in rows) {

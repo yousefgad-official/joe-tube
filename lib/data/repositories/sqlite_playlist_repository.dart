@@ -66,10 +66,10 @@ class SqlitePlaylistRepository implements PlaylistRepository {
       (await _dao).reorder(playlistId, mediaIdsInOrder);
 
   @override
-  Future<List<MediaItem>> duplicates() async => (await _dao).duplicates();
+  Future<List<MediaItem>> duplicates(String playlistId) async => (await _dao).duplicates(playlistId);
 
   @override
-  Future<int> removeDuplicates() async => (await _dao).removeDuplicates();
+  Future<int> removeDuplicates(String playlistId) async => (await _dao).removeDuplicates(playlistId);
 
   @override
   Future<List<Map<String, Object?>>> exportJson() async => (await _dao).exportAll();

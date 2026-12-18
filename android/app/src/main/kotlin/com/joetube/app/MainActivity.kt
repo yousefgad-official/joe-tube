@@ -40,7 +40,8 @@ class MainActivity : FlutterActivity() {
         val incoming = intent ?: return null
         // A notification tap asks for a screen inside the app, not for a link.
         if (incoming.getStringExtra("joetube_route") == "downloads") {
-            return "joetube://downloads"
+            val task = incoming.getStringExtra("joetube_task")
+            return if (task.isNullOrBlank()) "joetube://downloads" else "joetube://downloads?task=$task"
         }
         if (incoming.action == android.content.Intent.ACTION_VIEW) {
             return incoming.data?.toString()

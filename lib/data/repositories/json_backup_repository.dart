@@ -88,26 +88,37 @@ class JsonBackupRepository implements BackupRepository {
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('Not a Joe Tube backup');
     }
+    // Nothing is written until the whole file has been read and understood: a
+    // half-applied restore used to leave the library mixed with a broken file.
+    // A file written before the field existed is a version 1 backup.
+    final Object? version = decoded['formatVersion'] ?? formatVersion;
+    if (version is! int || version > formatVersion) {
+      throw FormatException(
+        'Backup version $version is not supported by this build ($formatVersion).',
+      );
+    }
     final List<Object?> rawItems = (decoded['media'] as List<Object?>?) ?? <Object?>[];
     final List<MediaItem> items = rawItems
         .whereType<Map<String, Object?>>()
         .map((Map<String, Object?> json) => MediaItem.fromJson(json))
         .toList(growable: false);
-    await _media.upsertMany(items);
-
-    final List<Object?> rawPlaylists = (decoded['playlists'] as List<Object?>?) ?? <Object?>[];
-    final int playlistItems = await _playlists.importJson(
-      rawPlaylists.whereType<Map<String, Object?>>().toList(growable: false),
-    );
-
+    final List<Object?> rawPlaylists =
+        (decoded['playlists'] as List<Object?>?) ?? <Object?>[];
+    final List<Map<String, Object?>> playlists =
+        rawPlaylists.whereType<Map<String, Object?>>().toList(growable: false);
     final Map<String, Object?> rawSettings =
         (decoded['settings'] as Map<String, Object?>?) ?? <String, Object?>{};
+    final List<Object?> rawHistory = (decoded['history'] as List<Object?>?) ?? <Object?>[];
+
+    await _media.upsertMany(items);
+
+    final int playlistItems = await _playlists.importJson(playlists);
+
     final AppSettings settings = AppSettings.fromMap(<String, String>{
       for (final MapEntry<String, Object?> entry in rawSettings.entries) entry.key: '${entry.value}',
     });
     await _settings.save(settings);
 
-    final List<Object?> rawHistory = (decoded['history'] as List<Object?>?) ?? <Object?>[];
     for (final Object? entry in rawHistory) {
       if (entry is! Map<String, Object?>) {
         continue;

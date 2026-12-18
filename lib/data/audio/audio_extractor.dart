@@ -54,6 +54,18 @@ class AudioExtractionException implements Exception {
   String toString() => message;
 }
 
+/// Picks a free file name in [directory] so converting a second video called
+/// `clip.mp4` cannot overwrite the audio made from the first one.
+String freeAudioPath(Directory directory, String baseName, String extension) {
+  String candidate = p.join(directory.path, '$baseName.$extension');
+  int n = 2;
+  while (File(candidate).existsSync()) {
+    candidate = p.join(directory.path, '$baseName ($n).$extension');
+    n++;
+  }
+  return candidate;
+}
+
 /// Converts a local (or downloaded) video into an audio file.
 ///
 /// Android uses the platform MediaExtractor/MediaMuxer channel, which can remux
@@ -117,9 +129,10 @@ class AndroidAudioExtractor implements AudioExtractor {
     int? bitrateKbps,
     int? sampleRate,
   }) async {
-    final String targetPath = p.join(
-      outputDirectory.path,
-      '${p.basenameWithoutExtension(source.path)}.${format.extension}',
+    final String targetPath = freeAudioPath(
+      outputDirectory,
+      p.basenameWithoutExtension(source.path),
+      format.extension,
     );
     final String? result = await _channel.invokeMethod<String>('extractAudio', <String, Object?>{
       'input': source.path,
@@ -198,11 +211,12 @@ class FfmpegAudioExtractor implements AudioExtractor {
     if (ffmpeg == null) {
       throw const AudioExtractionException('FFmpeg is not installed.');
     }
-    final String targetPath = p.join(
-      outputDirectory.path,
-      '${p.basenameWithoutExtension(source.path)}.${format.extension}',
+    final String targetPath = freeAudioPath(
+      outputDirectory,
+      p.basenameWithoutExtension(source.path),
+      format.extension,
     );
-    final List<String> args = <String>['-y', '-i', source.path, '-vn'];
+    final List<String> args = <String>['-i', source.path, '-vn'];
     if (bitrateKbps != null && format.supportsBitrate) {
       args.addAll(<String>['-b:a', '${bitrateKbps}k']);
     }

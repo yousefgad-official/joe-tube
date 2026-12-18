@@ -13,6 +13,23 @@ import '../../domain/entities/source_analysis.dart';
 /// Download queue state for the UI. The engine does the work; this provider
 /// keeps the screen in sync and records what the user picked.
 class DownloadProvider extends ChangeNotifier {
+  /// The task a notification tap asked for, so the list can point at it
+  /// instead of dropping the user at the top of a long queue.
+  String? focusTaskId;
+
+  void focusTask(String id) {
+    focusTaskId = id;
+    notifyListeners();
+  }
+
+  void clearFocus() {
+    if (focusTaskId == null) {
+      return;
+    }
+    focusTaskId = null;
+    notifyListeners();
+  }
+
   DownloadProvider(this._services) {
     _services.downloadEngine.onChanged = _onTaskChanged;
     _services.downloadEngine.onFailed = _onTaskFailed;

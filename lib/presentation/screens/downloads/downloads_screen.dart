@@ -28,6 +28,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
   final TextEditingController _linkController = TextEditingController();
   late final TabController _tabController = TabController(length: 3, vsync: this);
 
+  /// A notification tap names one task; the list scrolls to it and marks it.
+  final GlobalKey _focusKey = GlobalKey();
+  String? _revealedFor;
+
   /// The status filter the old tab bar carried; the tabs are now the file kinds,
   /// so the states live in one chip row instead of five tabs.
   DownloadStatus? _statusFilter;
@@ -443,7 +447,21 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
       separatorBuilder: (BuildContext context, int index) => const Divider(height: 1),
       itemBuilder: (BuildContext context, int index) {
         final DownloadTask task = tasks[index];
-        return DownloadTaskRow(
+        final bool focused = downloads.focusTaskId == task.id;
+        if (focused && _revealedFor != task.id) {
+          _revealedFor = task.id;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final BuildContext? rowContext = _focusKey.currentContext;
+            if (rowContext != null) {
+              Scrollable.ensureVisible(
+                rowContext,
+                duration: const Duration(milliseconds: 300),
+                alignment: 0.2,
+              );
+            }
+          });
+        }
+        final Widget row = DownloadTaskRow(
           task: task,
           wide: wide,
           onPause: () => downloads.pause(task.id),
@@ -475,6 +493,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
             }
             await _pickFormat(context, downloads, again, l10n, audioOnly: task.isAudioOnly);
           },
+        );
+        if (!focused) {
+          return row;
+        }
+        return ColoredBox(
+          key: _focusKey,
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+          child: row,
         );
       },
     );

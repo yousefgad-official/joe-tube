@@ -9,6 +9,7 @@ import '../../data/ytdlp/ytdlp_service.dart';
 import '../../data/ytdlp/stream_url_cache.dart';
 import '../../domain/entities/media_item.dart';
 import '../../core/theme/app_colors.dart';
+import '../providers/download_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
@@ -174,6 +175,11 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     if (link.startsWith('joetube://downloads')) {
+      final Uri route = Uri.parse(link);
+      final String? task = route.queryParameters['task'];
+      if (task != null && task.isNotEmpty && mounted) {
+        context.read<DownloadProvider>().focusTask(task);
+      }
       _go(_downloadsIndex);
       return;
     }

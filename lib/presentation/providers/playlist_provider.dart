@@ -79,10 +79,11 @@ class PlaylistProvider extends ChangeNotifier {
     await loadItems(playlistId);
   }
 
-  Future<List<MediaItem>> duplicates() => _services.playlistRepository.duplicates();
+  Future<List<MediaItem>> duplicates(String playlistId) =>
+      _services.playlistRepository.duplicates(playlistId);
 
-  Future<int> removeDuplicates() async {
-    final int removed = await _services.playlistRepository.removeDuplicates();
+  Future<int> removeDuplicates(String playlistId) async {
+    final int removed = await _services.playlistRepository.removeDuplicates(playlistId);
     await refresh();
     return removed;
   }
