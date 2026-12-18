@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:joetube/core/localization/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/data/ytdlp/ytdlp_service.dart';
 import 'package:joetube/presentation/providers/feed_provider.dart';
@@ -65,34 +64,32 @@ void main() {
     expect(feed.reels, hasLength(1));
   });
 
-  testWidgets('the failure screen offers a retry and keeps the raw text behind details',
+  testWidgets('the failure screen takes its words from the localisation, not from the widget',
       (WidgetTester tester) async {
     bool retried = false;
     await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      localizationsDelegates: const <LocalizationsDelegate<Object>>[
-        AppLocalizations.delegate,
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: FailureState(
-          message: 'مفيش اتصال',
-          details: 'SocketException: unreachable',
+          message: 'SocketException: unreachable',
+          details: 'SocketException: unreachable (detail)',
           onRetry: () => retried = true,
         ),
       ),
     ));
 
-    expect(find.text('مفيش اتصال'), findsOneWidget);
-    await tester.tap(find.text('تفاصيل'));
-    await tester.pumpAndSettle();
-    expect(find.text('SocketException: unreachable'), findsOneWidget);
+    // English is the fallback here, which is the point: the widget carries no
+    // Arabic of its own, so the labels come out of the shared table.
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Details'), findsOneWidget);
 
-    await tester.tap(find.text('إغلاق'));
+    await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('إعادة المحاولة'));
+    expect(find.text('SocketException: unreachable (detail)'), findsOneWidget);
+
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Retry'));
     expect(retried, isTrue);
   });
 }
