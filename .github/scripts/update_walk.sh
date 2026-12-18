@@ -104,8 +104,13 @@ shot 01_before_library
 say "ask the app for an update"
 go "الإعدادات"
 sleep 4
-python3 .github/scripts/tap_text.py "افحص التحديث" || python3 .github/scripts/tap_text.py "تحقّق من تحديث" || echo "MISS check for update"
-sleep 10
+for i in $(seq 1 6); do
+  adb shell input swipe 160 520 160 180 300
+  sleep 1
+done
+sleep 2
+python3 .github/scripts/tap_text.py "تحقّق من تحديث" || python3 .github/scripts/tap_text.py "افحص التحديث" || echo "MISS check for update"
+sleep 12
 shot 02_update_found
 
 say "accept the download"

@@ -103,9 +103,11 @@ go "المكتبة"
 sleep 4
 shot 01_before_library
 go "الإعدادات"
+sleep 5
+# One tap on a visible, persisted choice: the light theme. If it is still light
+# after the update, the app's stored settings came through with it.
+python3 .github/scripts/tap_text.py "فاتح" || echo "MISS the light theme"
 sleep 4
-python3 .github/scripts/tap_text.py "تحديث تلقائي" || python3 .github/scripts/tap_text.py "افحص التحديثات تلقائيًا" || echo "MISS the auto-update switch"
-sleep 3
 shot 02_before_settings
 
 say "install the new build on top, without uninstalling anything"
