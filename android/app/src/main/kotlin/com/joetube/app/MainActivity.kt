@@ -112,6 +112,23 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // Installing an update the user agreed to: a content:// URI through the
+        // app's own FileProvider, because a file:// URI is refused on Android 7+.
+        MethodChannel(messenger, "$channelPrefix/updater").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "install" -> {
+                    val path = call.argument<String>("path")
+                    if (path == null) {
+                        result.error("bad_args", "path is required", null)
+                    } else {
+                        result.success(installApk(File(path)))
+                    }
+                }
+                "canInstall" -> result.success(canInstallPackages())
+                else -> result.notImplemented()
+            }
+        }
+
         // The download queue's foreground notifications. Dart pushes the whole
         // queue; the service only renders it.
         val downloadChannel = MethodChannel(messenger, "$channelPrefix/downloads")
@@ -319,6 +336,53 @@ class MainActivity : FlutterActivity() {
             android.util.Log.i("JOETUBE_NOTIFY", "posted title=$title state=${notificationState()}")
         } catch (t: Throwable) {
             android.util.Log.e("JOETUBE_NOTIFY", "post failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** True when the system will let this app hand an APK to the installer. */
+    private fun canInstallPackages(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return true
+        }
+        return packageManager.canRequestPackageInstalls()
+    }
+
+    /**
+     * Opens the system installer for the downloaded APK. Returns "needs_permission"
+     * when the user still has to allow installs from Joe Tube, and sends them to
+     * that switch instead of failing silently.
+     */
+    private fun installApk(file: File): String {
+        if (!file.exists()) {
+            return "missing_file"
+        }
+        if (!canInstallPackages()) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .setData(Uri.parse("package:$packageName"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Throwable) {
+                // The user can still find the switch by hand.
+            }
+            return "needs_permission"
+        }
+        return try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            "started"
+        } catch (t: Throwable) {
+            android.util.Log.e("JOETUBE_UPDATE", "install failed: ${t.javaClass.simpleName}: ${t.message}")
+            "failed"
         }
     }
 

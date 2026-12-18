@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The downloaded update lives in the app's cache; the installer is handed a
+     content:// URI for exactly that folder. -->
+<paths>
+    <cache-path name="updates" path="." />
+    <files-path name="files" path="." />
+</paths>

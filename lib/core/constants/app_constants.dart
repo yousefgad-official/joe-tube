@@ -4,7 +4,7 @@ class AppConstants {
 
   static const String appName = 'Joe Tube';
   static const String appTagline = 'Video, audio and media, on your terms.';
-  static const String version = '2.0.0';
+  static const String version = '2.8.0';
   static const int buildNumber = 200;
   static const String releaseName = 'JOE TUBE v2.0 - Universal Download Engine';
 

@@ -30,6 +30,7 @@ class AppSettings {
     this.hasYoutubeApiKey = false,
     this.searchYoutube = false,
     this.lastBackupAt,
+    this.lastUpdateCheckAt,
   });
 
   final String themeMode;
@@ -63,6 +64,10 @@ class AppSettings {
   final bool searchYoutube;
   final String? lastBackupAt;
 
+  /// ISO time of the last update check, so the daily check runs once a day and
+  /// not on every launch.
+  final String? lastUpdateCheckAt;
+
   bool get thumbnailsAllowed => !hideThumbnails && !dataSaver;
 
   AppSettings copyWith({
@@ -94,6 +99,7 @@ class AppSettings {
     bool? hasYoutubeApiKey,
     bool? searchYoutube,
     String? lastBackupAt,
+    String? lastUpdateCheckAt,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -124,6 +130,7 @@ class AppSettings {
       hasYoutubeApiKey: hasYoutubeApiKey ?? this.hasYoutubeApiKey,
       searchYoutube: searchYoutube ?? this.searchYoutube,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+      lastUpdateCheckAt: lastUpdateCheckAt ?? this.lastUpdateCheckAt,
     );
   }
 
@@ -156,6 +163,7 @@ class AppSettings {
         'hasYoutubeApiKey': '$hasYoutubeApiKey',
         'searchYoutube': '$searchYoutube',
         if (lastBackupAt != null) 'lastBackupAt': lastBackupAt!,
+        if (lastUpdateCheckAt != null) 'lastUpdateCheckAt': lastUpdateCheckAt!,
       };
 
   factory AppSettings.fromMap(Map<String, String> map) {
@@ -213,6 +221,7 @@ class AppSettings {
       hasYoutubeApiKey: readBool('hasYoutubeApiKey', defaults.hasYoutubeApiKey),
       searchYoutube: readBool('searchYoutube', defaults.searchYoutube),
       lastBackupAt: map['lastBackupAt'],
+      lastUpdateCheckAt: map['lastUpdateCheckAt'],
     );
   }
 }

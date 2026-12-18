@@ -11,6 +11,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/logger.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/update_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -381,6 +382,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ]),
+        section(l10n.t('settings.updates'), <Widget>[
+          const _UpdateTile(),
+        ]),
         section(l10n.t('settings.about'), <Widget>[
           ListTile(
             title: Text(l10n.t('settings.reset')),
@@ -434,4 +438,116 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
 
+}
+
+/// "Check for update": the daily check runs by itself, and this row is the way
+/// to ask on purpose. Nothing installs without the user pressing Install.
+class _UpdateTile extends StatelessWidget {
+  const _UpdateTile();
+
+  Future<void> _run(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final UpdateProvider updates = context.read<UpdateProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+
+    await updates.check();
+    if (!context.mounted) {
+      return;
+    }
+    switch (updates.stage) {
+      case UpdateStage.upToDate:
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.n('update.upToDate', <String, Object>{'version': AppConstants.version}))),
+        );
+        return;
+      case UpdateStage.failed:
+        messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.failed'))));
+        return;
+      case UpdateStage.available:
+        break;
+      default:
+        return;
+    }
+
+    final bool? wants = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l10n.n('update.available', <String, Object>{'version': updates.release?.version ?? ''})),
+        content: Text(l10n.t('update.download')),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.t('update.later'))),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(l10n.t('update.download'))),
+        ],
+      ),
+    );
+    if (wants != true) {
+      return;
+    }
+    final bool ready = await updates.download();
+    if (!context.mounted) {
+      return;
+    }
+    if (!ready) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.hashFailed'))));
+      return;
+    }
+    final bool? install = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l10n.t('update.verified')),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.t('update.later'))),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(l10n.t('update.install'))),
+        ],
+      ),
+    );
+    if (install != true) {
+      return;
+    }
+    await updates.install();
+    if (!context.mounted) {
+      return;
+    }
+    if (updates.error == 'needs_permission') {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.t('update.needsPermission'))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final UpdateProvider updates = context.watch<UpdateProvider>();
+    String subtitle = AppConstants.version;
+    switch (updates.stage) {
+      case UpdateStage.checking:
+        subtitle = l10n.t('update.checking');
+      case UpdateStage.upToDate:
+        subtitle = l10n.n('update.upToDate', <String, Object>{'version': AppConstants.version});
+      case UpdateStage.available:
+        subtitle = l10n.n('update.available', <String, Object>{'version': updates.release?.version ?? ''});
+      case UpdateStage.downloading:
+        subtitle = l10n.n('update.downloading', <String, Object>{'percent': (updates.progress * 100).round()});
+      case UpdateStage.ready:
+        subtitle = l10n.t('update.verified');
+      case UpdateStage.failed:
+        subtitle = l10n.t('update.failed');
+      case UpdateStage.idle:
+      case UpdateStage.installing:
+        break;
+    }
+    final bool busy = updates.stage == UpdateStage.checking || updates.stage == UpdateStage.downloading;
+    return ListTile(
+      leading: const Icon(Icons.system_update_outlined),
+      title: Text(l10n.t('update.check')),
+      subtitle: Text(subtitle),
+      trailing: busy
+          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
+          : IconButton(
+              tooltip: l10n.t('update.check'),
+              icon: const Icon(Icons.refresh),
+              onPressed: () => _run(context),
+            ),
+      onTap: busy ? null : () => _run(context),
+    );
+  }
 }

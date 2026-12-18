@@ -1,0 +1,136 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../../app_services.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/logger.dart';
+import '../../data/platform/app_installer.dart';
+import '../../data/update/update_service.dart';
+
+enum UpdateStage { idle, checking, upToDate, available, downloading, ready, installing, failed }
+
+/// Drives the app's own update: a daily check, a download the user agreed to,
+/// a sha256 check against the release's own file, then the system installer.
+class UpdateProvider extends ChangeNotifier {
+  UpdateProvider(this._services, {UpdateService? service, AppInstaller? installer})
+      : _service = service ?? UpdateService(),
+        _installer = installer ?? AppInstaller();
+
+  final AppServices _services;
+  final UpdateService _service;
+  final AppInstaller _installer;
+
+  UpdateStage _stage = UpdateStage.idle;
+  AppRelease? _release;
+  double _progress = 0;
+  String? _error;
+  String? _installMessage;
+  File? _file;
+
+  UpdateStage get stage => _stage;
+  AppRelease? get release => _release;
+  double get progress => _progress;
+  String? get error => _error;
+  String? get installMessage => _installMessage;
+
+  /// The daily check: at most once every 24 hours, and never while the user is
+  /// in the middle of something else. A failure is silent here; only an explicit
+  /// "check for update" shows the reason.
+  Future<void> checkIfDue() async {
+    try {
+      final settings = await _services.settingsRepository.load();
+      final String? last = settings.lastUpdateCheckAt;
+      if (last != null) {
+        final DateTime? at = DateTime.tryParse(last);
+        if (at != null && DateTime.now().difference(at) < const Duration(hours: 24)) {
+          return;
+        }
+      }
+      await check(manual: false);
+    } catch (error) {
+      AppLogger.instance.warning('Daily update check skipped: $error');
+    }
+  }
+
+  Future<void> check({bool manual = true}) async {
+    _stage = UpdateStage.checking;
+    _error = null;
+    _installMessage = null;
+    if (manual) {
+      notifyListeners();
+    }
+    final UpdateCheck result = await _service.check(currentVersion: AppConstants.version);
+    try {
+      final settings = await _services.settingsRepository.load();
+      await _services.settingsRepository.save(
+        settings.copyWith(lastUpdateCheckAt: DateTime.now().toIso8601String()),
+      );
+    } catch (_) {
+      // The timestamp is a nicety; a failure here must not hide the answer.
+    }
+    if (result.hasError) {
+      _stage = UpdateStage.failed;
+      _error = result.error;
+    } else if (result.hasUpdate) {
+      _release = result.release;
+      _stage = UpdateStage.available;
+    } else {
+      _stage = UpdateStage.upToDate;
+    }
+    notifyListeners();
+  }
+
+  /// Downloads the APK and verifies it. Returns true when the file is ready.
+  Future<bool> download() async {
+    final AppRelease? release = _release;
+    if (release == null) {
+      return false;
+    }
+    _stage = UpdateStage.downloading;
+    _progress = 0;
+    _error = null;
+    notifyListeners();
+    final File? file = await _service.download(
+      release,
+      onProgress: (double value) {
+        _progress = value;
+        notifyListeners();
+      },
+    );
+    if (file == null) {
+      _stage = UpdateStage.failed;
+      _error = 'download_or_hash_failed';
+      notifyListeners();
+      return false;
+    }
+    _file = file;
+    _stage = UpdateStage.ready;
+    notifyListeners();
+    return true;
+  }
+
+  /// Opens the system installer for the verified file.
+  Future<void> install() async {
+    final File? file = _file;
+    if (file == null) {
+      return;
+    }
+    _stage = UpdateStage.installing;
+    notifyListeners();
+    _installMessage = await _installer.install(file.path);
+    _stage = _installMessage == 'started' ? UpdateStage.installing : UpdateStage.failed;
+    if (_installMessage == 'needs_permission') {
+      _error = 'needs_permission';
+    }
+    notifyListeners();
+  }
+
+  void reset() {
+    _stage = UpdateStage.idle;
+    _error = null;
+    _installMessage = null;
+    _progress = 0;
+    notifyListeners();
+  }
+}
