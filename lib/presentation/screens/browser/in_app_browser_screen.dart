@@ -98,7 +98,7 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
             Navigator.of(ctx).pop();
             final DownloadTask? task = await downloads.enqueue(analysis: analysis, format: format);
             messenger.showSnackBar(
-              SnackBar(content: Text(task == null ? l10n.t('msg.alreadyExists') : l10n.t('downloads.queue'))),
+              SnackBar(content: Text(task == null ? l10n.t('downloads.quickFailed') : l10n.t('downloads.queue'))),
             );
           },
         ),

@@ -498,11 +498,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
             settings.setDefaultVideoQuality(DownloadProvider.qualityKeyFor(format)),
         onSelected: (MediaFormat format) async {
           Navigator.of(ctx).pop();
-          final DownloadTask? task = await downloads.enqueue(analysis: analysis, format: format);
+          // Choosing a quality is an explicit "download it": an existing file
+          // of the same link must not silently cancel the request.
+          final DownloadTask? task =
+              await downloads.enqueue(analysis: analysis, format: format, force: true);
           messenger.showSnackBar(
             SnackBar(
               content: Text(
-                task == null ? l10n.t('msg.alreadyExists') : l10n.t('downloads.queue'),
+                task == null ? l10n.t('downloads.quickFailed') : l10n.t('downloads.queue'),
               ),
             ),
           );

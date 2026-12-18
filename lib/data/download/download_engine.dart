@@ -384,6 +384,18 @@ class DownloadEngine {
         working = await _finishPartial(working);
       }
       latest = working;
+      if (working.status == DownloadStatus.completed) {
+        // The yt-dlp path finishes inside its own call and never wrote the row,
+        // so a finished download stayed "running, 0%" forever and kept the
+        // notification and the foreground service alive. The finished row is
+        // written here, once, for every path.
+        final DownloadTask? stored = await _repository.byId(working.id);
+        if (stored == null) {
+          throw const _CancelledException();
+        }
+        await _repository.upsert(working);
+        onChanged?.call(working);
+      }
       if (working.status == DownloadStatus.completed && onCompleted != null) {
         await onCompleted!(working);
       }

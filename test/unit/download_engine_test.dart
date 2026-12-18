@@ -422,6 +422,14 @@ void main() {
     expect(finished.status, DownloadStatus.completed);
     expect(finished.filePath, endsWith('talk.mp4'));
     expect(finished.bytesDownloaded, 5);
+
+    // The row, not the callback: a finished yt-dlp download used to stay
+    // "running, 0%" in the database while the file sat on disk.
+    final DownloadTask? stored = await repository.byId('dl_yt');
+    expect(stored!.status, DownloadStatus.completed);
+    expect(stored.bytesDownloaded, 5);
+    expect(stored.filePath, endsWith('talk.mp4'));
+    expect(File(stored.filePath!).existsSync(), isTrue);
   });
 
   test('a refused YouTube video fails with the real reason, in Arabic', () async {
