@@ -365,35 +365,31 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   Timer? _controlsTimer;
 
   Future<void> _enterFullscreen() async {
+    // The mode switches first and the platform follows: a slow channel call
+    // must not leave the screen looking unchanged after a tap.
+    setState(() {
+      _fullscreen = true;
+      _controlsVisible = true;
+    });
+    _scheduleHideControls();
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
       DeviceOrientation.portraitUp,
     ]);
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _fullscreen = true;
-      _controlsVisible = true;
-    });
-    _scheduleHideControls();
   }
 
   Future<void> _exitFullscreen() async {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
-      DeviceOrientation.portraitUp,
-    ]);
-    if (!mounted) {
-      return;
-    }
+    _controlsTimer?.cancel();
     setState(() {
       _fullscreen = false;
       _controlsVisible = true;
     });
-    _controlsTimer?.cancel();
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+      DeviceOrientation.portraitUp,
+    ]);
   }
 
   void _toggleControls() {

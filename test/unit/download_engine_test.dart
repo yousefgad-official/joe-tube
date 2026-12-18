@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -384,11 +385,16 @@ void main() {
   });
 
   test('a YouTube task downloads through yt-dlp, not HTTP', () async {
-    final Directory outDir = Directory('${tempRoot.path}/videos')..createSync(recursive: true);
     final List<String> calls = <String>[];
+    final Completer<DownloadTask> done = Completer<DownloadTask>();
     final DownloadEngine ytEngine = DownloadEngine(
       repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
+      onChanged: (DownloadTask task) {
+        if (task.id == 'dl_yt' && task.status.isFinished && !done.isCompleted) {
+          done.complete(task);
+        }
+      },
       ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async {
         calls.add('$url|$audioOnly|$directory');
         final File file = File('$directory/talk.mp4');
@@ -408,29 +414,26 @@ void main() {
     ));
 
     await ytEngine.pump();
-    final Stopwatch watch = Stopwatch()..start();
-    DownloadTask? done;
-    while (watch.elapsed < const Duration(seconds: 20)) {
-      done = await repository.byId('dl_yt');
-      if (done != null && done.status.isFinished) {
-        break;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
+    final DownloadTask finished = await done.future.timeout(const Duration(seconds: 15));
 
     expect(calls.length, 1);
     expect(calls.first, contains('watch?v=abc123'));
     expect(calls.first.split('|')[1], 'false');
-    expect(done!.status, DownloadStatus.completed);
-    expect(done.filePath, endsWith('talk.mp4'));
-    expect(done.bytesDownloaded, 5);
-    expect(outDir.existsSync(), isTrue);
+    expect(finished.status, DownloadStatus.completed);
+    expect(finished.filePath, endsWith('talk.mp4'));
+    expect(finished.bytesDownloaded, 5);
   });
 
   test('a refused YouTube video fails with the real reason, in Arabic', () async {
+    final Completer<DownloadTask> failedTask = Completer<DownloadTask>();
     final DownloadEngine ytEngine = DownloadEngine(
       repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
+      onChanged: (DownloadTask task) {
+        if (task.id == 'dl_yt_blocked' && task.status.isFinished && !failedTask.isCompleted) {
+          failedTask.complete(task);
+        }
+      },
       ytdlpDownload: (String url, String directory, {bool audioOnly = false}) async =>
           const YtdlpRunResult(
         exitCode: 1,
@@ -450,17 +453,9 @@ void main() {
     ));
 
     await ytEngine.pump();
-    final Stopwatch watch = Stopwatch()..start();
-    DownloadTask? failed;
-    while (watch.elapsed < const Duration(seconds: 20)) {
-      failed = await repository.byId('dl_yt_blocked');
-      if (failed != null && failed.status.isFinished) {
-        break;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
+    final DownloadTask failed = await failedTask.future.timeout(const Duration(seconds: 15));
 
-    expect(failed!.status, DownloadStatus.failed);
+    expect(failed.status, DownloadStatus.failed);
     expect(failed.errorMessage, isNotNull);
     expect(failed.errorMessage, contains('يوتيوب'));
   });
