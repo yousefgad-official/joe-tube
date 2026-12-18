@@ -3,6 +3,7 @@ import '../../domain/entities/media_format.dart';
 import '../../domain/entities/media_item.dart';
 import '../../domain/entities/source_analysis.dart';
 import 'media_source_provider.dart';
+import '../../core/utils/hosts.dart';
 
 /// YouTube links are downloaded with yt-dlp, the same tool the player and search
 /// use. Nothing here decides that YouTube is off limits: when a particular video
@@ -26,7 +27,7 @@ class YoutubeProvider implements MediaSourceProvider {
   @override
   bool canHandle(Uri uri) {
     final String host = uri.host.toLowerCase();
-    return host.endsWith('youtube.com') || host.endsWith('youtu.be') || host.endsWith('youtube-nocookie.com');
+    return isYoutubeHost(host);
   }
 
   @override

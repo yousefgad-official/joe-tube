@@ -31,6 +31,7 @@ import 'domain/repositories/media_repository.dart';
 import 'domain/repositories/playlist_repository.dart';
 import 'domain/repositories/settings_repository.dart';
 import 'domain/repositories/storage_repository.dart';
+import 'core/utils/hosts.dart';
 
 /// Composition root. Everything below the UI is created once here and handed to
 /// the providers, so tests can build the same graph with an in-memory database.
@@ -112,7 +113,7 @@ class AppServices {
             // YouTube only lets a download through when the request carries the
             // browser's session, so the cookie file is refreshed first.
             final String host = Uri.tryParse(url)?.host ?? '';
-            if (host.endsWith('youtube.com') || host.endsWith('youtu.be')) {
+            if (isYoutubeHost(host)) {
               await ytdlp.syncCookies();
             }
             final YtdlpDownloadResult result =

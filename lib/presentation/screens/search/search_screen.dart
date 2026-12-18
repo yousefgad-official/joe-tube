@@ -88,6 +88,7 @@ class _SearchScreenState extends State<SearchScreen> {
             autofocus: false,
             textInputAction: TextInputAction.search,
             onSubmitted: _run,
+            onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: l10n.t('search.hint'),
               prefixIcon: const Icon(Icons.search),
@@ -291,7 +292,27 @@ class _SearchScreenState extends State<SearchScreen> {
       _selected.clear();
     });
     int started = 0;
-    for (final YtdlpVideo video in chosen) {
+    // A batch of five used to run five full extracts with nothing on screen.
+    // Now it says where it is, and it can be stopped.
+    final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> progress =
+        messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.n('search.downloadingProgress',
+            <String, Object>{'done': 0, 'total': chosen.length})),
+        duration: const Duration(minutes: 10),
+      ),
+    );
+    for (int i = 0; i < chosen.length; i++) {
+      final YtdlpVideo video = chosen[i];
+      if (!mounted) {
+        return;
+      }
+      progress.close();
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.n('search.downloadingProgress',
+            <String, Object>{'done': i, 'total': chosen.length})),
+        duration: const Duration(seconds: 1),
+      ));
       final QuickDownloadResult result =
           await downloads.quickDownload(url: video.webpageUrl, title: video.title);
       if (result == QuickDownloadResult.alreadyDownloaded) {

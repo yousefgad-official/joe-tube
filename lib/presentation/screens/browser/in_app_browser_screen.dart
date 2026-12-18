@@ -10,6 +10,7 @@ import '../../../domain/entities/media_format.dart';
 import '../../../domain/entities/source_analysis.dart';
 import '../../providers/download_provider.dart';
 import '../../widgets/quality_picker_sheet.dart';
+import '../../../core/utils/hosts.dart';
 
 /// The in-app browser the home page's site tiles open.
 ///
@@ -64,7 +65,7 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
   /// for yt-dlp, so every YouTube page that finishes loading refreshes the file.
   Future<void> _saveCookies(String url) async {
     final String host = Uri.tryParse(url)?.host ?? '';
-    if (!host.endsWith('youtube.com') && !host.endsWith('youtu.be')) {
+    if (!isYoutubeHost(host)) {
       return;
     }
     if (!mounted) {

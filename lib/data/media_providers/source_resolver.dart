@@ -7,6 +7,7 @@ import 'local_file_provider.dart';
 import 'media_source_provider.dart';
 import 'ytdlp_provider.dart';
 import 'youtube_provider.dart';
+import '../../core/utils/hosts.dart';
 
 /// Picks the provider for a link and runs it. Providers are ordered by
 /// priority, so a YouTube link never falls through to the direct downloader.
@@ -76,6 +77,6 @@ class SourceResolver {
       return false;
     }
     final String host = uri.host.toLowerCase();
-    return host.endsWith('youtube.com') || host.endsWith('youtu.be');
+    return YoutubeProvider.canHandle(url);
   }
 }

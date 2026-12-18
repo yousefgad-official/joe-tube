@@ -1,3 +1,4 @@
+import 'hosts.dart';
 /// URL and input validation used before a source is trusted.
 class Validators {
   const Validators._();
@@ -36,7 +37,7 @@ class Validators {
     final Uri? uri = Uri.tryParse(trimmed);
     if (uri != null && uri.host.isNotEmpty) {
       final String host = uri.host.toLowerCase();
-      if (host.endsWith('youtube.com') || host.endsWith('youtu.be')) {
+      if (isYoutubeHost(host)) {
         if (host.startsWith('youtu.be')) {
           final String id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
           return _validId(id) ? id : null;

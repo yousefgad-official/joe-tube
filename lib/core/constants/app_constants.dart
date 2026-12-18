@@ -6,7 +6,10 @@ class AppConstants {
   static const String appTagline = 'Video, audio and media, on your terms.';
   static const String version = '2.9.1';
   static const int buildNumber = 291;
-  static const String releaseName = 'JOE TUBE v2.0 - Universal Download Engine';
+  static const String releaseName = 'JOE TUBE';
+  // The version itself lives in pubspec.yaml and is read from the build; a
+  // second copy here would go stale, which is exactly what happened to the
+  // old 'v2.0' string.
 
   /// The credit line the client asked for, word for word. It lives here so it
   /// exists once and a test can hold it to the exact wording.

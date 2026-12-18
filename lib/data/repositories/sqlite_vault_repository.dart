@@ -5,9 +5,10 @@ import '../database/app_database.dart';
 
 /// The vault: files the user locked away.
 ///
-/// Locking keeps a file where it is on the phone and only records that it is
-/// private, so nothing is copied, nothing doubles the storage, and unlocking is
-/// just forgetting the row.
+/// This repository only records which files are private. The move itself lives
+/// in VaultProvider.lock: the file is moved into `<support>/vault/`, its
+/// local_path is updated, and the library stops showing it. So a vaulted file is
+/// really out of the gallery's way, not merely flagged.
 class SqliteVaultRepository {
   SqliteVaultRepository(this._database);
 
