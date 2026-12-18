@@ -5,17 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../domain/entities/media_item.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/library_provider.dart';
-import '../../providers/player_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/media_tile.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/category_strip.dart';
+import '../../widgets/media_thumbnail.dart';
+import '../../widgets/quick_download_button.dart';
 import '../../widgets/site_grid.dart';
 import '../browser/in_app_browser_screen.dart';
 import '../../widgets/storage_permission_gate.dart';
@@ -29,6 +27,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenLibrary,
     required this.onOpenPlayer,
     this.onOpenVideo,
+    this.onOpenSettings,
   });
 
   final VoidCallback onOpenDownloads;
@@ -38,11 +37,32 @@ class HomeScreen extends StatefulWidget {
   /// Opens a shelf item. The shell owns how a video is played.
   final ValueChanged<YtdlpVideo>? onOpenVideo;
 
+  /// The subscriptions tab needs the YouTube session, which lives in Settings.
+  final VoidCallback? onOpenSettings;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _search = TextEditingController();
+  bool _searched = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runSearch(String raw) async {
+    final String query = raw.trim();
+    if (query.isEmpty) {
+      return;
+    }
+    setState(() => _searched = true);
+    await context.read<FeedProvider>().search(query);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -94,10 +114,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final bool allowThumbnails = settings.settings.thumbnailsAllowed;
     final ThemeData theme = Theme.of(context);
 
+    final int tab = feed.homeCategory;
+
     return RefreshIndicator(
       onRefresh: () async {
         await library.refresh();
         await library.refreshHistory();
+        if (feed.homeCategoryQueries[tab].isNotEmpty) {
+          await feed.loadHomeCategory(tab);
+        }
       },
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
@@ -109,6 +134,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 const BrandLogo(height: 30),
                 const Spacer(),
                 IconButton(
+                  tooltip: l10n.t('nav.myFiles'),
+                  onPressed: widget.onOpenLibrary,
+                  icon: const Icon(Icons.video_library_outlined),
+                ),
+                IconButton(
                   tooltip: l10n.t('common.refresh'),
                   onPressed: () async {
                     await library.refresh();
@@ -119,29 +149,27 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(l10n.t('app.tagline'), style: theme.textTheme.bodySmall),
-          ),
-          // Browser first: one search field over the site shortcuts, the way the
-          // app this layout comes from works, and the way the user asked for it.
+          // The Download surface: one search field, then the tab strip, then the
+          // tab's own content. Nothing here opens a browser first.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: TextField(
-              textInputAction: TextInputAction.go,
-              onSubmitted: (String value) {
-                final String query = value.trim();
-                if (query.isEmpty) {
-                  return;
-                }
-                final String target = query.startsWith('http')
-                    ? query
-                    : 'https://m.youtube.com/results?search_query=${Uri.encodeComponent(query)}';
-                _openBrowser(target);
-              },
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _runSearch,
               decoration: InputDecoration(
                 hintText: l10n.t('home.searchHint'),
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: l10n.t('common.clear'),
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _searched = false);
+                        },
+                      ),
                 filled: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
@@ -151,14 +179,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          if (feed.loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: LinearProgressIndicator(minHeight: 2),
-            ),
           CategoryStrip(
-            // The strip the reference app keeps under the search field. The
-            // labels are its five shelves; the content behind them stays Quran.
+            // The strip the reference app keeps under the search field, in its
+            // order: Search, YouTube, Music, More, Sub.
             labels: <String>[
               l10n.t('home.tabSearch'),
               l10n.t('home.tabYoutube'),
@@ -166,181 +189,194 @@ class _HomeScreenState extends State<HomeScreen> {
               l10n.t('home.tabMore'),
               l10n.t('home.tabSubs'),
             ],
-            selected: feed.homeCategory,
-            onSelected: (int index) =>
-                unawaited(context.read<FeedProvider>().loadHomeCategory(index)),
+            selected: tab,
+            onSelected: (int index) => unawaited(feed.loadHomeCategory(index)),
           ),
-          // The shelf the strip selects, drawn right under it. Without this the
-          // strip cost a full yt-dlp search per tap and changed nothing.
-          if (feed.items.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: SizedBox(
-                height: 176,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: feed.items.take(12).length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final YtdlpVideo video = feed.items.take(12).elementAt(index);
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: SizedBox(
-                        width: 200,
-                        child: Card(
-                          child: InkWell(
-                            onTap: () => widget.onOpenVideo?.call(video),
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      video.title,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    video.uploader,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            )
-          else if (feed.error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(ErrorText.friendly(feed.error!), style: theme.textTheme.bodySmall),
+          if (tab == 0) ..._searchSurface(l10n, feed, theme)
+          else if (tab == 1 || tab == 2) ..._feedSurface(l10n, feed, theme, allowThumbnails, audio: tab == 2)
+          else if (tab == 3) ..._moreSurface(l10n, theme)
+          else ..._subsSurface(l10n, theme),
+        ],
+      ),
+    );
+  }
+
+  /// Search: the field's results, with the same rows the feed uses.
+  List<Widget> _searchSurface(AppLocalizations l10n, FeedProvider feed, ThemeData theme) {
+    if (!_searched) {
+      return <Widget>[
+        SectionHeader(title: l10n.t('home.tabSearch')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(l10n.t('home.searchPrompt'), style: theme.textTheme.bodySmall),
+        ),
+      ];
+    }
+    if (feed.searchLoading && feed.searchItems.isEmpty) {
+      return const <Widget>[Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
+    }
+    if (feed.searchError != null && feed.searchItems.isEmpty) {
+      return <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(feed.searchError!, style: theme.textTheme.bodyMedium),
+        ),
+      ];
+    }
+    if (feed.searchItems.isEmpty) {
+      return <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(l10n.t('common.empty'), style: theme.textTheme.bodyMedium),
+        ),
+      ];
+    }
+    return <Widget>[
+      for (final YtdlpVideo video in feed.searchItems) _videoRow(video),
+    ];
+  }
+
+  /// YouTube and Music: the feed for that tab, as full-width rows with the
+  /// download arrow on the row itself.
+  List<Widget> _feedSurface(
+    AppLocalizations l10n,
+    FeedProvider feed,
+    ThemeData theme,
+    bool allowThumbnails, {
+    required bool audio,
+  }) {
+    if (feed.loading && feed.items.isEmpty) {
+      return const <Widget>[Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
+    }
+    if (feed.error != null && feed.items.isEmpty) {
+      return <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(ErrorText.friendly(feed.error!), style: theme.textTheme.bodyMedium),
+        ),
+      ];
+    }
+    if (feed.items.isEmpty) {
+      return <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(l10n.t('common.empty'), style: theme.textTheme.bodyMedium),
+        ),
+      ];
+    }
+    return <Widget>[
+      for (final YtdlpVideo video in feed.items.take(30))
+        _videoRow(video, allowThumbnails: allowThumbnails, audio: audio),
+    ];
+  }
+
+  /// More: the site shortcuts, then the ways to bring something in.
+  List<Widget> _moreSurface(AppLocalizations l10n, ThemeData theme) {
+    final LibraryProvider library = context.watch<LibraryProvider>();
+    return <Widget>[
+      SiteGrid(onOpen: (SiteShortcut site) => _openBrowser(site.url)),
+      SectionHeader(title: l10n.t('home.quickActions')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            FilledButton.icon(
+              onPressed: widget.onOpenDownloads,
+              icon: const Icon(Icons.link, size: 18),
+              label: Text(l10n.t('home.addLink')),
             ),
-          SiteGrid(onOpen: (SiteShortcut site) => _openBrowser(site.url)),
-          SectionHeader(title: l10n.t('home.quickActions')),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
+            OutlinedButton.icon(
+              onPressed: _importFiles,
+              icon: const Icon(Icons.folder_open, size: 18),
+              label: Text(l10n.t('home.importFiles')),
+            ),
+            OutlinedButton.icon(
+              onPressed: widget.onOpenLibrary,
+              icon: const Icon(Icons.video_library_outlined, size: 18),
+              label: Text(l10n.t('nav.library')),
+            ),
+          ],
+        ),
+      ),
+      SectionHeader(title: l10n.t('home.recentlyAdded')),
+      if (library.items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: EmptyState(
+            icon: Icons.play_circle_outline,
+            title: l10n.t('home.emptyTitle'),
+            body: l10n.t('home.emptyBody'),
+            action: FilledButton.icon(
+              onPressed: widget.onOpenDownloads,
+              icon: const Icon(Icons.link),
+              label: Text(l10n.t('home.addLink')),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// Sub: there is no subscription list to show, and an empty list would be a
+  /// lie. It says what it needs - the YouTube session - and offers the door.
+  List<Widget> _subsSurface(AppLocalizations l10n, ThemeData theme) {
+    return <Widget>[
+      EmptyState(
+        icon: Icons.subscriptions_outlined,
+        title: l10n.t('home.subsTitle'),
+        body: l10n.t('home.subsBody'),
+        action: FilledButton.icon(
+          onPressed: widget.onOpenSettings,
+          icon: const Icon(Icons.settings_outlined),
+          label: Text(l10n.t('home.subsAction')),
+        ),
+      ),
+    ];
+  }
+
+  /// One feed row: 16:9 thumbnail, two-line title, uploader, and the download
+  /// arrow the reference puts on every row.
+  Widget _videoRow(YtdlpVideo video, {bool allowThumbnails = true, bool audio = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          GestureDetector(
+            onTap: () => widget.onOpenVideo?.call(video),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: NetworkThumbnail(
+                url: allowThumbnails ? video.thumbnail : '',
+                width: 136,
+                height: 76,
+                placeholder: const ColoredBox(color: Color(0xFF1A1A1A)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                FilledButton.icon(
-                  onPressed: widget.onOpenDownloads,
-                  icon: const Icon(Icons.link, size: 18),
-                  label: Text(l10n.t('home.addLink')),
+                Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                OutlinedButton.icon(
-                  onPressed: _importFiles,
-                  icon: const Icon(Icons.folder_open, size: 18),
-                  label: Text(l10n.t('home.importFiles')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: widget.onOpenLibrary,
-                  icon: const Icon(Icons.video_library_outlined, size: 18),
-                  label: Text(l10n.t('nav.library')),
+                const SizedBox(height: 4),
+                Text(
+                  video.uploader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
           ),
-          if (library.loading) const LinearProgressIndicator(minHeight: 2),
-          if (library.items.isEmpty && !library.loading)
-            Padding(
-              padding: const EdgeInsets.only(top: 40),
-              child: EmptyState(
-                icon: Icons.play_circle_outline,
-                title: l10n.t('home.emptyTitle'),
-                body: l10n.t('home.emptyBody'),
-                action: FilledButton.icon(
-                  onPressed: widget.onOpenDownloads,
-                  icon: const Icon(Icons.link),
-                  label: Text(l10n.t('home.addLink')),
-                ),
-              ),
-            )
-          else ...<Widget>[
-            if (library.historyItems.isNotEmpty) ...<Widget>[
-              SectionHeader(title: l10n.t('home.continueWatching')),
-              SizedBox(
-                height: 168,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: library.historyItems.take(10).length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final MediaItem item = library.historyItems.take(10).elementAt(index);
-                    final double progress = library.historyFor(item.id)?.progress ?? 0;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: SizedBox(
-                        width: 200,
-                        child: Card(
-                          child: InkWell(
-                            onTap: () async {
-                              await context.read<PlayerProvider>().playItem(item);
-                              widget.onOpenPlayer();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      item.title,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  LinearProgressIndicator(value: progress, minHeight: 3),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    <String>[
-                                      if (item.durationMs != null) Formatters.durationFromMs(item.durationMs),
-                                      item.author ?? '',
-                                    ].where((String s) => s.isNotEmpty).join(' - '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-            SectionHeader(title: l10n.t('home.recentlyAdded')),
-            for (final MediaItem item in library.items.take(12))
-              MediaTile(
-                item: item,
-                showThumbnail: allowThumbnails,
-                isFavorite: library.isFavorite(item.id),
-                onFavorite: () => library.toggleFavorite(item),
-                onTap: () async {
-                  await context.read<PlayerProvider>().playItem(
-                        item,
-                        queue: library.items,
-                      );
-                  widget.onOpenPlayer();
-                },
-              ),
-          ],
+          QuickDownloadButton(url: video.webpageUrl, title: video.title, audioOnly: audio),
         ],
       ),
     );

@@ -40,33 +40,43 @@ class FeedProvider extends ChangeNotifier {
   String get query => _query;
   bool get isHome => _home;
 
-  /// Home is always Quran: no trending, no picks. The tab strip only picks
-  /// which Quran shelf is showing, the way the reference app's strip picks a
-  /// feed without ever leaving the app's subject.
+  /// One query per top tab, in the reference app's order: Search, YouTube,
+  /// Music, More, Sub. A tab with no query is a real surface of its own (the
+  /// search field, the site grid, the subscriptions page), so it fetches
+  /// nothing instead of pretending to be a feed.
   static const List<String> homeCategoryQueries = <String>[
-    quranHomeQuery,
+    '',
     'تلاوة القرآن الكريم كامل يوتيوب',
     'تلاوة القرآن الكريم صوتيات',
-    'أشهر تلاوات القرآن الكريم',
-    'اشتراكات تلاوات القرآن الكريم',
+    '',
+    '',
   ];
 
-  int _homeCategory = 0;
+  int _homeCategory = 1;
 
   int get homeCategory => _homeCategory;
 
   /// Home is always Quran: one fixed Arabic query per shelf, no trending, no
   /// picks.
-  Future<void> loadHome() => _run(quranHomeQuery, home: true);
+  /// The app opens on the YouTube tab, which is the feed the home surface is.
+  Future<void> loadHome() => loadHomeCategory(_homeCategory);
 
   Future<void> loadHomeCategory(int index) async {
     final int safe = index.clamp(0, homeCategoryQueries.length - 1);
-    if (safe == _homeCategory && _items.isNotEmpty) {
+    final String query = homeCategoryQueries[safe];
+    if (safe == _homeCategory && (_items.isNotEmpty || query.isEmpty)) {
       return;
     }
     _homeCategory = safe;
+    if (query.isEmpty) {
+      // A tab that is its own surface has no feed to load.
+      _items = const <YtdlpVideo>[];
+      _error = null;
+      notifyListeners();
+      return;
+    }
     notifyListeners();
-    await _run(homeCategoryQueries[safe], home: true);
+    await _run(query, home: true);
   }
 
   Future<void> search(String query) => _run(query, home: false);

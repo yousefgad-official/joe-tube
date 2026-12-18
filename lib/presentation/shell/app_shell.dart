@@ -166,6 +166,7 @@ class _AppShellState extends State<AppShell> {
           onOpenLibrary: () => unawaited(_pushScreen(ExtraScreen.myFiles)),
           onOpenPlayer: _openNowPlaying,
           onOpenVideo: _openVideo,
+          onOpenSettings: () => _go(_settingsIndex),
         );
     }
   }
