@@ -338,6 +338,9 @@ class _AppShellState extends State<AppShell> {
             ),
       body: body,
       bottomNavigationBar: NavigationBar(
+        // The reference bar is 56dp; Material's default is 80.
+        height: 58,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _primaryIndex(_index),
         onDestinationSelected: (int value) => _go(_primaryDestinations[value]),
         destinations: <Widget>[
