@@ -21,6 +21,7 @@ import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/entities/media_item.dart';
 import '../../providers/player_provider.dart';
+import '../../../core/utils/error_text.dart';
 
 /// Resolves a video through yt-dlp and plays the direct stream with ExoPlayer
 /// (video_player). No WebView, no embedded site player, no ads.
@@ -93,7 +94,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       } else {
         await _notifications.downloadFailed(
           'التحميل فشل',
-          result.error.isEmpty ? 'الفيديو مش متاح للتنزيل' : result.error,
+          // The shade is read by a person, not by a log reader: a raw
+          // PlatformException there is noise in the wrong language.
+          result.error.isEmpty
+              ? 'الفيديو مش متاح للتنزيل'
+              : ErrorText.friendly(result.error),
         );
       }
       if (!mounted) {
@@ -120,7 +125,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         ),
       );
     } catch (error) {
-      await _notifications.downloadFailed('التحميل فشل', '$error');
+      await _notifications.downloadFailed('التحميل فشل', ErrorText.friendly(error));
       if (!mounted) {
         return;
       }
