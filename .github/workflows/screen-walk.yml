@@ -40,54 +40,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -no-snapshot
           script: |
-            set -x
-            adb install -r app.apk
-            adb shell pm grant com.joetube.joetube android.permission.POST_NOTIFICATIONS || true
-            adb shell pm grant com.joetube.joetube android.permission.READ_MEDIA_VIDEO || true
-            adb shell pm grant com.joetube.joetube android.permission.READ_MEDIA_AUDIO || true
-            adb shell monkey -p com.joetube.joetube -c android.intent.category.LAUNCHER 1
-            sleep 25
-            mkdir -p shots
-            shot() { adb exec-out screencap -p > "shots/$1.png"; ls -l "shots/$1.png"; }
-            tap() { python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"; sleep 3; }
-
-            shot 01_home
-
-            # Every destination is reachable from the drawer on a phone layout.
-            for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:الصوتيات" "06_reels:ريلز" "07_storage:التخزين" "08_settings:الإعدادات"; do
-              name="${pair%%:*}"; label="${pair#*:}"
-              adb shell input tap 40 100   # the drawer button, top-left
-              sleep 2
-              tap "$label"
-              shot "$name"
-              adb shell input keyevent KEYCODE_BACK
-              sleep 1
-            done
-
-            # Settings reached, then the update row and the storage permission row.
-            tap "الإعدادات"
-            shot 09_settings_top
-            tap "تحقّق من تحديث"
-            shot 10_update_check
-            adb shell input keyevent KEYCODE_BACK
-
-            # Search with a real query, so the results path is exercised.
-            adb shell input tap 40 100
-            sleep 2
-            tap "بحث"
-            python3 .github/scripts/tap_text.py "ابحث" || true
-            adb shell input text "quran"
-            adb shell input keyevent KEYCODE_ENTER
-            sleep 12
-            shot 11_search_results
-
-            adb logcat -d > logcat.txt || true
-            grep -iE "FATAL|ANR|E/AndroidRuntime" logcat.txt | head -40 || true
+            chmod +x .github/scripts/screen_walk.sh
+            bash .github/scripts/screen_walk.sh app.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screen-walk
           path: |
             shots/
-            logcat.txt
+            shots/logcat.txt
           if-no-files-found: warn
