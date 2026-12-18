@@ -17,6 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The tag must match the app's own version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          APP=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          if [ "$VERSION" != "$APP" ]; then
+            echo "tag $GITHUB_REF_NAME does not match pubspec version $APP"
+            echo "A wrong tag makes the app offer itself as an update forever."
+            exit 1
+          fi
+          echo "tag and app version agree: $APP"
       - name: Wait for the build of this commit
         id: build
         env:

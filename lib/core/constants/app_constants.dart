@@ -21,7 +21,13 @@ class AppConstants {
   /// but yt-dlp is a Python process per file: three at a time keeps the phone
   /// responsive and stops the search screen queueing behind the downloads.
   static const int nativeDownloadConcurrency = 3;
+  /// The setting accepts up to 100 downloads, but only [nativeDownloadConcurrency]
+  /// to 8 of them run at once: each one is a full yt-dlp process, and the rest
+  /// wait their turn in the queue. The settings screen says so in words.
   static const int maxConcurrentDownloadsLimit = 100;
+
+  /// What the native side actually runs at once, whatever the setting says.
+  static const int maxSimultaneousDownloads = 8;
   static const int downloadChunkSizeBytes = 64 * 1024;
 
   static const Duration searchDebounce = Duration(milliseconds: 350);

@@ -163,6 +163,19 @@ void main() {
   });
 
   test('pressing resume on mobile data is not silently re-held for Wi-Fi', () async {
+    // A server that accepts the connection and then stalls, so the task is
+    // visibly running rather than failing on a refused connection.
+    final HttpServer server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((HttpRequest request) async {
+      request.response.statusCode = HttpStatus.ok;
+      request.response.contentLength = 1024 * 1024;
+      for (int i = 0; i < 64; i++) {
+        request.response.add(List<int>.filled(16 * 1024, 7));
+        await request.response.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await request.response.close();
+    });
     final DownloadEngine guarded = DownloadEngine(
       repository: SqliteDownloadRepository(database),
       paths: AppPaths(downloadRootOverride: tempRoot.path),
@@ -171,7 +184,7 @@ void main() {
     );
     await repository.upsert(DownloadTask(
       id: 'dl_forced',
-      url: 'http://127.0.0.1:1/never.bin',
+      url: 'http://127.0.0.1:${server.port}/file.bin',
       title: 'clip forced',
       status: DownloadStatus.queued,
       container: 'mp4',
@@ -181,11 +194,12 @@ void main() {
     expect((await repository.byId('dl_forced'))!.status, DownloadStatus.paused);
 
     await guarded.resume('dl_forced');
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 600));
 
     final DownloadTask after = (await repository.byId('dl_forced'))!;
-    expect(after.status, isNot(DownloadStatus.paused),
-        reason: 'an explicit resume must actually run');
+    expect(after.status, DownloadStatus.running,
+        reason: 'an explicit resume must actually start the download');
     await guarded.dispose();
+    await server.close(force: true);
   });
 }

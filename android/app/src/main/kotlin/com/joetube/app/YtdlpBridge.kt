@@ -38,6 +38,13 @@ class YtdlpBridge(private val context: Context) :
         const val AUDIO_SELECTOR = "ba[ext=m4a]/ba/b"
         const val COOKIES_NAME = "cookies.txt"
         const val DEFAULT_DOWNLOAD_THREADS = 3
+
+        /**
+         * A hard ceiling on yt-dlp processes, whatever the setting says: each
+         * one is a full Python interpreter, and a hundred of them is an
+         * out-of-memory kill, not a faster queue.
+         */
+        const val MAX_DOWNLOAD_THREADS = 8
     }
 
     /**
@@ -454,7 +461,7 @@ class YtdlpBridge(private val context: Context) :
      * and one fixed at three would silently cap a user who asked for more.
      */
     private fun setConcurrency(value: Int): String {
-        val size = value.coerceIn(1, 100)
+        val size = value.coerceIn(1, MAX_DOWNLOAD_THREADS)
         if (size == currentThreads) {
             return "pool=$size"
         }

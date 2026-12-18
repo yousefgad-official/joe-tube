@@ -207,6 +207,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text('${settings.settings.concurrentDownloads}'),
                 // Honest about the cost: the same connection is split, and the
                 // device works harder for every extra parallel download.
+                if (settings.settings.concurrentDownloads > AppConstants.maxSimultaneousDownloads)
+                  Text(
+                    l10n.t('downloads.concurrentCeiling'),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
                 if (settings.settings.concurrentDownloads > 8)
                   Text(
                     l10n.t('downloads.concurrentHigh'),

@@ -304,6 +304,10 @@ class DownloadEngine {
   }
 
   Future<void> resume(String taskId) async {
+    // Pressing play is an explicit request: it must not be re-held for Wi-Fi a
+    // moment later.
+    _forcedByUser.add(taskId);
+    _heldForWifi.remove(taskId);
     _pauseRequests.remove(taskId);
     _cancelRequests.remove(taskId);
     final DownloadTask? task = await _repository.byId(taskId);
@@ -465,6 +469,7 @@ class DownloadEngine {
     } finally {
       _running.remove(task.id);
       _pauseRequests.remove(task.id);
+      _forcedByUser.remove(task.id);
       _lastPersist.remove(task.id);
       await pump();
     }
