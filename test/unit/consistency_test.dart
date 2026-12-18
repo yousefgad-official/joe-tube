@@ -114,4 +114,17 @@ void main() {
           reason: 'cancelAll also removes notifications this service does not own');
     });
   });
+
+  group('download concurrency ceiling', () {
+    test('the native bridge caps the pool at the documented maximum', () {
+      final String bridge =
+          File('android/app/src/main/kotlin/com/joetube/app/YtdlpBridge.kt').readAsStringSync();
+      expect(
+        bridge,
+        contains('MAX_DOWNLOAD_THREADS = ${AppConstants.maxSimultaneousDownloads}'),
+        reason: 'the hard ceiling must match the constant the screen explains',
+      );
+      expect(bridge, contains('coerceIn(1, MAX_DOWNLOAD_THREADS)'));
+    });
+  });
 }
