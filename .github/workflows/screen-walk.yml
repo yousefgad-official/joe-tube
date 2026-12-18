@@ -34,9 +34,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "${{ inputs.run_id }}" ]; then
-            AID=$(curl -s -H "Authorization: token $GH_TOKEN" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}/artifacts" \
-              | jq -r '.artifacts[] | select(.name|test("apk";"i")) | .id' | head -1)
+            AID=""
+            for i in $(seq 1 40); do
+              AID=$(curl -s -H "Authorization: token $GH_TOKEN" \
+                "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}/artifacts" \
+                | jq -r '.artifacts[] | select(.name|test("apk";"i")) | .id' | head -1)
+              if [ -n "$AID" ]; then break; fi
+              echo "the build has not uploaded its APK yet ($i)"
+              sleep 20
+            done
+            [ -n "$AID" ] || { echo "no APK artifact on that run"; exit 1; }
             echo "artifact $AID from run ${{ inputs.run_id }}"
             curl -sL -H "Authorization: token $GH_TOKEN" \
               "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o apk.zip
