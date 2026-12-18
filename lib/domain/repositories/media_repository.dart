@@ -14,4 +14,7 @@ abstract class MediaRepository {
   Future<List<MediaItem>> withLocalFiles();
   Future<List<MediaItem>> byDurationAtLeast(int milliseconds, {int limit = 100});
   Future<List<String>> distinctAuthors({int limit = 30});
+
+  /// Points a library entry at a new file, used when the vault moves it.
+  Future<void> replaceLocalPath(String oldPath, String newPath);
 }

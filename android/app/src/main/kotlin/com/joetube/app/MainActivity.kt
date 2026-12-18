@@ -30,6 +30,8 @@ class MainActivity : FlutterActivity() {
     private val storagePermissionCode = 4712
     private var pendingLink: String? = null
     private var pendingStorageResult: MethodChannel.Result? = null
+    private var pendingLockResult: MethodChannel.Result? = null
+    private val lockRequestCode = 4713
 
     /** A link opened with VIEW, or shared as text with SEND. */
     private fun currentLink(): String? {
@@ -68,6 +70,14 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, YtdlpBridge.EVENT_CHANNEL).setStreamHandler(ytdlp)
         // Device-side diagnostics: every run logs what yt-dlp actually returns.
         ytdlp.diagnose()
+
+        MethodChannel(messenger, "$channelPrefix/lock").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "available" -> result.success(deviceLockAvailable())
+                "authenticate" -> requestDeviceLock(result)
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(messenger, "$channelPrefix/network").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -492,6 +502,53 @@ class MainActivity : FlutterActivity() {
             pendingStorageResult = null
             android.util.Log.i("JOETUBE_STORAGE", "storage permission now ${storagePermissionState()}")
             pending?.success(storagePermissionState())
+        }
+    }
+
+    /**
+     * The vault opens only after the phone's own lock says yes. The system
+     * confirm-credential screen covers PIN, pattern, password and, on phones
+     * where the lock is bound to it, the fingerprint - without the app ever
+     * seeing the secret.
+     */
+    private fun deviceLockAvailable(): Boolean {
+        return try {
+            val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            keyguard.isDeviceSecure
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    private fun requestDeviceLock(result: MethodChannel.Result) {
+        try {
+            val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            if (!keyguard.isDeviceSecure) {
+                result.success(true)
+                return
+            }
+            val intent = keyguard.createConfirmDeviceCredentialIntent(
+                "فتح الخزنة",
+                "اتأكد إنك صاحب الجهاز قبل ما تفتح الخزنة"
+            )
+            if (intent == null) {
+                result.success(true)
+                return
+            }
+            pendingLockResult = result
+            startActivityForResult(intent, lockRequestCode)
+        } catch (t: Throwable) {
+            pendingLockResult = null
+            result.success(true)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == lockRequestCode) {
+            val pending = pendingLockResult
+            pendingLockResult = null
+            pending?.success(resultCode == android.app.Activity.RESULT_OK)
         }
     }
 

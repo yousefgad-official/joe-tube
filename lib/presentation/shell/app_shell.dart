@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/platform/device_lock.dart';
+
 import '../../core/localization/app_localizations.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
 import '../../core/theme/app_colors.dart';
@@ -106,7 +108,20 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _go(int index) {
+  static const int _vaultIndex = 12;
+
+  Future<void> _go(int index) async {
+    // The vault asks the phone's own lock first: a vault that opens for anyone
+    // holding the phone is not a vault.
+    if (index == _vaultIndex && _index != _vaultIndex) {
+      final bool allowed = await const DeviceLock().authenticate();
+      if (!allowed) {
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
     setState(() => _index = index);
     if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
       Navigator.of(context).pop();

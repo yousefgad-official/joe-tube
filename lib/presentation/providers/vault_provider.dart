@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../../app_services.dart';
 import '../../core/utils/id_generator.dart';
@@ -44,24 +45,31 @@ class VaultProvider extends ChangeNotifier {
     }
   }
 
-  /// Locks a file that is already on the phone. Nothing is moved or copied: the
-  /// row is what keeps it out of the playback list.
+  /// Locks a file by moving it into the app's own storage, where no gallery, no
+  /// file manager and no other app can list it, and pointing the library entry
+  /// at the new path so playback still works from inside the vault.
   Future<bool> lock(String path, {String? title}) async {
     try {
       final File file = File(path);
       if (!await file.exists()) {
         return false;
       }
-      final int size = await file.length();
+      final Directory vaultDir = await _vaultDirectory();
       final String name = title ?? path.split(Platform.pathSeparator).last;
+      final String id = IdGenerator.next('vault');
+      final File moved = File(p.join(vaultDir.path, '$id-${p.basename(path)}'));
+      final File stored = await _move(file, moved);
+      final int size = await stored.length();
+      await _services.mediaRepository.replaceLocalPath(path, stored.path);
       await _services.vaultRepository.lock(
         VaultFile(
-          id: IdGenerator.next('vault'),
+          id: id,
           title: name,
-          filePath: path,
+          filePath: stored.path,
           isAudio: _looksAudio(path),
           sizeBytes: size,
           addedAt: DateTime.now(),
+          originalPath: path,
         ),
       );
       await load();
@@ -72,9 +80,51 @@ class VaultProvider extends ChangeNotifier {
     }
   }
 
+  /// Unlocks by putting the file back where the user had it. If that place is
+  /// gone, the file stays in the vault's folder and the row is still removed, so
+  /// the user is never left with a row pointing at nothing.
   Future<void> unlock(String id) async {
+    final VaultFile? file = _files.where((VaultFile f) => f.id == id).firstOrNull;
+    if (file != null) {
+      final String? original = file.originalPath;
+      if (original != null) {
+        try {
+          final File source = File(file.filePath);
+          if (await source.exists()) {
+            final Directory target = Directory(p.dirname(original));
+            await target.create(recursive: true);
+            final File restored = await _move(source, File(original));
+            await _services.mediaRepository.replaceLocalPath(file.filePath, restored.path);
+          }
+        } catch (error) {
+          AppLogger.instance.warning('Could not move a vault file back', error);
+        }
+      }
+    }
     await _services.vaultRepository.unlock(id);
     await load();
+  }
+
+  Future<Directory> _vaultDirectory() async {
+    final Directory support = await _services.paths.supportDirectory();
+    final Directory dir = Directory(p.join(support.path, 'vault'));
+    if (!dir.existsSync()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// rename() only works inside one filesystem, and the phone's Downloads folder
+  /// is often a different one, so a cross-device move falls back to copy+delete.
+  Future<File> _move(File source, File target) async {
+    try {
+      return await source.rename(target.path);
+    } on FileSystemException {
+      await target.parent.create(recursive: true);
+      await source.copy(target.path);
+      await source.delete();
+      return target;
+    }
   }
 
   /// True when the file is locked, so a list can leave it out.

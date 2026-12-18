@@ -36,7 +36,7 @@ void main() {
     ]) {
       expect(names, contains(expected));
     }
-    expect(await db.getVersion(), 4);
+    expect(await db.getVersion(), 5);
     await database.close();
   });
 

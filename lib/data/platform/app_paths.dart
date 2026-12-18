@@ -8,7 +8,11 @@ import 'package:path_provider/path_provider.dart';
 /// The download root can be overridden by the user from Settings; everything
 /// else stays inside the app support directory.
 class AppPaths {
-  AppPaths({String? downloadRootOverride}) : _downloadRootOverride = downloadRootOverride;
+  AppPaths({String? downloadRootOverride, String? supportRootOverride})
+      : _downloadRootOverride = downloadRootOverride,
+        _supportRootOverride = supportRootOverride;
+
+  final String? _supportRootOverride;
 
   String? _downloadRootOverride;
 
@@ -20,7 +24,9 @@ class AppPaths {
     if (cached != null && cached.existsSync()) {
       return cached;
     }
-    final Directory dir = await getApplicationSupportDirectory();
+    final Directory dir = _supportRootOverride != null
+        ? Directory(_supportRootOverride)
+        : await getApplicationSupportDirectory();
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }

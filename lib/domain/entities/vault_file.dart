@@ -9,6 +9,7 @@ class VaultFile {
     required this.isAudio,
     required this.sizeBytes,
     required this.addedAt,
+    this.originalPath,
   });
 
   final String id;
@@ -17,6 +18,9 @@ class VaultFile {
   final bool isAudio;
   final int sizeBytes;
   final DateTime addedAt;
+
+  /// Where the file lived before it was moved into the vault.
+  final String? originalPath;
 
   String get extension => p.extension(filePath).replaceFirst('.', '').toLowerCase();
 
@@ -29,6 +33,7 @@ class VaultFile {
         'is_audio': isAudio ? 1 : 0,
         'size_bytes': sizeBytes,
         'added_at': addedAt.toIso8601String(),
+        'original_path': originalPath,
       };
 
   static VaultFile fromRow(Map<String, Object?> row) => VaultFile(
@@ -38,5 +43,6 @@ class VaultFile {
         isAudio: (row['is_audio'] as int? ?? 0) == 1,
         sizeBytes: row['size_bytes'] as int? ?? 0,
         addedAt: DateTime.tryParse('${row['added_at']}') ?? DateTime.now(),
+        originalPath: row['original_path'] as String?,
       );
 }

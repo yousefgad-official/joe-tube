@@ -52,4 +52,15 @@ class SqliteMediaRepository implements MediaRepository {
   @override
   Future<List<String>> distinctAuthors({int limit = 30}) async =>
       (await _dao).distinctAuthors(limit: limit);
+
+  @override
+  Future<void> replaceLocalPath(String oldPath, String newPath) async {
+    final Database db = await _database.database;
+    await db.update(
+      'media_items',
+      <String, Object?>{'local_path': newPath},
+      where: 'local_path = ?',
+      whereArgs: <Object?>[oldPath],
+    );
+  }
 }

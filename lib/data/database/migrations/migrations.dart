@@ -198,12 +198,27 @@ class MigrationV4 extends Migration {
   }
 }
 
+/// The vault moves a locked file into the app's own storage. The original path
+/// is kept so unlocking puts it back where the user had it.
+class MigrationV5 extends Migration {
+  const MigrationV5();
+
+  @override
+  int get version => 5;
+
+  @override
+  Future<void> up(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE vault_files ADD COLUMN original_path TEXT');
+  }
+}
+
 /// Ordered list of every migration the app knows about.
 const List<Migration> allMigrations = <Migration>[
   MigrationV1(),
   MigrationV2(),
   MigrationV3(),
   MigrationV4(),
+  MigrationV5(),
 ];
 
 /// Applies migrations between [fromVersion] and [toVersion] inclusive.
