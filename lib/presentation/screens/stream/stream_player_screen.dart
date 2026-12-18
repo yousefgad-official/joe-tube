@@ -147,7 +147,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         await _controller?.setPlaybackSpeed(stored);
       }
     } catch (error) {
-      AppLogger.warning('Could not read the playback speed', error);
+      AppLogger.instance.warning('Could not read the playback speed', error);
     }
   }
 
@@ -158,7 +158,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_speedKey, value);
     } catch (error) {
-      AppLogger.warning('Could not save the playback speed', error);
+      AppLogger.instance.warning('Could not save the playback speed', error);
     }
   }
 
