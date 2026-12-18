@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// Hands a downloaded APK to the system installer.
@@ -35,7 +37,24 @@ class AppInstaller {
   }
 
   /// started / needs_permission / missing_file / wrong_signature / failed
+  ///
+  /// On Windows the downloaded file is the installer itself: running it is the
+  /// update, and it installs over the old build because the installer carries
+  /// the same AppId. The signing check is Android's, since a Windows installer
+  /// is verified by its sha256 and by the publisher the user sees when it runs.
   Future<String> install(String path) async {
+    if (!Platform.isAndroid) {
+      try {
+        final File file = File(path);
+        if (!file.existsSync()) {
+          return 'missing_file';
+        }
+        await Process.start(path, const <String>[], mode: ProcessStartMode.detached);
+        return 'started';
+      } catch (_) {
+        return 'failed';
+      }
+    }
     try {
       return await _channel.invokeMethod<String>('install', <String, Object?>{'path': path}) ?? 'failed';
     } on PlatformException {

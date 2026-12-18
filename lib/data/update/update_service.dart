@@ -18,6 +18,10 @@ class AppRelease {
     required this.sizeBytes,
     this.sha256Url,
     this.notes = '',
+    this.windowsUrl,
+    this.windowsName,
+    this.windowsSizeBytes = 0,
+    this.windowsSha256Url,
   });
 
   final String tag;
@@ -27,6 +31,15 @@ class AppRelease {
   final int sizeBytes;
   final String? sha256Url;
   final String notes;
+
+  /// The Windows installer published with the same release. A desktop update
+  /// downloads this and runs it; there is no APK to install there.
+  final String? windowsUrl;
+  final String? windowsName;
+  final int windowsSizeBytes;
+  final String? windowsSha256Url;
+
+  bool get hasWindowsInstaller => windowsUrl != null && windowsSha256Url != null;
 }
 
 /// What the last check found.
@@ -99,6 +112,8 @@ class UpdateService {
     }
     Map<String, Object?>? apk;
     Map<String, Object?>? sum;
+    Map<String, Object?>? setup;
+    Map<String, Object?>? setupSum;
     for (final Object? entry in assets) {
       if (entry is! Map<String, Object?>) {
         continue;
@@ -108,26 +123,66 @@ class UpdateService {
         apk = entry;
       } else if (name.endsWith('.apk.sha256')) {
         sum = entry;
+      } else if (name.endsWith('windows-setup.exe')) {
+        setup = entry;
+      } else if (name.endsWith('windows-setup.exe.sha256')) {
+        setupSum = entry;
       }
     }
-    if (apk == null) {
+    // A desktop release has no APK: the installer is what it publishes.
+    if (apk == null && setup == null) {
       return null;
     }
     final String tag = '${json['tag_name'] ?? ''}';
     return AppRelease(
       tag: tag,
       version: normaliseVersion(tag),
-      apkUrl: '${apk['browser_download_url']}',
-      apkName: '${apk['name']}',
-      sizeBytes: apk['size'] is int ? apk['size']! as int : 0,
+      apkUrl: apk == null ? '' : '${apk['browser_download_url']}',
+      apkName: apk == null ? '' : '${apk['name']}',
+      sizeBytes: apk?['size'] is int ? apk!['size']! as int : 0,
       sha256Url: sum == null ? null : '${sum['browser_download_url']}',
       notes: '${json['body'] ?? ''}',
+      windowsUrl: setup == null ? null : '${setup['browser_download_url']}',
+      windowsName: setup == null ? null : '${setup['name']}',
+      windowsSizeBytes: setup?['size'] is int ? setup!['size']! as int : 0,
+      windowsSha256Url:
+          setupSum == null ? null : '${setupSum['browser_download_url']}',
     );
   }
 
   /// A release is installable only when it ships its own checksum file: without
   /// it nothing proves the download is the build that was published.
-  static bool isInstallable(AppRelease release) => release.sha256Url != null;
+  static bool isInstallable(AppRelease release) {
+    if (Platform.isWindows) {
+      return release.hasWindowsInstaller;
+    }
+    return release.sha256Url != null;
+  }
+
+  /// What this platform should download for [release], with the file that
+  /// proves it: the APK on Android, the setup program on Windows.
+  ({String url, String name, int size, String shaUrl})? assetFor(AppRelease release) {
+    if (Platform.isWindows) {
+      if (!release.hasWindowsInstaller) {
+        return null;
+      }
+      return (
+        url: release.windowsUrl!,
+        name: release.windowsName ?? 'JoeTube-setup.exe',
+        size: release.windowsSizeBytes,
+        shaUrl: release.windowsSha256Url!,
+      );
+    }
+    if (release.sha256Url == null || release.apkUrl.isEmpty) {
+      return null;
+    }
+    return (
+      url: release.apkUrl,
+      name: release.apkName,
+      size: release.sizeBytes,
+      shaUrl: release.sha256Url!,
+    );
+  }
 
   /// Downloads the APK to the cache and verifies it against the release's own
   /// sha256 file. A mismatch deletes the file instead of installing it.
@@ -135,17 +190,21 @@ class UpdateService {
     if (!isInstallable(release)) {
       return null;
     }
+    final ({String url, String name, int size, String shaUrl})? asset = assetFor(release);
+    if (asset == null) {
+      return null;
+    }
     final Directory dir = await getTemporaryDirectory();
-    final File target = File(p.join(dir.path, release.apkName));
+    final File target = File(p.join(dir.path, asset.name));
     final HttpClient client = _clientFactory();
     try {
-      final HttpClientRequest request = await client.getUrl(Uri.parse(release.apkUrl));
+      final HttpClientRequest request = await client.getUrl(Uri.parse(asset.url));
       request.headers.set('User-Agent', 'JoeTube');
       final HttpClientResponse response = await request.close();
       if (response.statusCode != 200) {
         return null;
       }
-      final int total = response.contentLength > 0 ? response.contentLength : release.sizeBytes;
+      final int total = response.contentLength > 0 ? response.contentLength : asset.size;
       final IOSink sink = target.openWrite();
       int received = 0;
       DateTime lastReport = DateTime.fromMillisecondsSinceEpoch(0);
@@ -170,11 +229,7 @@ class UpdateService {
 
       // No checksum in the release means nothing proves this file is the one
       // that was built: it is never installed, and the screen says so.
-      if (release.sha256Url == null) {
-        await target.delete();
-        return null;
-      }
-      final String? expected = await _fetchText(client, release.sha256Url!);
+      final String? expected = await _fetchText(client, asset.shaUrl);
       final String actual = await sha256OfFile(target);
       if (expected == null || !expected.trim().toLowerCase().startsWith(actual)) {
         await target.delete();

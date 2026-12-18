@@ -118,7 +118,8 @@ class UpdateProvider extends ChangeNotifier {
     // The file was checked against the release's own sha256 when it was
     // downloaded; this is the second lock: it has to be signed by the same key
     // as the app already on the phone, or it is not an update of this app.
-    if (!await _installer.sameSignature(file.path)) {
+    final bool android = !Platform.isWindows && !Platform.isLinux && !Platform.isMacOS;
+    if (android && !await _installer.sameSignature(file.path)) {
       _installMessage = 'wrong_signature';
       _error = 'wrong_signature';
       _stage = UpdateStage.failed;
