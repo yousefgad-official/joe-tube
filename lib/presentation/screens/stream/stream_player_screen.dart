@@ -358,8 +358,69 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     setState(() {});
   }
 
+  /// Real full screen: system bars gone, both orientations allowed, and the
+  /// back gesture leaves it instead of leaving the screen.
+  bool _fullscreen = false;
+  bool _controlsVisible = true;
+  Timer? _controlsTimer;
+
+  Future<void> _enterFullscreen() async {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+      DeviceOrientation.portraitUp,
+    ]);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _fullscreen = true;
+      _controlsVisible = true;
+    });
+    _scheduleHideControls();
+  }
+
+  Future<void> _exitFullscreen() async {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+      DeviceOrientation.portraitUp,
+    ]);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _fullscreen = false;
+      _controlsVisible = true;
+    });
+    _controlsTimer?.cancel();
+  }
+
+  void _toggleControls() {
+    setState(() => _controlsVisible = !_controlsVisible);
+    if (_controlsVisible) {
+      _scheduleHideControls();
+    } else {
+      _controlsTimer?.cancel();
+    }
+  }
+
+  void _scheduleHideControls() {
+    _controlsTimer?.cancel();
+    _controlsTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && _fullscreen) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _controlsTimer?.cancel();
+    if (_fullscreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(const <DeviceOrientation>[DeviceOrientation.portraitUp]);
+    }
     _ticker?.cancel();
     _progressSub?.cancel();
     final VideoPlayerController? controller = _controller;
@@ -372,10 +433,143 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final VideoPlayerController? controller = _controller;
+    return PopScope(
+      // In full screen the back gesture exits full screen first.
+      canPop: !_fullscreen,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop && _fullscreen) {
+          _exitFullscreen();
+        }
+      },
+      child: _fullscreen ? _fullscreenScaffold(context, controller) : _normalScaffold(context, controller),
+    );
+  }
+
+  /// Full screen: the video fills the display, a tap brings the controls back,
+  /// and the same toolbar actions are reachable from the overlay.
+  Widget _fullscreenScaffold(BuildContext context, VideoPlayerController? controller) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTap: _toggleControls,
+        behavior: HitTestBehavior.opaque,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            if (controller != null && controller.value.isInitialized)
+              Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio == 0 ? 16 / 9 : controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+              )
+            else if (_error == null)
+              const Center(child: CircularProgressIndicator())
+            else
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
+            if (_controlsVisible) ...<Widget>[
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Row(
+                    children: <Widget>[
+                      IconButton(
+                        tooltip: 'خروج من ملء الشاشة',
+                        color: Colors.white,
+                        icon: const Icon(Icons.fullscreen_exit),
+                        onPressed: _exitFullscreen,
+                      ),
+                      Expanded(
+                        child: Text(
+                          _status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'نافذة عائمة',
+                        color: Colors.white,
+                        icon: const Icon(Icons.picture_in_picture_alt),
+                        onPressed: _enterPip,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (controller != null && controller.value.isInitialized)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: VideoProgressIndicator(
+                            controller,
+                            allowScrubbing: true,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                        ),
+                        Row(
+                          children: <Widget>[
+                            const SizedBox(width: 4),
+                            IconButton(
+                              color: Colors.white,
+                              icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                              onPressed: () {
+                                controller.value.isPlaying ? controller.pause() : controller.play();
+                                _scheduleHideControls();
+                              },
+                            ),
+                            Text(
+                              '${Formatters.duration(controller.value.position)} / ${Formatters.duration(controller.value.duration)}',
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              color: Colors.white,
+                              tooltip: 'نافذة عائمة',
+                              icon: const Icon(Icons.fullscreen_exit),
+                              onPressed: _exitFullscreen,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _normalScaffold(BuildContext context, VideoPlayerController? controller) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_status, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'ملء الشاشة',
+            icon: const Icon(Icons.fullscreen),
+            onPressed: _enterFullscreen,
+          ),
           IconButton(
             tooltip: 'تنزيل',
             icon: _downloading
