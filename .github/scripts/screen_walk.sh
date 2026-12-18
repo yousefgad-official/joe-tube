@@ -177,10 +177,13 @@ shot 24_home_with_mini_player
 say "import a local file so the library player and the mini player are proven"
 ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc=size=320x240:rate=15:duration=20" \
   -c:v libx264 -pix_fmt yuv420p -y /tmp/sample.mp4 > /dev/null 2>&1 || true
-adb shell mkdir -p /sdcard/Movies
+adb shell mkdir -p /sdcard/Movies /sdcard/Download
 adb push /tmp/sample.mp4 /sdcard/Movies/sample.mp4 > /dev/null 2>&1 || true
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-  -d file:///sdcard/Movies/sample.mp4 > /dev/null 2>&1 || true
+adb push /tmp/sample.mp4 /sdcard/Download/sample.mp4 > /dev/null 2>&1 || true
+for f in /sdcard/Movies/sample.mp4 /sdcard/Download/sample.mp4; do
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file://$f" > /dev/null 2>&1 || true
+done
 sleep 5
 ensure_app
 go "المكتبة"
@@ -188,8 +191,19 @@ sleep 3
 tap "استورد ملفات"
 sleep 8
 shot 25_import_picker
-python3 .github/scripts/tap_text.py "sample" || echo "MISS import file"
-sleep 8
+# The picker opens on "Recent", which is empty on a fresh emulator: the video
+# filter and then the Downloads folder are the two places the file can be.
+python3 .github/scripts/tap_text.py "Videos" || echo "MISS videos filter"
+sleep 4
+shot 26_picker_videos
+if ! python3 .github/scripts/tap_text.py "sample"; then
+  adb shell input tap 28 47
+  sleep 2
+  python3 .github/scripts/tap_text.py "Downloads" || echo "MISS downloads folder"
+  sleep 3
+  python3 .github/scripts/tap_text.py "sample" || echo "MISS import file"
+fi
+sleep 10
 shot 26_after_import
 python3 .github/scripts/tap_text.py "sample" || echo "MISS library row"
 sleep 8
