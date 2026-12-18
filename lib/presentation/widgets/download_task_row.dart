@@ -105,13 +105,19 @@ class DownloadTaskRow extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         ],
-        if (task.errorMessage != null && task.status == DownloadStatus.failed) ...<Widget>[
+        // A paused task has a reason too ("waiting for Wi-Fi"), and hiding it
+        // made the row look stuck for no reason.
+        if (task.errorMessage != null && task.errorMessage!.isNotEmpty) ...<Widget>[
           const SizedBox(height: 4),
           Text(
             ErrorText.code(task.errorMessage!),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: task.status == DownloadStatus.failed
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],

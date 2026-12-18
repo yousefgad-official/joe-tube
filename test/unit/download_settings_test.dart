@@ -161,4 +161,31 @@ void main() {
     expect(busy.runningCount, 0);
     await busy.dispose();
   });
+
+  test('pressing resume on mobile data is not silently re-held for Wi-Fi', () async {
+    final DownloadEngine guarded = DownloadEngine(
+      repository: SqliteDownloadRepository(database),
+      paths: AppPaths(downloadRootOverride: tempRoot.path),
+      wifiOnly: true,
+      isMetered: () async => true,
+    );
+    await repository.upsert(DownloadTask(
+      id: 'dl_forced',
+      url: 'http://127.0.0.1:1/never.bin',
+      title: 'clip forced',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+    await guarded.pump();
+    expect((await repository.byId('dl_forced'))!.status, DownloadStatus.paused);
+
+    await guarded.resume('dl_forced');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    final DownloadTask after = (await repository.byId('dl_forced'))!;
+    expect(after.status, isNot(DownloadStatus.paused),
+        reason: 'an explicit resume must actually run');
+    await guarded.dispose();
+  });
 }

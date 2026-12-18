@@ -94,6 +94,8 @@ class DownloadEngine {
   final Future<bool?> Function()? _isMetered;
   bool _pumpAgain = false;
   Timer? _wifiTimer;
+  final Set<String> _heldForWifi = <String>{};
+  final Set<String> _forcedByUser = <String>{};
 
   int get maxConcurrent => _maxConcurrent;
   int get speedLimitKbps => _speedLimitKbps;
@@ -208,12 +210,24 @@ class DownloadEngine {
       if (task.status != DownloadStatus.queued) {
         continue;
       }
+      // A user who pressed play on a metered connection asked for this file
+      // now: the hold is for the queue, not for their explicit choice.
+      if (_forcedByUser.contains(task.id)) {
+        continue;
+      }
+      if (task.errorMessage == message) {
+        // Already held with the same reason: writing it again every 20 seconds
+        // would rebuild the whole list for nothing.
+        _heldForWifi.add(task.id);
+        continue;
+      }
       final DownloadTask held = task.copyWith(
         status: DownloadStatus.paused,
         errorMessage: message,
         updatedAt: DateTime.now(),
       );
       await _repository.upsert(held);
+      _heldForWifi.add(task.id);
       onChanged?.call(held);
     }
   }
@@ -235,6 +249,7 @@ class DownloadEngine {
         clearError: true,
       );
       await _repository.upsert(queued);
+      _heldForWifi.remove(task.id);
       onChanged?.call(queued);
     }
   }
@@ -242,6 +257,10 @@ class DownloadEngine {
   /// Wi-Fi coming back is not an event this engine is told about, so it looks
   /// again on a timer while anything is held.
   void _scheduleWifiRecheck() {
+    if (_heldForWifi.isEmpty) {
+      _cancelWifiRecheck();
+      return;
+    }
     _wifiTimer ??= Timer.periodic(const Duration(seconds: 20), (Timer timer) {
       if (_disposed) {
         timer.cancel();
