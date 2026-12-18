@@ -288,6 +288,8 @@ class DownloadProvider extends ChangeNotifier {
 
   Future<void> remove(String id) async {
     await _services.downloadEngine.remove(id);
+    // The notification belongs to the row that just went away.
+    await _services.notificationService.cancel(id);
     _tasks = _tasks.where((DownloadTask t) => t.id != id).toList(growable: false);
     notifyListeners();
   }

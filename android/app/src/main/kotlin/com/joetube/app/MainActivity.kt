@@ -139,6 +139,15 @@ class MainActivity : FlutterActivity() {
                     showNotification(title, body, taskId)
                     result.success(null)
                 }
+                // Removing a download removes its notification with it.
+                "cancel" -> {
+                    val taskId = call.argument<String>("taskId") ?: ""
+                    if (taskId.isNotEmpty()) {
+                        val manager = getSystemService(android.app.NotificationManager::class.java)
+                        manager?.cancel(taskId.hashCode())
+                    }
+                    result.success(null)
+                }
                 "state" -> result.success(notificationState())
                 "request" -> {
                     ensureNotificationPermission()

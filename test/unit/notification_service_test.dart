@@ -39,6 +39,23 @@ void main() {
     expect(args['taskId'], 'dl_1');
   });
 
+  test('removing a download takes its notification away', () async {
+    final NotificationService service = NotificationService(android: true);
+
+    await service.cancel('dl_3');
+
+    final MethodCall call = calls.firstWhere((MethodCall c) => c.method == 'cancel');
+    expect((call.arguments as Map<dynamic, dynamic>)['taskId'], 'dl_3');
+  });
+
+  test('an empty task id never reaches the platform', () async {
+    final NotificationService service = NotificationService(android: true);
+
+    await service.cancel('');
+
+    expect(calls.where((MethodCall c) => c.method == 'cancel'), isEmpty);
+  });
+
   test('a failed download posts the reason and the task id', () async {
     final NotificationService service = NotificationService(android: true);
 

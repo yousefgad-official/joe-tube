@@ -92,6 +92,21 @@ class NotificationService {
     }
   }
 
+  /// Takes a task's system notification away, for a download that was removed
+  /// or cancelled. A missing platform is not an error.
+  Future<void> cancel(String taskId) async {
+    if (!_android || taskId.isEmpty) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('cancel', <String, Object?>{'taskId': taskId});
+    } on PlatformException {
+      // Nothing to do: the notification is a convenience, not the download.
+    } on MissingPluginException {
+      // Same.
+    }
+  }
+
   void clear() => _inApp.clear();
 }
 
