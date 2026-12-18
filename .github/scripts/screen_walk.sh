@@ -174,6 +174,30 @@ go "الرئيسية"
 sleep 3
 shot 24_home_with_mini_player
 
+say "import a local file so the library player and the mini player are proven"
+ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc=size=320x240:rate=15:duration=20" \
+  -c:v libx264 -pix_fmt yuv420p -y /tmp/sample.mp4 > /dev/null 2>&1 || true
+adb shell mkdir -p /sdcard/Movies
+adb push /tmp/sample.mp4 /sdcard/Movies/sample.mp4 > /dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+  -d file:///sdcard/Movies/sample.mp4 > /dev/null 2>&1 || true
+sleep 5
+ensure_app
+go "المكتبة"
+sleep 3
+tap "استورد ملفات"
+sleep 8
+shot 25_import_picker
+python3 .github/scripts/tap_text.py "sample" || echo "MISS import file"
+sleep 8
+shot 26_after_import
+python3 .github/scripts/tap_text.py "sample" || echo "MISS library row"
+sleep 8
+shot 27_library_player
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+shot 28_mini_player
+
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -40 || true
