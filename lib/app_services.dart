@@ -16,6 +16,7 @@ import 'data/repositories/sqlite_media_repository.dart';
 import 'data/repositories/sqlite_playlist_repository.dart';
 import 'data/repositories/sqlite_settings_repository.dart';
 import 'data/youtube/youtube_playback.dart';
+import 'data/ytdlp/ytdlp_service.dart';
 import 'domain/repositories/backup_repository.dart';
 import 'domain/repositories/download_repository.dart';
 import 'domain/repositories/library_repository.dart';
