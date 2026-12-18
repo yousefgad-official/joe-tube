@@ -1,0 +1,71 @@
+name: Upgrade walk
+
+# Installs the shipped APK, puts data in it, then installs the new APK on top
+# with `adb install -r` and shows the same data. This is the proof that an
+# update lands over the old build without uninstalling it and without losing the
+# user's library, history or settings.
+on:
+  workflow_dispatch:
+    inputs:
+      old_apk_url:
+        description: The shipped APK to install first
+        required: true
+      run_id:
+        description: Build run whose APK is the update
+        required: true
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Download both APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sL -o old.apk "${{ inputs.old_apk_url }}"
+          AID=""
+          for i in $(seq 1 40); do
+            AID=$(curl -s -H "Authorization: token $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}/artifacts" \
+              | jq -r '.artifacts[] | select(.name|test("apk";"i")) | .id' | head -1)
+            [ -n "$AID" ] && break
+            echo "the build has not uploaded its APK yet ($i)"
+            sleep 20
+          done
+          [ -n "$AID" ] || { echo "no APK artifact on that run"; exit 1; }
+          curl -sL -H "Authorization: token $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o apk.zip
+          unzip -q -o apk.zip -d apkdir
+          cp "$(find apkdir -name '*.apk' | head -1)" new.apk
+          ls -l old.apk new.apk
+          sha256sum old.apk new.apk
+      - name: Prove the update keeps the data
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -no-snapshot
+          script: |
+            chmod +x .github/scripts/upgrade_walk.sh
+            bash .github/scripts/upgrade_walk.sh old.apk new.apk upgrade
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-walk
+          path: |
+            upgrade/
+          if-no-files-found: warn
