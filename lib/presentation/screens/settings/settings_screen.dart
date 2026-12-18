@@ -615,6 +615,9 @@ class _UpdateTile extends StatelessWidget {
     );
   }
 
+
+}
+
 /// Writes and removes a probe file, so a read-only folder is refused here
 /// instead of failing the first download that lands in it.
 Future<bool> _canWrite(String path) async {
@@ -630,5 +633,4 @@ Future<bool> _canWrite(String path) async {
   } catch (_) {
     return false;
   }
-}
 }

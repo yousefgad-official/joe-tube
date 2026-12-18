@@ -456,7 +456,7 @@ class DownloadEngine {
         // "Range not satisfiable" on a resumed file means the file on disk is
         // already the whole thing. Completing it beats looping on the error.
         client.close(force: true);
-        return _completeFromDisk(task, target, offset);
+        return await _completeFromDisk(task, target, offset);
       }
       if (response.statusCode >= 400) {
         throw HttpException('HTTP ${response.statusCode}');

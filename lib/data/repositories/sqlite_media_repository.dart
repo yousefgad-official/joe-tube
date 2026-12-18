@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../../domain/entities/media_item.dart';
 import '../../domain/repositories/media_repository.dart';
 import '../database/app_database.dart';

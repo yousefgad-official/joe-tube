@@ -296,12 +296,9 @@ class _SearchScreenState extends State<SearchScreen> {
           await downloads.quickDownload(url: video.webpageUrl, title: video.title);
       if (result == QuickDownloadResult.alreadyDownloaded) {
         messenger.showSnackBar(SnackBar(content: Text(l10n.t('downloads.alreadyHave'))));
-        return;
+        continue;
       }
-      if (result != QuickDownloadResult.started) {
-        return;
-      }
-      if (task != null) {
+      if (result == QuickDownloadResult.started) {
         started++;
       }
     }
