@@ -12,7 +12,6 @@ import 'package:joetube/presentation/providers/download_provider.dart';
 import 'package:joetube/presentation/providers/library_provider.dart';
 import 'package:joetube/presentation/providers/settings_provider.dart';
 import 'package:joetube/presentation/screens/settings/settings_screen.dart';
-import 'package:joetube/presentation/widgets/brand_logo.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -64,7 +63,8 @@ void main() {
 
     final SettingsProvider settings = tester.element(find.byType(NavigationBar)).read<SettingsProvider>();
     expect(settings.settings.localeCode, 'ar');
-    expect(find.text('الرئيسية'), findsWidgets);
+    // Three items only: the search-first surface, the player and settings.
+    expect(find.text('تشغيل'), findsWidgets);
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -75,13 +75,13 @@ void main() {
     await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
   });
 
-  testWidgets('the brand mark is in the drawer on a phone layout', (WidgetTester tester) async {
+  testWidgets('there is no drawer and no hamburger on a phone layout', (WidgetTester tester) async {
     await boot(tester);
 
-    // It is not on the home surface, so it only exists once the drawer is open.
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(BrandLogo), findsWidgets);
+    // The reference app has neither, and the bar is the only navigation.
+    expect(find.byIcon(Icons.menu), findsNothing);
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
 
     await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 200)));
   });
