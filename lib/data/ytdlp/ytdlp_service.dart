@@ -215,6 +215,21 @@ class YtdlpService {
     }
   }
 
+  /// How many downloads the native side runs at once.
+  Future<String> setConcurrency(int value) async {
+    if (isDesktop) {
+      return 'desktop';
+    }
+    try {
+      final String? result =
+          await _channel.invokeMethod<String>('setConcurrency', <String, dynamic>{'value': value});
+      return result ?? 'none';
+    } catch (error) {
+      AppLogger.instance.error('Could not set the download concurrency', error);
+      return 'failed';
+    }
+  }
+
   /// Forget the YouTube session: the cookie file and the browser's jar.
   Future<String> clearCookies() async {
     if (isDesktop) {

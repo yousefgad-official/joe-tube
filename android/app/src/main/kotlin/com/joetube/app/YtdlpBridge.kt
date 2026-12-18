@@ -37,6 +37,7 @@ class YtdlpBridge(private val context: Context) :
         const val VIDEO_SELECTOR = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b"
         const val AUDIO_SELECTOR = "ba[ext=m4a]/ba/b"
         const val COOKIES_NAME = "cookies.txt"
+        const val DEFAULT_DOWNLOAD_THREADS = 3
     }
 
     /**
@@ -46,7 +47,8 @@ class YtdlpBridge(private val context: Context) :
      * yt-dlp itself is safe to run concurrently: the library keeps one process
      * per call and tracks them by id.
      */
-    private val downloadPool = Executors.newFixedThreadPool(3)
+    @Volatile
+    private var downloadPool = Executors.newFixedThreadPool(DEFAULT_DOWNLOAD_THREADS)
     private val pool = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var sink: EventChannel.EventSink? = null
@@ -278,6 +280,15 @@ class YtdlpBridge(private val context: Context) :
                 }
             }
 
+            "setConcurrency" -> {
+                val value = call.argument<Int>("value") ?: DEFAULT_DOWNLOAD_THREADS
+                try {
+                    ok(result, setConcurrency(value))
+                } catch (t: Throwable) {
+                    fail(result, t)
+                }
+            }
+
             "clearCookies" -> pool.execute {
                 try {
                     ok(result, clearCookies())
@@ -436,6 +447,27 @@ class YtdlpBridge(private val context: Context) :
         Log.i(TAG, "COOKIES wrote ${jar.size} cookies")
         return "wrote ${jar.size}"
     }
+
+    /**
+     * The number of downloads that may run at once follows the setting. A pool
+     * smaller than the queue would leave the extra tasks at 0% with no reason,
+     * and one fixed at three would silently cap a user who asked for more.
+     */
+    private fun setConcurrency(value: Int): String {
+        val size = value.coerceIn(1, 100)
+        if (size == currentThreads) {
+            return "pool=$size"
+        }
+        val previous = downloadPool
+        downloadPool = Executors.newFixedThreadPool(size)
+        currentThreads = size
+        previous.shutdown()
+        Log.i(TAG, "POOL size=$size")
+        return "pool=$size"
+    }
+
+    @Volatile
+    private var currentThreads = DEFAULT_DOWNLOAD_THREADS
 
     /** Sign out of YouTube inside the app: drop the file and the browser's jar. */
     private fun clearCookies(): String {

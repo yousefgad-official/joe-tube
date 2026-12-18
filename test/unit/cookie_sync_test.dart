@@ -52,4 +52,13 @@ void main() {
 
     expect(await service.syncCookies(), 'failed');
   });
+
+  test('the download concurrency is sent to the native pool', () async {
+    final YtdlpService service = YtdlpService(channel: channel, native: true);
+
+    await service.setConcurrency(6);
+
+    final MethodCall call = calls.firstWhere((MethodCall c) => c.method == 'setConcurrency');
+    expect((call.arguments as Map<dynamic, dynamic>)['value'], 6);
+  });
 }

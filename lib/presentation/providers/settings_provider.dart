@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app_services.dart';
@@ -51,6 +53,8 @@ class SettingsProvider extends ChangeNotifier {
         ..setSpeedLimitKbps(settings.speedLimitKbps)
         ..setWifiOnly(settings.wifiOnly)
         ..setDownloadPlaylists(settings.downloadPlaylists);
+      // The native pool follows the stored setting from the first frame.
+      unawaited(_services.ytdlp.setConcurrency(settings.concurrentDownloads));
     } catch (error) {
       AppLogger.instance.warning('Could not apply download settings: $error');
     }
@@ -86,6 +90,9 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setConcurrentDownloads(int value) async {
     await _update(_settings.copyWith(concurrentDownloads: value));
     _services.downloadEngine.setMaxConcurrent(value);
+    // The native pool has to grow with the setting, or the extra downloads sit
+    // at 0% with nothing to explain why.
+    await _services.ytdlp.setConcurrency(value);
   }
 
   Future<void> setSpeedLimitKbps(int value) async {
