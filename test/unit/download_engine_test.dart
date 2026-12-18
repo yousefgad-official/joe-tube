@@ -460,4 +460,77 @@ void main() {
     expect(failed.errorMessage, contains('يوتيوب'));
   });
 
+
+  test('a file the server already has in full finishes instead of looping on 416', () async {
+    final HttpServer server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((HttpRequest request) async {
+      // Every range request is refused: the bytes on disk are the whole file.
+      request.response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+      await request.response.close();
+    });
+    final Directory videos = Directory('${tempRoot.path}/Videos')..createSync(recursive: true);
+    final File file = File('${videos.path}/clip done.mp4');
+    await file.writeAsBytes(payload);
+
+    await repository.upsert(DownloadTask(
+      id: 'dl_full',
+      url: 'http://127.0.0.1:${server.port}/file.bin',
+      title: 'clip done',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      totalBytes: payload.length,
+      bytesDownloaded: payload.length,
+      supportsResume: true,
+      filePath: file.path,
+      createdAt: DateTime.now(),
+    ));
+
+    await engine.pump();
+    final Stopwatch watch = Stopwatch()..start();
+    DownloadTask? task;
+    while (watch.elapsed < const Duration(seconds: 20)) {
+      task = await repository.byId('dl_full');
+      if (task != null && task.status.isFinished) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    expect(task!.status, DownloadStatus.completed, reason: '416 means we already have it');
+    expect(task.checksum, expectedHash, reason: 'the digest covers the file on disk');
+    await server.close(force: true);
+  });
+
+  test('a task deleted while it runs does not come back as completed', () async {
+    final List<int> big = List<int>.generate(4 * 1024 * 1024, (int i) => i % 251);
+    final HttpServer server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((HttpRequest request) async {
+      request.response.statusCode = HttpStatus.ok;
+      request.response.contentLength = big.length;
+      for (int offset = 0; offset < big.length; offset += 64 * 1024) {
+        request.response.add(big.sublist(offset, (offset + 64 * 1024).clamp(0, big.length)));
+        await request.response.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      await request.response.close();
+    });
+
+    await repository.upsert(DownloadTask(
+      id: 'dl_removed',
+      url: 'http://127.0.0.1:${server.port}/file.bin',
+      title: 'clip removed',
+      status: DownloadStatus.queued,
+      container: 'mp4',
+      createdAt: DateTime.now(),
+    ));
+
+    await engine.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await engine.remove('dl_removed');
+    await Future<void>.delayed(const Duration(seconds: 3));
+
+    expect(await repository.byId('dl_removed'), isNull,
+        reason: 'a deleted task must not be written back when its bytes finish');
+    await server.close(force: true);
+  });
 }

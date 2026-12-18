@@ -377,6 +377,12 @@ class DownloadEngine {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
       }
       final HttpClientResponse response = await request.close();
+      if (response.statusCode == 416 && offset > 0) {
+        // "Range not satisfiable" on a resumed file means the file on disk is
+        // already the whole thing. Completing it beats looping on the error.
+        client.close(force: true);
+        return _completeFromDisk(task, target, offset);
+      }
       if (response.statusCode >= 400) {
         throw HttpException('HTTP ${response.statusCode}');
       }
@@ -466,12 +472,57 @@ class DownloadEngine {
         updatedAt: DateTime.now(),
         speedBps: 0,
       );
+      // The user can delete a task while its bytes are still arriving. Writing
+      // the finished row back would resurrect it as "completed", so the row is
+      // checked first and the file removed when it is gone.
+      final DownloadTask? stored = await _repository.byId(completed.id);
+      if (stored == null) {
+        try {
+          if (target.existsSync()) {
+            await target.delete();
+          }
+        } catch (error) {
+          AppLogger.instance.warning('Could not delete the file of a removed task', error);
+        }
+        throw const _CancelledException();
+      }
       await _repository.upsert(completed);
       onChanged?.call(completed);
       return completed;
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// A resumed file whose range the server refuses is already complete: hash
+  /// what is on disk, mark the task done and move it to its final name.
+  Future<DownloadTask> _completeFromDisk(DownloadTask task, File target, int size) async {
+    final String digest = await _sha256Of(target);
+    final DownloadTask completed = task.copyWith(
+      status: DownloadStatus.completed,
+      bytesDownloaded: size,
+      totalBytes: size,
+      checksum: digest,
+      completedAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      speedBps: 0,
+      clearError: true,
+    );
+    final DownloadTask? stored = await _repository.byId(completed.id);
+    if (stored == null) {
+      throw const _CancelledException();
+    }
+    await _repository.upsert(completed);
+    onChanged?.call(completed);
+    return completed;
+  }
+
+  Future<String> _sha256Of(File file) async {
+    final _Sha256Stream hasher = _Sha256Stream();
+    await for (final List<int> chunk in file.openRead()) {
+      hasher.add(chunk);
+    }
+    return hasher.close();
   }
 
   /// Renames a half file to `name.ext.part`, so a fragment never sits in the
