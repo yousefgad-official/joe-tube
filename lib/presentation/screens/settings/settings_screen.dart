@@ -227,6 +227,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: settings.setWifiOnly,
           ),
           SwitchListTile(
+            title: Text(l10n.t('settings.downloadPlaylists')),
+            subtitle: Text(l10n.t('settings.downloadPlaylistsBody')),
+            value: settings.settings.downloadPlaylists,
+            onChanged: settings.setDownloadPlaylists,
+          ),
+          SwitchListTile(
             title: Text(l10n.t('downloads.askQuality')),
             value: settings.settings.askQuality,
             onChanged: settings.setAskQuality,
