@@ -12,7 +12,7 @@ class ErrorText {
       return 'الشبكة مش متاحة دلوقتي. اتأكد من الاتصال وجرّب تاني.';
     }
     if (raw.contains('sign in to confirm') || raw.contains('bot')) {
-      return 'يوتيوب رافض يشغّل الفيديو من الشبكة دي. تقدر تفتحه في يوتيوب.';
+      return 'يوتيوب طلب تسجيل دخول قبل التنزيل. افتح يوتيوب من المتصفح اللي جوّه التطبيق وسجّل دخول مرة واحدة، وبعدها التنزيل هيشتغل عادي.';
     }
     if (raw.contains('empty media response') ||
         raw.contains('cookies') ||

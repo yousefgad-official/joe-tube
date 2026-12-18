@@ -62,7 +62,39 @@ class AppDatabase {
 
   String? get currentPath => _db?.path;
 
+  /// sqflite refuses a second open of the same file while the first one is
+  /// still creating or upgrading it, and reports that as SQLITE_BUSY. The open
+  /// is retried instead of failing the whole app: on a cold start the first
+  /// frame can ask for the database before the schema work has finished.
+  static const int _openAttempts = 6;
+
   Future<Database> _open() async {
+    Object? lastError;
+    for (int attempt = 1; attempt <= _openAttempts; attempt++) {
+      try {
+        return await _openOnce();
+      } catch (error) {
+        lastError = error;
+        if (!_isBusy(error) || attempt == _openAttempts) {
+          break;
+        }
+        AppLogger.instance.info('Database busy on open, retry $attempt');
+        await Future<void>.delayed(Duration(milliseconds: 120 * attempt));
+      }
+    }
+    AppLogger.instance.error('Could not open the database', lastError ?? 'unknown');
+    throw app_error.DatabaseException(
+      'Could not open the local database',
+      details: '$lastError',
+    );
+  }
+
+  static bool _isBusy(Object error) {
+    final String text = error.toString().toLowerCase();
+    return text.contains('busy') || text.contains('locked');
+  }
+
+  Future<Database> _openOnce() async {
     try {
       final DatabaseFactory factory = _factory ?? _resolveFactory();
       final String path = _overridePath ?? await _resolvePath();
@@ -88,7 +120,6 @@ class AppDatabase {
       _db = db;
       return db;
     } catch (error) {
-      AppLogger.instance.error('Could not open the database', error);
       throw app_error.DatabaseException('Could not open the local database', details: '$error');
     }
   }

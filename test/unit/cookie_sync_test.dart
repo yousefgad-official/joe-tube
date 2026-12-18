@@ -1,0 +1,46 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:joetube/data/ytdlp/ytdlp_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const MethodChannel channel = MethodChannel('joetube/ytdlp');
+  final List<MethodCall> calls = <MethodCall>[];
+
+  setUp(() {
+    calls.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      calls.add(call);
+      if (call.method == 'syncCookies') {
+        return 'wrote 12';
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('the cookie sync reaches the native side and reports what it wrote', () async {
+    final YtdlpService service = YtdlpService(channel: channel);
+
+    final String result = await service.syncCookies();
+
+    expect(result, 'wrote 12');
+    expect(calls.single.method, 'syncCookies');
+  });
+
+  test('a failing cookie sync is reported, never thrown at the caller', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      throw PlatformException(code: 'boom');
+    });
+    final YtdlpService service = YtdlpService(channel: channel);
+
+    expect(await service.syncCookies(), 'failed');
+  });
+}

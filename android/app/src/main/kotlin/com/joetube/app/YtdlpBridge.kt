@@ -34,6 +34,7 @@ class YtdlpBridge(private val context: Context) :
 
         const val VIDEO_SELECTOR = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b"
         const val AUDIO_SELECTOR = "ba[ext=m4a]/ba/b"
+        const val COOKIES_NAME = "cookies.txt"
     }
 
     private val pool = Executors.newSingleThreadExecutor()
@@ -122,34 +123,20 @@ class YtdlpBridge(private val context: Context) :
     }
 
     /**
-     * UpdateChannel is a Kotlin class whose members are objects, so the exact
-     * JVM shape is not obvious from Kotlin. Try the known shapes and log each
-     * attempt; the app works with the bundled version if none of them match.
+     * Ask the library to replace its bundled yt-dlp with the latest release.
+     * The library exposes this as a Kotlin object call, so no reflection is
+     * needed: reflection was tried first and only ever produced noise.
      */
     private fun updateYtdlp(): String {
-        val candidates = listOf(
-            "com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel" to "_STABLE",
-            "com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel" to "STABLE",
-            "com.yausername.youtubedl_android.YoutubeDL\$UpdateChannel\$STABLE" to "INSTANCE",
-            "com.yausername.youtubedl_android.UpdateChannel" to "_STABLE",
-            "com.yausername.youtubedl_android.UpdateChannel" to "STABLE",
-        )
-        for ((className, fieldName) in candidates) {
-            try {
-                val clazz = Class.forName("com.yausername.youtubedl_android.YoutubeDL")
-                val instance = clazz.getMethod("getInstance").invoke(null)
-                val channelClass = Class.forName(className)
-                val channel = channelClass.getField(fieldName).get(null)
-                val method = clazz.getMethod("updateYoutubeDL", Context::class.java, channelClass)
-                val status = method.invoke(instance, context, channel)
-                Log.i(TAG, "UPDATE used $className.$fieldName")
-                return status?.toString() ?: "null"
-            } catch (t: Throwable) {
-                val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
-                Log.i(TAG, "UPDATE attempt $className.$fieldName failed: ${cause.javaClass.simpleName}: ${cause.message}")
-            }
+        return try {
+            val status = YoutubeDL.updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+            val version = safeVersion()
+            Log.i(TAG, "UPDATE done status=$status version=$version")
+            "ok: $status version=$version"
+        } catch (t: Throwable) {
+            Log.e(TAG, "UPDATE failed: ${t.javaClass.simpleName}: ${t.message}", t)
+            "failed: ${t.javaClass.simpleName}: ${t.message}"
         }
-        return "failed: no usable UpdateChannel member"
     }
 
     /** Disable the bundled QuickJS if yt-dlp refuses the runtime flag. */
@@ -281,6 +268,14 @@ class YtdlpBridge(private val context: Context) :
                 }
             }
 
+            "syncCookies" -> pool.execute {
+                try {
+                    ok(result, syncCookies())
+                } catch (t: Throwable) {
+                    fail(result, t)
+                }
+            }
+
             "download" -> {
                 val url = call.argument<String>("url")
                 val dir = call.argument<String>("dir")
@@ -348,6 +343,54 @@ class YtdlpBridge(private val context: Context) :
         else -> "application/octet-stream"
     }
 
+    /** The cookie file the in-app browser wrote, when it has anything in it. */
+    private fun cookiesFile(): File? {
+        val file = File(context.filesDir, COOKIES_NAME)
+        return if (file.isFile && file.length() > 32L) file else null
+    }
+
+    /**
+     * Copy the browser's cookies for YouTube into a Netscape cookie file, which
+     * is what yt-dlp reads. Without it YouTube answers a datacenter or a fresh
+     * device with "Sign in to confirm you're not a bot", and nothing downloads.
+     * Signing in once in the app's own browser is enough: the cookies are then
+     * reused on every later download.
+     */
+    private fun syncCookies(): String {
+        val manager = android.webkit.CookieManager.getInstance()
+        manager.setAcceptCookie(true)
+        val hosts = listOf("https://www.youtube.com", "https://m.youtube.com", "https://youtube.com")
+        val lines = mutableListOf("# Netscape HTTP Cookie File", "# Written by Joe Tube")
+        var count = 0
+        for (host in hosts) {
+            val header = try {
+                manager.getCookie(host)
+            } catch (t: Throwable) {
+                Log.w(TAG, "COOKIES read $host failed: ${t.message}")
+                null
+            } ?: continue
+            val domain = host.removePrefix("https://")
+            for (pair in header.split(";")) {
+                val at = pair.indexOf('=')
+                if (at <= 0) continue
+                val name = pair.substring(0, at).trim()
+                val value = pair.substring(at + 1).trim()
+                if (name.isEmpty()) continue
+                lines.add(".$domain\tTRUE\t/\tTRUE\t0\t$name\t$value")
+                count++
+            }
+        }
+        val file = File(context.filesDir, COOKIES_NAME)
+        if (count == 0) {
+            if (file.exists()) file.delete()
+            Log.i(TAG, "COOKIES none")
+            return "none"
+        }
+        file.writeText(lines.joinToString("\n") + "\n")
+        Log.i(TAG, "COOKIES wrote $count from ${hosts.size} hosts")
+        return "wrote $count"
+    }
+
     private fun baseRequest(url: String, audioOnly: Boolean, playlist: Boolean = false): YoutubeDLRequest {
         val request = YoutubeDLRequest(url)
         // IPv4 only: on a phone without an IPv6 route, Python resolves an AAAA
@@ -363,6 +406,7 @@ class YtdlpBridge(private val context: Context) :
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
         request.addOption("--no-warnings")
+        cookiesFile()?.let { request.addOption("--cookies", it.absolutePath) }
         quickjs()?.let { request.addOption("--js-runtimes", "quickjs:$it") }
         if (audioOnly) {
             request.addOption("-f", AUDIO_SELECTOR)

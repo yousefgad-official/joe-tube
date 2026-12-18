@@ -93,8 +93,14 @@ class AppServices {
           paths: this.paths,
           onCompleted: this.importService.registerDownload,
           ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false}) async {
+            // YouTube only lets a download through when the request carries the
+            // browser's session, so the cookie file is refreshed first.
+            final String host = Uri.tryParse(url)?.host ?? '';
+            if (host.endsWith('youtube.com') || host.endsWith('youtu.be')) {
+              await ytdlp.syncCookies();
+            }
             final YtdlpDownloadResult result =
-                await YtdlpService().download(url, directory, audioOnly: audioOnly, playlist: playlist);
+                await ytdlp.download(url, directory, audioOnly: audioOnly, playlist: playlist);
             return YtdlpRunResult(
               exitCode: result.exitCode,
               path: result.path,
@@ -104,6 +110,10 @@ class AppServices {
           },
         );
   }
+
+  /// One yt-dlp bridge for the whole app: the native side runs a single
+  /// background thread, so every caller shares the same instance.
+  final YtdlpService ytdlp = YtdlpService();
 
   late final AppDatabase database;
   late final AppPaths paths;

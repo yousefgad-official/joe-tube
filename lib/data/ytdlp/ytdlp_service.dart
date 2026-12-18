@@ -197,6 +197,22 @@ class YtdlpService {
         .toList(growable: false);
   }
 
+  /// Copy the in-app browser's cookies for YouTube into the file yt-dlp reads.
+  /// Signing in once in the app's own browser is what makes YouTube downloads
+  /// work from a network it treats as suspicious.
+  Future<String> syncCookies() async {
+    if (isDesktop) {
+      return 'desktop';
+    }
+    try {
+      final String? result = await _channel.invokeMethod<String>('syncCookies');
+      return result ?? 'none';
+    } catch (error) {
+      AppLogger.instance.error('Cookie sync failed', error);
+      return 'failed';
+    }
+  }
+
   Future<YtdlpDownloadResult> download(
     String url,
     String directory, {

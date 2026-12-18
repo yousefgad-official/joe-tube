@@ -17,7 +17,7 @@ void main() {
   test('the YouTube bot check maps to the YouTube message', () {
     expect(
       ErrorText.friendly('ERROR: [youtube] x: Sign in to confirm you are not a bot.'),
-      contains('يوتيوب'),
+      contains('سجّل دخول'),
     );
   });
 
