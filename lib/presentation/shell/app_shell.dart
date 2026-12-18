@@ -343,8 +343,22 @@ class _AppShellState extends State<AppShell> {
         destinations: <Widget>[
           for (final int index in _primaryDestinations)
             NavigationDestination(
-              icon: Icon(_destinations[index].icon),
-              selectedIcon: Icon(_destinations[index].selectedIcon),
+              // The reference wraps each icon in a 40x32 box so the label sits
+              // close to it; without the wrap Material reserves its own pill.
+              icon: SizedBox(
+                width: 40,
+                height: 32,
+                child: Icon(_destinations[index].icon, size: 24),
+              ),
+              selectedIcon: SizedBox(
+                width: 40,
+                height: 32,
+                child: Icon(
+                  _destinations[index].selectedIcon,
+                  size: 24,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
               label: l10n.t(_destinations[index].labelKey),
             ),
         ],

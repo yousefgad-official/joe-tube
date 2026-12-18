@@ -126,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // Browser first: one search field over the site shortcuts, the way the
           // app this layout comes from works, and the way the user asked for it.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: TextField(
               textInputAction: TextInputAction.go,
               onSubmitted: (String value) {
@@ -147,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(24),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
             ),
           ),
