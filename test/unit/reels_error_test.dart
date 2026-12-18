@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:joetube/core/localization/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/data/ytdlp/ytdlp_service.dart';
 import 'package:joetube/presentation/providers/feed_provider.dart';
@@ -20,7 +21,7 @@ class _BrokenYtdlp extends YtdlpService {
     return const <YtdlpVideo>[
       YtdlpVideo(
         id: 'v1',
-        title: 'short',
+        title: 'تلاوة قصيرة',
         webpageUrl: 'https://www.youtube.com/shorts/v1',
         streamUrl: '',
         durationSeconds: 30,
@@ -68,6 +69,13 @@ void main() {
       (WidgetTester tester) async {
     bool retried = false;
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      localizationsDelegates: const <LocalizationsDelegate<Object>>[
+        AppLocalizations.delegate,
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: FailureState(
           message: 'مفيش اتصال',
@@ -84,7 +92,7 @@ void main() {
 
     await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('جرّب تاني'));
+    await tester.tap(find.text('إعادة المحاولة'));
     expect(retried, isTrue);
   });
 }

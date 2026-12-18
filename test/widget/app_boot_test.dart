@@ -65,10 +65,12 @@ void main() {
 
     final SettingsProvider settings = tester.element(find.byType(NavigationBar)).read<SettingsProvider>();
     expect(settings.settings.localeCode, 'ar');
-    // Three items only: the search-first surface, the player and settings.
-    expect(find.text('تشغيل'), findsWidgets);
+    // Three items only, like the reference app's bar: Home, My Files, Me.
+    expect(find.text('الرئيسية'), findsWidgets);
+    expect(find.text('ملفاتي'), findsWidgets);
+    expect(find.text('حسابي'), findsWidgets);
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('حسابي').first);
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -91,7 +93,7 @@ void main() {
   testWidgets('every screen that left the bar is reachable from Settings -> Tools',
       (WidgetTester tester) async {
     await boot(tester);
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('حسابي').first);
     await tester.pump(const Duration(milliseconds: 300));
 
     // The list is long, so it is scrolled the way a person would.
@@ -133,7 +135,7 @@ void main() {
         .setMockMethodCallHandler(lock, null));
 
     await boot(tester);
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.text('حسابي').first);
     await tester.pump(const Duration(milliseconds: 300));
 
     final Finder list = find.byType(Scrollable).first;
