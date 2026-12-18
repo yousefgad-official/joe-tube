@@ -188,7 +188,7 @@ ensure_app
 # key map, so the link arrives the way a shared link does: a VIEW intent.
 adb shell am start -n "$PKG/com.joetube.app.MainActivity" \
   -a android.intent.action.VIEW -d "https://download.samplelib.com/mp4/sample-30s.mp4"
-sleep 12
+sleep 14
 shot 22_player_from_link
 adb shell input keyevent KEYCODE_BACK
 sleep 5

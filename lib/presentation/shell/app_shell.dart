@@ -19,6 +19,7 @@ import '../screens/history/history_screen.dart';
 import '../screens/feed/feed_screen.dart';
 import '../screens/library/library_screen.dart';
 import '../screens/reels/reels_screen.dart';
+import '../screens/stream/stream_player_screen.dart';
 import '../screens/now_playing/now_playing_screen.dart';
 import '../screens/playlists/playlists_screen.dart';
 import '../screens/search/search_screen.dart';
@@ -171,23 +172,24 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// Plays a link in the app's one player, the same one the library uses.
-  ///
-  /// It used to open a separate stream screen, which meant the mini player never
-  /// appeared for the thing people play most: a link. One player means leaving
-  /// the screen keeps the video loaded and the bar under the app.
+  /// A link with no resolved stream goes to the stream screen: that screen asks
+  /// yt-dlp for the media URL and its headers, which is the only way a watch
+  /// page plays. A link that already has a stream, and any local file, plays in
+  /// the app's own player so the mini player keeps it.
   Future<void> _openVideo(YtdlpVideo video) async {
-    final PlayerProvider player = context.read<PlayerProvider>();
-    final String source = video.streamUrl.isNotEmpty ? video.streamUrl : video.webpageUrl;
-    if (source.isEmpty) {
+    if (video.streamUrl.isEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => StreamPlayerScreen(video: video)),
+      );
       return;
     }
+    final PlayerProvider player = context.read<PlayerProvider>();
     final MediaItem item = MediaItem(
-      id: video.id.isEmpty ? source : video.id,
-      title: video.title.isEmpty ? source : video.title,
+      id: video.id.isEmpty ? video.streamUrl : video.id,
+      title: video.title.isEmpty ? video.streamUrl : video.title,
       kind: MediaKind.video,
-      sourceType: video.streamUrl.isNotEmpty ? MediaSourceType.directUrl : MediaSourceType.youtube,
-      sourceId: source,
+      sourceType: MediaSourceType.directUrl,
+      sourceId: video.streamUrl,
       author: video.uploader.isEmpty ? null : video.uploader,
       thumbnailUrl: video.thumbnail.isEmpty ? null : video.thumbnail,
       durationMs: (video.durationSeconds * 1000).round(),
