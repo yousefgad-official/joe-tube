@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../domain/entities/download_task.dart';
+import '../../domain/entities/quick_download_result.dart';
 import '../providers/download_provider.dart';
 
 /// The download button a result row, a feed row and a library row all carry.
@@ -61,14 +62,25 @@ class QuickDownloadButton extends StatelessWidget {
       icon: Icon(audioOnly ? Icons.headphones_outlined : Icons.download_outlined),
       onPressed: () async {
         final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-        final String failed = l10n.t('downloads.quickFailed');
-        final DownloadTask? started = await downloads.quickDownload(
+        final QuickDownloadResult result = await downloads.quickDownload(
           url: url,
           title: title,
           audioOnly: audioOnly,
         );
-        if (started == null) {
-          messenger.showSnackBar(SnackBar(content: Text(failed)));
+        // "Already downloaded" is not a failure, and saying so sent people
+        // looking for a problem that was not there.
+        switch (result) {
+          case QuickDownloadResult.alreadyDownloaded:
+            messenger.showSnackBar(
+              SnackBar(content: Text(l10n.t('downloads.alreadyHave'))),
+            );
+          case QuickDownloadResult.failed:
+            messenger.showSnackBar(
+              SnackBar(content: Text(l10n.t('downloads.quickFailed'))),
+            );
+          case QuickDownloadResult.started:
+          case QuickDownloadResult.busy:
+            break;
         }
       },
     );

@@ -292,7 +292,15 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     int started = 0;
     for (final YtdlpVideo video in chosen) {
-      final DownloadTask? task = await downloads.quickDownload(url: video.webpageUrl, title: video.title);
+      final QuickDownloadResult result =
+          await downloads.quickDownload(url: video.webpageUrl, title: video.title);
+      if (result == QuickDownloadResult.alreadyDownloaded) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.t('downloads.alreadyHave'))));
+        return;
+      }
+      if (result != QuickDownloadResult.started) {
+        return;
+      }
       if (task != null) {
         started++;
       }

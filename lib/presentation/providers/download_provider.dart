@@ -6,6 +6,7 @@ import '../../core/utils/logger.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/download_task.dart';
 import '../../domain/entities/media_format.dart';
+import '../../domain/entities/quick_download_result.dart';
 import '../../domain/entities/source_analysis.dart';
 
 /// Download queue state for the UI. The engine does the work; this provider
@@ -102,12 +103,15 @@ class DownloadProvider extends ChangeNotifier {
     required MediaFormat format,
     String? playlistName,
     String? titleOverride,
+    bool force = false,
   }) async {
     if (!analysis.isDownloadPermitted) {
       return null;
     }
     final String url = format.url ?? analysis.url;
-    if (await _services.downloadRepository.existsCompletedForUrl(url)) {
+    // "Download it again" is a real request: only the one-tap path treats an
+    // existing file as an answer.
+    if (!force && await _services.downloadRepository.existsCompletedForUrl(url)) {
       AppLogger.instance.info('Duplicate download skipped for $url');
       return null;
     }
@@ -136,9 +140,16 @@ class DownloadProvider extends ChangeNotifier {
 
   /// The row's own download button. No analysis screen and no quality sheet:
   /// the default quality is picked here, so one tap starts the file.
-  Future<DownloadTask?> quickDownload({required String url, String? title, bool audioOnly = false}) async {
+  ///
+  /// The answer says what happened, because "already downloaded" and "it failed"
+  /// are different things and used to be told apart by a null.
+  Future<QuickDownloadResult> quickDownload({
+    required String url,
+    String? title,
+    bool audioOnly = false,
+  }) async {
     if (_quickBusy.contains(url)) {
-      return null;
+      return QuickDownloadResult.busy;
     }
     _quickBusy.add(url);
     notifyListeners();
@@ -151,12 +162,17 @@ class DownloadProvider extends ChangeNotifier {
         preferredHeight: int.tryParse(settings.defaultVideoQuality.replaceAll('p', '')),
       );
       if (format == null) {
-        return null;
+        return QuickDownloadResult.failed;
       }
-      return await enqueue(analysis: analysis, format: format, titleOverride: title);
+      if (await _services.downloadRepository.existsCompletedForUrl(format.url ?? analysis.url)) {
+        return QuickDownloadResult.alreadyDownloaded;
+      }
+      final DownloadTask? task =
+          await enqueue(analysis: analysis, format: format, titleOverride: title);
+      return task == null ? QuickDownloadResult.failed : QuickDownloadResult.started;
     } catch (error) {
       AppLogger.instance.error('Quick download failed', error);
-      return null;
+      return QuickDownloadResult.failed;
     } finally {
       _quickBusy.remove(url);
       notifyListeners();

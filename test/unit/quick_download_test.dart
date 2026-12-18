@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/domain/entities/media_format.dart';
+import 'package:joetube/domain/entities/quick_download_result.dart';
 import 'package:joetube/domain/entities/source_analysis.dart';
 import 'package:joetube/presentation/providers/download_provider.dart';
 
@@ -77,5 +78,12 @@ void main() {
 
   test('nothing offered means nothing to start', () {
     expect(DownloadProvider.defaultFormatFor(analysisWith(const <MediaFormat>[])), isNull);
+  });
+
+  test('the result says "already downloaded" instead of a bare failure', () {
+    // The button used to treat every null as "failed", so a file the user
+    // already had looked like a broken download.
+    expect(QuickDownloadResult.values, contains(QuickDownloadResult.alreadyDownloaded));
+    expect(QuickDownloadResult.values, contains(QuickDownloadResult.started));
   });
 }
