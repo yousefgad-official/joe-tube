@@ -108,6 +108,25 @@ adb shell input keyevent KEYCODE_ENTER
 sleep 15
 shot 10_search_results
 
+say "audio: play a sample so the player and the mini player get proven"
+ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:duration=20" \
+  -metadata title="Sample Song" -metadata artist="Joe Tube" \
+  -codec:a libmp3lame -q:a 6 /tmp/sample.mp3 > /dev/null 2>&1 || true
+adb shell mkdir -p /sdcard/Music
+adb push /tmp/sample.mp3 /sdcard/Music/sample.mp3 > /dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+  -d file:///sdcard/Music/sample.mp3 > /dev/null 2>&1 || true
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null 2>&1 || true
+sleep 8
+go "مركز الصوت"
+shot 15_audio_with_file
+tap "sample"
+sleep 5
+shot 16_now_playing
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+shot 17_mini_player
+
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -40 || true
