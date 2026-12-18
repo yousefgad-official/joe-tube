@@ -11,9 +11,28 @@ mkdir -p "$OUT"
 
 say() { echo "=== $*"; }
 
-SCREEN_H=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | cut -dx -f2 | tr -dc '0-9')
-SCREEN_H=${SCREEN_H:-640}
-NAV_Y=$((SCREEN_H * 92 / 100))
+SCREEN_W=1080
+SCREEN_H=1920
+NAV_Y=1766
+NAV_X_HOME=900
+NAV_X_FILES=540
+NAV_X_ME=180
+
+size_display() {
+  adb shell wm size 1080x1920
+  adb shell wm density 480
+  sleep 3
+  local size
+  size=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | tr -d '\r')
+  SCREEN_W=$(echo "$size" | cut -dx -f1 | tr -dc '0-9')
+  SCREEN_H=$(echo "$size" | cut -dx -f2 | tr -dc '0-9')
+  SCREEN_W=${SCREEN_W:-1080}
+  SCREEN_H=${SCREEN_H:-1920}
+  NAV_Y=$((SCREEN_H * 92 / 100))
+  NAV_X_HOME=$((SCREEN_W * 5 / 6))
+  NAV_X_FILES=$((SCREEN_W / 2))
+  NAV_X_ME=$((SCREEN_W / 6))
+}
 
 shot() {
   local tries=0
@@ -34,9 +53,9 @@ tap() { python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"; sleep 3; }
 # Three bar items, no drawer: Home (right), My Files (middle), Me (left).
 nav_tap() {
   case "$1" in
-    "الرئيسية") adb shell input tap 267 "$NAV_Y" ;;
-    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap 160 "$NAV_Y" ;;
-    "حسابي"|"الإعدادات") adb shell input tap 53 "$NAV_Y" ;;
+    "الرئيسية") adb shell input tap "$NAV_X_HOME" "$NAV_Y" ;;
+    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap "$NAV_X_FILES" "$NAV_Y" ;;
+    "حسابي"|"الإعدادات") adb shell input tap "$NAV_X_ME" "$NAV_Y" ;;
     *) return 1 ;;
   esac
   sleep 3
@@ -45,7 +64,7 @@ nav_tap() {
 open_tool() {
   nav_tap "حسابي"
   sleep 3
-  for i in $(seq 1 8); do adb shell input swipe 160 520 160 160 250; sleep 1; done
+  for i in $(seq 1 8); do adb shell input swipe "$NAV_X_FILES" $((SCREEN_H * 80 / 100)) "$NAV_X_FILES" $((SCREEN_H * 25 / 100)) 250; sleep 1; done
   sleep 2
   python3 .github/scripts/tap_text.py "$1" || echo "MISS tool $1"
   sleep 4
@@ -66,6 +85,8 @@ ensure_app() {
   adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || true
   wait_for_app
 }
+
+size_display
 
 say "install the shipped build"
 adb install -r "$OLD" || exit 1
@@ -104,7 +125,7 @@ shot 03_before_downloads_done
 say "ask the app for an update"
 nav_tap "حسابي"
 sleep 4
-for i in $(seq 1 6); do adb shell input swipe 160 520 160 180 300; sleep 1; done
+for i in $(seq 1 6); do adb shell input swipe "$NAV_X_FILES" $((SCREEN_H * 80 / 100)) "$NAV_X_FILES" $((SCREEN_H * 28 / 100)) 300; sleep 1; done
 sleep 2
 python3 .github/scripts/tap_text.py "تحقّق من تحديث" || python3 .github/scripts/tap_text.py "افحص التحديث" || echo "MISS check for update"
 sleep 12

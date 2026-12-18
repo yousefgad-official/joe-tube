@@ -13,6 +13,9 @@ on:
       run_id:
         description: Build run whose APK is the update
         required: true
+      label:
+        description: The source version this row of the matrix covers, e.g. 2.9.0
+        required: true
 
 jobs:
   upgrade:
@@ -61,11 +64,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -no-snapshot
           script: |
             chmod +x .github/scripts/upgrade_walk.sh
-            bash .github/scripts/upgrade_walk.sh old.apk new.apk upgrade
+            bash .github/scripts/upgrade_walk.sh old.apk new.apk "upgrade-${{ inputs.label }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: upgrade-walk
+          name: upgrade-walk-${{ inputs.label }}
           path: |
-            upgrade/
+            upgrade-${{ inputs.label }}/
           if-no-files-found: warn
