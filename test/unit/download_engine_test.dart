@@ -531,6 +531,9 @@ void main() {
 
     expect(await repository.byId('dl_removed'), isNull,
         reason: 'a deleted task must not be written back when its bytes finish');
+    // Stop the engine before the test closes the database underneath it.
+    await engine.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     await server.close(force: true);
   });
 
