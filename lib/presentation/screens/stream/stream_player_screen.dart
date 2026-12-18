@@ -4,12 +4,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/diagnostics.dart';
+import '../../../core/utils/logger.dart';
 import '../../../core/utils/url_guard.dart';
 import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
@@ -133,9 +135,63 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     }
   }
 
+  Future<void> _loadSpeed() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final double stored = prefs.getDouble(_speedKey) ?? 1;
+      if (!mounted) {
+        return;
+      }
+      if (_speeds.contains(stored)) {
+        setState(() => _speed = stored);
+        await _controller?.setPlaybackSpeed(stored);
+      }
+    } catch (error) {
+      AppLogger.warning('Could not read the playback speed', error);
+    }
+  }
+
+  Future<void> _setSpeed(double value) async {
+    setState(() => _speed = value);
+    await _controller?.setPlaybackSpeed(value);
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_speedKey, value);
+    } catch (error) {
+      AppLogger.warning('Could not save the playback speed', error);
+    }
+  }
+
+  Future<void> _pickSpeed() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('سرعة التشغيل'),
+            ),
+            for (final double value in _speeds)
+              ListTile(
+                title: Text('${value == value.roundToDouble() ? value.toStringAsFixed(1) : value}×'),
+                trailing: value == _speed ? const Icon(Icons.check) : null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _setSpeed(value);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadSpeed();
     _resolve();
   }
 
@@ -230,6 +286,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       print('JOETUBE_PERF player_init_done ms=${watch.elapsedMilliseconds} '
           'size=${controller.value.size} duration=${controller.value.duration.inSeconds}s');
       controller.addListener(_onTick);
+      if (_speed != 1) {
+        await controller.setPlaybackSpeed(_speed);
+      }
       await controller.play();
       if (!mounted || generation != _resolveGeneration) {
         await controller.dispose();
@@ -361,6 +420,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   /// Real full screen: system bars gone, both orientations allowed, and the
   /// back gesture leaves it instead of leaving the screen.
   bool _fullscreen = false;
+
+  /// Playback speed, remembered across restarts, for video and audio alike.
+  static const String _speedKey = 'player_speed';
+  static const List<double> _speeds = <double>[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  double _speed = 1;
   bool _controlsVisible = true;
   Timer? _controlsTimer;
 
@@ -537,6 +601,13 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                               style: const TextStyle(color: Colors.white),
                             ),
                             const Spacer(),
+                            TextButton(
+                              onPressed: _pickSpeed,
+                              child: Text(
+                                '${_speed}×',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
                             IconButton(
                               color: Colors.white,
                               tooltip: 'نافذة عائمة',
@@ -672,6 +743,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                       ),
                       Text(
                         '${Formatters.duration(controller.value.position)} / ${Formatters.duration(controller.value.duration)}',
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: _pickSpeed,
+                        child: Text('${_speed}×'),
                       ),
                     ],
                   ),
