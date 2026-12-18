@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import 'data/audio/audio_extractor.dart';
 import 'data/database/app_database.dart';
 import 'data/download/download_engine.dart';
@@ -71,7 +73,14 @@ class AppServices {
         FileStorageRepository(
           this.paths,
           diskFreeProvider: this.diskInfo.freeBytes,
-          onFileDeleted: (String path) => this.mediaRepository.deleteWhereLocalPath(path),
+          onFileDeleted: (String path) async {
+            // Every table that remembers a file path has to forget the file the
+            // cleaner deleted, not just the library row.
+            await this.mediaRepository.deleteWhereLocalPath(path);
+            final Database db = await this.database.database;
+            await db.delete('download_tasks', where: 'file_path = ?', whereArgs: <Object?>[path]);
+            await db.delete('local_files', where: 'path = ?', whereArgs: <Object?>[path]);
+          },
         );
     this.backupRepository = backupRepository ??
         JsonBackupRepository(
