@@ -36,7 +36,11 @@ void main() {
     ]) {
       expect(names, contains(expected));
     }
-    expect(await db.getVersion(), 5);
+    expect(await db.getVersion(), 6);
+    // V6 added the download poster without touching the rows already there.
+    final List<Map<String, Object?>> columns =
+        await db.rawQuery('PRAGMA table_info(download_tasks)');
+    expect(columns.map((Map<String, Object?> c) => c['name']), contains('thumbnail_url'));
     await database.close();
   });
 
@@ -89,9 +93,9 @@ void main() {
 
   test('migration runner is idempotent per version range', () {
     const MigrationRunner runner = MigrationRunner(allMigrations);
-    expect(runner.latestVersion, 5);
+    expect(runner.latestVersion, 6);
     final List<int> versions = allMigrations.map((Migration m) => m.version).toList();
-    expect(versions, <int>[1, 2, 3, 4, 5]);
+    expect(versions, <int>[1, 2, 3, 4, 5, 6]);
   });
 
   test('the vault table holds a locked file and nothing else leaks into it', () async {
