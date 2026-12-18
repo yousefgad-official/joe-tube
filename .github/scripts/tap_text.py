@@ -11,6 +11,7 @@ Exit:   0 found and tapped, 3 not found (the dump is printed so the log says why
 import re
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 
@@ -65,11 +66,17 @@ def main() -> int:
         min_y = int(sys.argv[sys.argv.index("--min-y") + 1])
     if "--max-y" in sys.argv:
         max_y = int(sys.argv[sys.argv.index("--max-y") + 1])
-    xml = dump()
     if "--dump-only" in sys.argv:
-        print(xml)
+        print(dump())
         return 0
-    point = find(xml, label, index, exact, min_y, max_y)
+    point = None
+    xml = ""
+    for attempt in range(8):
+        xml = dump()
+        point = find(xml, label, index, exact, min_y, max_y)
+        if point is not None:
+            break
+        time.sleep(1.5)
     if point is None:
         print(f"NOT FOUND: {label}")
         print(xml[:4000])
