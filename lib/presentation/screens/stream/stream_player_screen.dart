@@ -301,6 +301,16 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         'size=${controller.value.size} duration=${controller.value.duration.inSeconds}s',
       );
       controller.addListener(_onTick);
+      // The shared player recorded the start; from here the screen itself has to
+      // keep the position, or Continue watching stays at zero for every result
+      // opened from search.
+      _progressTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+        final VideoPlayerController? live = _controller;
+        if (live == null || !live.value.isInitialized || !live.value.isPlaying) {
+          return;
+        }
+        unawaited(_saveProgress(live.value.position, live.value.duration));
+      });
       if (_speed != 1) {
         await controller.setPlaybackSpeed(_speed);
       }
@@ -446,6 +456,22 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
 
   int _lastSecond = -1;
 
+  Future<void> _saveProgress(Duration position, Duration duration) async {
+    final String id = widget.video.id.isEmpty ? widget.video.webpageUrl : widget.video.id;
+    if (id.isEmpty || position.inSeconds < 3) {
+      return;
+    }
+    try {
+      await context.read<PlayerProvider>().saveStreamProgress(
+            mediaId: id,
+            position: position,
+            duration: duration,
+          );
+    } catch (_) {
+      // Losing a progress write is not worth interrupting playback.
+    }
+  }
+
   void _onTick() {
     final VideoPlayerController? controller = _controller;
     if (controller == null || !mounted) {
@@ -471,6 +497,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   double _speed = 1;
   bool _controlsVisible = true;
   Timer? _controlsTimer;
+  Timer? _progressTimer;
 
   Future<void> _enterFullscreen() async {
     // The mode switches first and the platform follows: a slow channel call
@@ -521,6 +548,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   @override
   void dispose() {
     _controlsTimer?.cancel();
+    _progressTimer?.cancel();
     if (_fullscreen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       SystemChrome.setPreferredOrientations(const <DeviceOrientation>[DeviceOrientation.portraitUp]);

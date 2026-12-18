@@ -117,15 +117,12 @@ class PlayerProvider extends ChangeNotifier {
     await _load(item);
   }
 
-  /// A stream that StreamPlayerScreen resolved itself. The screen keeps the
-  /// player, but the queue, the mini player and the history should know what
-  /// is on screen, and starting a second engine here would double the sound.
+  /// A stream that StreamPlayerScreen resolved itself. The history records it
+  /// so Continue watching knows the title; the engine stays with the screen.
   Future<void> adoptResolved(MediaItem item) async {
-    if (_queue.current?.id == item.id) {
-      return;
-    }
-    _queue.replace(<MediaItem>[item]);
-    notifyListeners();
+    // Only the history, not the queue: the stream screen owns the engine, and a
+    // mini player over a queue the shared player cannot drive is a row of dead
+    // buttons.
     await _library.saveProgress(
       mediaId: item.id,
       positionMs: 0,
@@ -133,6 +130,19 @@ class PlayerProvider extends ChangeNotifier {
       privateMode: _settings.settings.privateMode,
     );
   }
+
+  /// A position written by the stream screen, which owns its own player.
+  Future<void> saveStreamProgress({
+    required String mediaId,
+    required Duration position,
+    required Duration duration,
+  }) =>
+      _library.saveProgress(
+        mediaId: mediaId,
+        positionMs: position.inMilliseconds,
+        durationMs: duration.inMilliseconds,
+        privateMode: _settings.settings.privateMode,
+      );
 
   Future<void> playQueue(List<MediaItem> items, {int startIndex = 0}) async {
     if (items.isEmpty) {
