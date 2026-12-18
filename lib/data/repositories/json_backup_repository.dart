@@ -91,7 +91,7 @@ class JsonBackupRepository implements BackupRepository {
     // Nothing is written until the whole file has been read and understood: a
     // half-applied restore used to leave the library mixed with a broken file.
     // A file written before the field existed is a version 1 backup.
-    final Object? version = decoded['formatVersion'] ?? formatVersion;
+    final Object version = decoded['formatVersion'] ?? formatVersion;
     if (version is! int || version > formatVersion) {
       throw FormatException(
         'Backup version $version is not supported by this build ($formatVersion).',
