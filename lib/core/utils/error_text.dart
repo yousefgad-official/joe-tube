@@ -14,6 +14,18 @@ class ErrorText {
     if (raw.contains('sign in to confirm') || raw.contains('bot')) {
       return 'يوتيوب رافض يشغّل الفيديو من الشبكة دي. تقدر تفتحه في يوتيوب.';
     }
+    if (raw.contains('empty media response') ||
+        raw.contains('cookies') ||
+        raw.contains('login required') ||
+        raw.contains('log in') ||
+        raw.contains('private')) {
+      return 'الموقع ده محتاج تسجيل دخول عشان ينزّل المنشور، وجو تيوب مش بيستخدم حسابك. المنشورات العامة بس اللي بتنزل.';
+    }
+    if (raw.contains('unexpected response from webpage') ||
+        raw.contains('unable to extract webpage') ||
+        raw.contains('http error 403')) {
+      return 'الموقع رفض الطلب من الشبكة دي. جرّب تاني بعد شوية، أو على شبكة تانية.';
+    }
     if (raw.contains('timed out') || raw.contains('timeout')) {
       return 'العملية خدت وقت طويل فوقفناها. جرّب تاني.';
     }

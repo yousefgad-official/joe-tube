@@ -21,6 +21,21 @@ void main() {
     );
   });
 
+  test('a post that needs a login says so instead of showing cookies talk', () {
+    final String message = ErrorText.friendly(
+      'ERROR: [Instagram] C2s: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser',
+    );
+    expect(message, contains('تسجيل دخول'));
+    expect(message.contains('cookies'), isFalse);
+  });
+
+  test('a site that refuses the request from this network says so', () {
+    expect(
+      ErrorText.friendly('ERROR: [TikTok] 6718: Unexpected response from webpage request'),
+      contains('رفض الطلب'),
+    );
+  });
+
   test('a timeout maps to the timeout message', () {
     expect(ErrorText.friendly('TimeoutException after 75 seconds'), contains('وقت'));
   });
