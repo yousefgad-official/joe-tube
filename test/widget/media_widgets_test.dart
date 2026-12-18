@@ -41,6 +41,22 @@ void main() {
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
   });
 
+  testWidgets('a thumbnail never loads when no settings scope allows it', (WidgetTester tester) async {
+    // The setting is read inside the widget, so a screen that forgets to pass
+    // anything still cannot fetch: this is the home-feed bug from the phone.
+    await tester.pumpWidget(
+      wrap(MediaThumbnail(item: sample(thumbnail: 'https://cdn.test/t.jpg'))),
+    );
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('a list tile with a thumbnail fetches nothing without the setting', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      wrap(MediaTile(item: sample(thumbnail: 'https://cdn.test/t.jpg'), onTap: () {})),
+    );
+    expect(find.byType(Image), findsNothing);
+  });
+
   testWidgets('EmptyState renders title, body and action', (WidgetTester tester) async {
     await tester.pumpWidget(
       wrap(EmptyState(

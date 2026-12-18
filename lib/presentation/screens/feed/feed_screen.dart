@@ -6,6 +6,7 @@ import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_script.dart';
+import '../../widgets/media_thumbnail.dart';
 
 /// Home feed: a search box, a few starting points, and the results as cards.
 /// This is the app's front door now, not a URL field.
@@ -186,18 +187,13 @@ class _FeedScreenState extends State<FeedScreen> {
                     itemBuilder: (BuildContext context, int index) {
                       final YtdlpVideo video = feed.items[index];
                       return ListTile(
-                        leading: video.thumbnail.isEmpty
-                            ? const SizedBox(width: 96, height: 54)
-                            : ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Image.network(
-                                  video.thumbnail,
-                                  width: 96,
-                                  height: 54,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const SizedBox(width: 96, height: 54),
-                                ),
-                              ),
+                        leading: NetworkThumbnail(
+                          url: video.thumbnail,
+                          width: 96,
+                          height: 54,
+                          radius: 6,
+                          placeholder: const SizedBox(width: 96, height: 54),
+                        ),
                         title: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
                           <String>[

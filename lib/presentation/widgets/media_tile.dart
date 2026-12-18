@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/entities/media_item.dart';
+import 'media_thumbnail.dart';
 
 /// A single library row. In minimal mode it is text only and never touches the
 /// network for artwork.
@@ -46,16 +47,16 @@ class MediaTile extends StatelessWidget {
                   width: 92,
                   height: 54,
                   color: theme.colorScheme.surfaceContainerHighest,
-                  child: item.thumbnailUrl != null
-                      ? Image.network(
-                          item.thumbnailUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-                              Icon(Icons.play_arrow_rounded, color: theme.colorScheme.onSurfaceVariant),
-                        )
-                      : Icon(
+                  child: item.thumbnailUrl == null
+                      ? Icon(
                           item.kind == MediaKind.audio ? Icons.graphic_eq : Icons.play_arrow_rounded,
                           color: theme.colorScheme.onSurfaceVariant,
+                        )
+                      : NetworkThumbnail(
+                          url: item.thumbnailUrl!,
+                          width: 92,
+                          height: 54,
+                          placeholder: Icon(Icons.play_arrow_rounded, color: theme.colorScheme.onSurfaceVariant),
                         ),
                 ),
               ),

@@ -5,6 +5,7 @@ import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../../core/utils/formatters.dart';
+import '../../widgets/media_thumbnail.dart';
 
 /// Reels: the short vertical videos, one per page, swiped between like a feed.
 /// Tapping one opens the same player everything else uses, so there is only one
@@ -72,10 +73,10 @@ class _ReelsScreenState extends State<ReelsScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              if (video.thumbnail.isNotEmpty && allowThumbnails)
-                Image.network(video.thumbnail, fit: BoxFit.cover)
-              else
-                const ColoredBox(color: Colors.black),
+              NetworkThumbnail(
+                url: allowThumbnails ? video.thumbnail : '',
+                placeholder: const ColoredBox(color: Colors.black),
+              ),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

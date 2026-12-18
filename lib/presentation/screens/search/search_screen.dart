@@ -7,6 +7,7 @@ import '../../../domain/entities/library_entities.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/media_thumbnail.dart';
 import '../../widgets/empty_state.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_script.dart';
@@ -172,18 +173,13 @@ class _SearchScreenState extends State<SearchScreen> {
                       if (video.durationSeconds > 0) Formatters.duration(Duration(seconds: video.durationSeconds.round())),
                     ].join(' · ');
                     return ListTile(
-                      leading: allowThumbnails && video.thumbnail.isNotEmpty
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: Image.network(
-                                video.thumbnail,
-                                width: 96,
-                                height: 54,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const SizedBox(width: 96, height: 54),
-                              ),
-                            )
-                          : const SizedBox(width: 96, height: 54),
+                      leading: NetworkThumbnail(
+                        url: allowThumbnails ? video.thumbnail : '',
+                        width: 96,
+                        height: 54,
+                        radius: 6,
+                        placeholder: const SizedBox(width: 96, height: 54),
+                      ),
                       title: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                       subtitle: meta.isEmpty
                           ? null
