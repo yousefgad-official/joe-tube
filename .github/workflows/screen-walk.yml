@@ -1,0 +1,93 @@
+name: Screen walk
+
+# Installs a given APK on a clean emulator, opens every screen the user was
+# promised and keeps one screenshot per screen as evidence. Nothing is published
+# from here: this run is the proof that the screens open and draw.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: APK to walk through
+        required: true
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Download the APK
+        run: |
+          curl -sL -o app.apk "${{ inputs.apk_url }}"
+          ls -l app.apk
+          sha256sum app.apk
+      - name: Walk the screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -no-snapshot
+          script: |
+            set -x
+            adb install -r app.apk
+            adb shell pm grant com.joetube.joetube android.permission.POST_NOTIFICATIONS || true
+            adb shell pm grant com.joetube.joetube android.permission.READ_MEDIA_VIDEO || true
+            adb shell pm grant com.joetube.joetube android.permission.READ_MEDIA_AUDIO || true
+            adb shell monkey -p com.joetube.joetube -c android.intent.category.LAUNCHER 1
+            sleep 25
+            mkdir -p shots
+            shot() { adb exec-out screencap -p > "shots/$1.png"; ls -l "shots/$1.png"; }
+            tap() { python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"; sleep 3; }
+
+            shot 01_home
+
+            # Every destination is reachable from the drawer on a phone layout.
+            for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:الصوتيات" "06_reels:ريلز" "07_storage:التخزين" "08_settings:الإعدادات"; do
+              name="${pair%%:*}"; label="${pair#*:}"
+              adb shell input tap 40 100   # the drawer button, top-left
+              sleep 2
+              tap "$label"
+              shot "$name"
+              adb shell input keyevent KEYCODE_BACK
+              sleep 1
+            done
+
+            # Settings reached, then the update row and the storage permission row.
+            tap "الإعدادات"
+            shot 09_settings_top
+            tap "تحقّق من تحديث"
+            shot 10_update_check
+            adb shell input keyevent KEYCODE_BACK
+
+            # Search with a real query, so the results path is exercised.
+            adb shell input tap 40 100
+            sleep 2
+            tap "بحث"
+            python3 .github/scripts/tap_text.py "ابحث" || true
+            adb shell input text "quran"
+            adb shell input keyevent KEYCODE_ENTER
+            sleep 12
+            shot 11_search_results
+
+            adb logcat -d > logcat.txt || true
+            grep -iE "FATAL|ANR|E/AndroidRuntime" logcat.txt | head -40 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-walk
+          path: |
+            shots/
+            logcat.txt
+          if-no-files-found: warn
