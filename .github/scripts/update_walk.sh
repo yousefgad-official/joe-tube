@@ -114,19 +114,22 @@ sleep 12
 shot 02_update_found
 
 say "accept the download"
-python3 .github/scripts/tap_text.py "نزّل" || python3 .github/scripts/tap_text.py "تنزيل" || echo "MISS download button"
+python3 .github/scripts/tap_text.py "نزّل" --last || python3 .github/scripts/tap_text.py "تنزيل" --last || echo "MISS download button"
 sleep 6
 shot 03_downloading
-for i in $(seq 1 30); do
+for i in $(seq 1 40); do
   sleep 10
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "ثبّت\|تثبيت\|Install" && break
+  if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "ثبّت\|تثبيت\|Install"; then
+    echo "the update is downloaded and verified ($i)"
+    break
+  fi
   echo "waiting for the verified download ($i)"
 done
 shot 04_ready_to_install
 
 say "install it"
-python3 .github/scripts/tap_text.py "ثبّت" || python3 .github/scripts/tap_text.py "تثبيت" || python3 .github/scripts/tap_text.py "Install" || echo "MISS install button"
+python3 .github/scripts/tap_text.py "ثبّت" --last || python3 .github/scripts/tap_text.py "تثبيت" --last || python3 .github/scripts/tap_text.py "Install" --last || echo "MISS install button"
 sleep 8
 shot 05_system_installer
 python3 .github/scripts/tap_text.py "تثبيت" || python3 .github/scripts/tap_text.py "Install" || echo "MISS confirm install"

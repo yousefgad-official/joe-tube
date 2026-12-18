@@ -25,7 +25,7 @@ def dump() -> str:
 
 
 def find(xml: str, label: str, index: int = 0, exact: bool = False,
-         min_y: int = 0, max_y: int = 100000):
+         min_y: int = 0, max_y: int = 100000, last: bool = False):
     matches = []
     try:
         root = ET.fromstring(xml)
@@ -46,6 +46,10 @@ def find(xml: str, label: str, index: int = 0, exact: bool = False,
                 y = (int(m.group(2)) + int(m.group(4))) // 2
                 if min_y <= y <= max_y:
                     matches.append((x, y))
+    if last and matches:
+        # A dialog repeats its action word in the title: the button is the one
+        # furthest down the screen.
+        return max(matches, key=lambda point: point[1])
     if len(matches) <= index:
         return None
     return matches[index]
@@ -60,6 +64,7 @@ def main() -> int:
     if "--index" in sys.argv:
         index = int(sys.argv[sys.argv.index("--index") + 1])
     exact = "--exact" in sys.argv
+    last = "--last" in sys.argv
     min_y = 0
     max_y = 100000
     if "--min-y" in sys.argv:
@@ -73,7 +78,7 @@ def main() -> int:
     xml = ""
     for attempt in range(8):
         xml = dump()
-        point = find(xml, label, index, exact, min_y, max_y)
+        point = find(xml, label, index, exact, min_y, max_y, last)
         if point is not None:
             break
         time.sleep(1.5)
