@@ -60,6 +60,7 @@ class UpdateService {
     final String running = currentVersion ?? AppConstants.version;
     final HttpClient client = _clientFactory();
     try {
+      client.connectionTimeout = const Duration(seconds: 10);
       final HttpClientRequest request =
           await client.getUrl(Uri.parse('$_apiBase/$repository/releases/latest'));
       request.headers.set('Accept', 'application/vnd.github+json');
@@ -68,7 +69,10 @@ class UpdateService {
       if (response.statusCode != 200) {
         return UpdateCheck(error: 'HTTP ${response.statusCode}');
       }
-      final String body = await response.transform(utf8.decoder).join();
+      final String body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 15));
       final AppRelease? release = parseRelease(jsonDecode(body));
       if (release == null) {
         return const UpdateCheck(error: 'no apk in the release');
@@ -144,12 +148,22 @@ class UpdateService {
       final int total = response.contentLength > 0 ? response.contentLength : release.sizeBytes;
       final IOSink sink = target.openWrite();
       int received = 0;
+      DateTime lastReport = DateTime.fromMillisecondsSinceEpoch(0);
       await for (final List<int> chunk in response) {
         sink.add(chunk);
         received += chunk.length;
         if (total > 0 && onProgress != null) {
-          onProgress((received / total).clamp(0.0, 1.0));
+          // One rebuild per chunk made the update screen stutter through a
+          // 180 MB file; four reports a second is smooth and still live.
+          final DateTime now = DateTime.now();
+          if (now.difference(lastReport).inMilliseconds >= 250) {
+            lastReport = now;
+            onProgress((received / total).clamp(0.0, 1.0));
+          }
         }
+      }
+      if (total > 0 && onProgress != null) {
+        onProgress(1);
       }
       await sink.flush();
       await sink.close();
