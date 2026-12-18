@@ -6,6 +6,7 @@ import '../../data/platform/device_lock.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
+import '../../domain/entities/media_item.dart';
 import '../../core/theme/app_colors.dart';
 import '../providers/notification_provider.dart';
 import '../providers/player_provider.dart';
@@ -16,7 +17,6 @@ import '../screens/explore/explore_screen.dart';
 import '../screens/favorites/favorites_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/feed/feed_screen.dart';
-import '../screens/stream/stream_player_screen.dart';
 import '../screens/library/library_screen.dart';
 import '../screens/reels/reels_screen.dart';
 import '../screens/now_playing/now_playing_screen.dart';
