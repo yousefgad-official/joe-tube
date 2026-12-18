@@ -23,15 +23,23 @@ class DeviceLock {
     }
   }
 
-  /// True when the user proved it is them, or when there is nothing to prove.
+  /// True when the user proved it is them, or when the phone has no lock at all.
+  ///
+  /// A failed or unanswered check is *not* a yes: a vault that opens whenever
+  /// the check breaks is not a vault. Only [isAvailable] being false, which
+  /// means the phone has nothing to ask for, opens it without a prompt.
   Future<bool> authenticate() async {
     if (!Platform.isAndroid) {
       return true;
     }
-    try {
-      return await _channel.invokeMethod<bool>('authenticate') ?? true;
-    } catch (_) {
+    if (!await isAvailable()) {
       return true;
+    }
+    try {
+      final bool? answer = await _channel.invokeMethod<bool>('authenticate');
+      return answer ?? false;
+    } catch (_) {
+      return false;
     }
   }
 }

@@ -559,6 +559,8 @@ class MainActivity : FlutterActivity() {
         try {
             val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
             if (!keyguard.isDeviceSecure) {
+                // Nothing on the phone to ask for: the vault is not pretending
+                // to be locked when the device itself is not.
                 result.success(true)
                 return
             }
@@ -567,14 +569,16 @@ class MainActivity : FlutterActivity() {
                 getString(R.string.vault_confirm_body)
             )
             if (intent == null) {
-                result.success(true)
+                // The system refused to build the prompt: that is a no, not a yes.
+                result.success(false)
                 return
             }
             pendingLockResult = result
             startActivityForResult(intent, lockRequestCode)
         } catch (t: Throwable) {
             pendingLockResult = null
-            result.success(true)
+            android.util.Log.w("JOETUBE_LOCK", "lock check failed: ${t.message}")
+            result.success(false)
         }
     }
 
