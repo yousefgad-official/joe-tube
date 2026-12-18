@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 import '../../../domain/entities/download_task.dart';
+import '../../../domain/entities/quick_download_result.dart';
 import '../../../domain/entities/library_entities.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/download_provider.dart';
