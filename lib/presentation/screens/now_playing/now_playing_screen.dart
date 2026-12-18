@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../domain/entities/media_item.dart';
 import '../../providers/player_provider.dart';
+import '../../widgets/lyrics_card.dart';
 import '../../../core/utils/formatters.dart';
 
 /// The one player surface for anything started from the library, search, the
