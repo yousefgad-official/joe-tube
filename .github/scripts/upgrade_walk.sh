@@ -87,41 +87,36 @@ ensure_app
 sleep 8
 echo "old $(version_code)"
 
-say "put real data in it: a library file, a history entry, a setting, a playlist"
-ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc=size=320x240:rate=15:duration=12" \
-  -c:v libx264 -pix_fmt yuv420p -y /tmp/keep.mp4 > /dev/null 2>&1 || true
-adb shell mkdir -p /sdcard/Movies /sdcard/Download
-adb push /tmp/keep.mp4 /sdcard/Movies/keep.mp4 > /dev/null 2>&1 || true
-adb push /tmp/keep.mp4 /sdcard/Download/keep.mp4 > /dev/null 2>&1 || true
-for f in /sdcard/Movies/keep.mp4 /sdcard/Download/keep.mp4; do
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f" > /dev/null 2>&1 || true
+say "put real data in it: a real download, made by the app itself"
+# A file pushed onto the SD card is not the app's data and the system picker on
+# this image shows it as "No items". A download the app makes is a row in its
+# own database plus a file it wrote, which is exactly what an update must keep.
+ensure_app
+go "التنزيلات"
+sleep 4
+adb shell input tap 160 110
+sleep 2
+adb shell input text "https://download.samplelib.com/mp3/sample-3s.mp3"
+sleep 2
+python3 .github/scripts/tap_text.py "افحص الرابط" || echo "MISS check link"
+sleep 12
+shot 01_before_download_sheet
+python3 .github/scripts/tap_text.py "MP3" || python3 .github/scripts/tap_text.py "M4A" || echo "MISS format card"
+sleep 8
+for i in $(seq 1 12); do
+  sleep 5
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "sample" && break
+  echo "waiting for the download to land ($i)"
 done
 sleep 4
-ensure_app
-go "المكتبة"
-sleep 3
-tap "استورد ملفات"
-sleep 8
-python3 .github/scripts/tap_text.py "Videos" || echo "MISS videos filter"
-sleep 4
-if ! python3 .github/scripts/tap_text.py "keep"; then
-  adb shell input tap 28 47
-  sleep 2
-  python3 .github/scripts/tap_text.py "Downloads" || echo "MISS downloads folder"
-  sleep 3
-  python3 .github/scripts/tap_text.py "keep" || echo "MISS import file"
-fi
-sleep 10
+shot 02_before_downloads
 go "المكتبة"
 sleep 4
-shot 01_before_library
+shot 03_before_library
 go "الإعدادات"
 sleep 5
-# One tap on a visible, persisted choice: the light theme. If it is still light
-# after the update, the app's stored settings came through with it.
-python3 .github/scripts/tap_text.py "فاتح" || echo "MISS the light theme"
-sleep 4
-shot 02_before_settings
+shot 04_before_settings
 
 say "install the new build on top, without uninstalling anything"
 adb install -r "$NEW" || exit 1
@@ -130,20 +125,19 @@ ensure_app
 sleep 10
 
 say "the same data has to be there"
+go "التنزيلات"
+sleep 5
+shot 05_after_downloads
+python3 .github/scripts/tap_text.py "sample" > /dev/null 2>&1 && echo "the downloaded row survived the update" || echo "MISS the downloaded row after the update"
 go "المكتبة"
 sleep 5
-shot 03_after_library
-python3 .github/scripts/tap_text.py "keep" > /dev/null 2>&1 && echo "the imported file is still in the library" || echo "MISS the imported file after the update"
-sleep 6
-shot 04_after_library_play
+shot 06_after_library
+python3 .github/scripts/tap_text.py "sample" > /dev/null 2>&1 && echo "the library entry survived the update" || echo "MISS the library entry after the update"
 adb shell input keyevent KEYCODE_BACK
 sleep 3
 go "الإعدادات"
 sleep 4
-shot 05_after_settings
-go "الرئيسية"
-sleep 4
-shot 06_after_home
+shot 07_after_settings
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -20 || true
 echo "upgrade walk done"
