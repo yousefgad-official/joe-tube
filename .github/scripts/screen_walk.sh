@@ -14,6 +14,10 @@ mkdir -p "$OUT"
 
 say() { echo "=== $*"; }
 
+SCREEN_H=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | cut -dx -f2 | tr -dc '0-9')
+SCREEN_H=${SCREEN_H:-640}
+NAV_Y=$((SCREEN_H * 92 / 100))
+
 # A screenshot is only evidence when the screen has actually drawn. The launch
 # splash is a near-empty image, so the walk waits until the UI dump shows real
 # content before it captures.
@@ -41,60 +45,29 @@ tap() {
   sleep 3
 }
 
-open_drawer() {
-  # The drawer button is Flutter's own leading icon, so its label is the Arabic
-  # Material translation, not the English one. Try both, then the position: in an
-  # RTL layout the hamburger sits at the right end of the app bar.
-  python3 .github/scripts/tap_text.py "Open navigation menu" > /dev/null 2>&1 && { sleep 2; return 0; }
-  python3 .github/scripts/tap_text.py "افتح قائمة التنقل" > /dev/null 2>&1 && { sleep 2; return 0; }
-  adb shell input tap 287 52
-  sleep 2
-}
-
-# Go to a destination by its label: the bottom bar first, then the drawer, and
-# the drawer is scrolled once because it lists more items than fit on screen.
-# Bring the app back if a stray tap left it: BACK on a root screen closes it.
-# Wait until the app owns the focused window. Taps sent before it draws its
-# first frame make Android blame the app for an input timeout and kill it, so
-# every relaunch waits here instead of sleeping a fixed number of seconds.
-wait_for_app() {
-  local i=0
-  while [ "$i" -lt 60 ]; do
-    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*joetube"; then
-      return 0
-    fi
-    sleep 1
-    i=$((i + 1))
-  done
-  echo "the app never took focus within 60s"
-  return 1
-}
-
-ensure_app() {
-  if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*joetube"; then
-    echo "the app is not in front, relaunching"
-    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-    wait_for_app || true
-    sleep 3
-  fi
-}
-
-go() {
-  ensure_app
-  if python3 .github/scripts/tap_text.py "$1" > /dev/null 2>&1; then
-    sleep 3
-    return 0
-  fi
-  open_drawer
-  if python3 .github/scripts/tap_text.py "$1" > /dev/null 2>&1; then
-    sleep 3
-    return 0
-  fi
-  adb shell input swipe 160 500 160 200 300
-  sleep 2
-  python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"
+# The bar has three items and there is no drawer any more: Home, My Files, Me.
+# Positions are used because they are fixed on this emulator, and the labels are
+# tried first in case the layout changes.
+nav_tap() {
+  case "$1" in
+    "الرئيسية") adb shell input tap 267 "$NAV_Y" ;;
+    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap 160 "$NAV_Y" ;;
+    "حسابي"|"الإعدادات") adb shell input tap 53 "$NAV_Y" ;;
+    *) return 1 ;;
+  esac
   sleep 3
 }
+
+# Reaches a screen that now lives in Settings -> Tools.
+open_tool() {
+  nav_tap "حسابي"
+  sleep 3
+  for i in $(seq 1 8); do adb shell input swipe 160 520 160 160 250; sleep 1; done
+  sleep 2
+  python3 .github/scripts/tap_text.py "$1" || echo "MISS tool $1"
+  sleep 4
+}
+
 
 say "install"
 adb install -r "$APK"
@@ -121,17 +94,25 @@ wait_for_app || true
 sleep 20
 shot 01_home
 
-for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:مركز الصوت" "06_reels:ريلز" "07_storage:التخزين" "11_vault:الخزنة" "12_battery:البطارية" "13_cleaner:المنظف"; do
+for pair in "02_search:بحث" "03_library:المكتبة" "04_downloads:التنزيلات" "05_audio:مركز الصوت" "06_reels:ريلز" "07_storage:التخزين" "12_battery:البطارية" "13_cleaner:المنظف"; do
   name="${pair%%:*}"
   label="${pair#*:}"
-  go "$label"
+  open_tool "$label"
   shot "$name"
-  go "الرئيسية"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  nav_tap "الرئيسية"
 done
 
+# The vault asks for the phone's lock, and this device has none: it opens.
+open_tool "الخزنة"
+shot 11_vault
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
 say "browser from a home site tile"
-open_drawer
-tap "الرئيسية"
+nav_tap "الرئيسية"
+sleep 2
 tap "YouTube"
 sleep 8
 shot 14_browser
@@ -139,7 +120,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 
 say "settings"
-go "الإعدادات"
+nav_tap "حسابي"
 shot 08_settings
 # The session row and the update row live below the fold: scroll once so the
 # evidence covers them, not only the top of the screen.
@@ -155,7 +136,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 
 say "search"
-go "بحث"
+open_tool "بحث"
 tap "ابحث"
 adb shell input text "quran"
 adb shell input keyevent KEYCODE_ENTER
@@ -163,7 +144,7 @@ sleep 15
 shot 10_search_results
 
 say "download one item for real, then prove the player and the mini player"
-go "بحث"
+open_tool "بحث"
 tap "ابحث"
 for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL > /dev/null 2>&1; done
 adb shell input text "quran"
@@ -177,11 +158,11 @@ python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600
   || echo "MISS quick download"
 sleep 8
 shot 16_download_started
-go "التنزيلات"
+nav_tap "ملفاتي"
 sleep 6
 shot 17_downloads_active
 for i in $(seq 1 8); do sleep 15; done
-go "التنزيلات"
+nav_tap "ملفاتي"
 sleep 5
 shot 18_downloads_after_wait
 # Open the first row of the list: that is the item that was just downloaded.
@@ -191,7 +172,7 @@ shot 19_player_from_downloads
 adb shell input keyevent KEYCODE_BACK
 sleep 4
 shot 20_mini_player
-go "المكتبة"
+open_tool "المكتبة"
 sleep 4
 shot 21_library_after_download
 
@@ -206,7 +187,7 @@ shot 22_player_from_link
 adb shell input keyevent KEYCODE_BACK
 sleep 5
 shot 23_mini_player_after_play
-go "الرئيسية"
+nav_tap "الرئيسية"
 sleep 3
 shot 24_home_with_mini_player
 
@@ -222,7 +203,7 @@ for f in /sdcard/Movies/sample.mp4 /sdcard/Download/sample.mp4; do
 done
 sleep 5
 ensure_app
-go "المكتبة"
+open_tool "المكتبة"
 sleep 3
 tap "استورد ملفات"
 sleep 8
@@ -256,7 +237,7 @@ notif_count() {
 echo "joetube notification records before: $(notif_count)"
 if [ "$(notif_count)" -eq 0 ]; then
   say "no notification yet: download one short item to make the system post one"
-  go "بحث"
+  open_tool "بحث"
   tap "ابحث"
   for i in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL > /dev/null 2>&1; done
   adb shell input text "quran"
@@ -279,7 +260,7 @@ adb shell cmd statusbar collapse || true
 sleep 2
 
 say "the YouTube sign-in door the failure message names"
-go "الإعدادات"
+nav_tap "حسابي"
 sleep 3
 for i in $(seq 1 6); do adb shell input swipe 540 1400 540 400 300; sleep 1; done
 sleep 2
@@ -288,7 +269,7 @@ sleep 8
 shot 30_youtube_login
 adb shell input keyevent KEYCODE_BACK
 sleep 3
-go "الرئيسية"
+nav_tap "الرئيسية"
 sleep 3
 shot 31_home_light
 say "logcat"

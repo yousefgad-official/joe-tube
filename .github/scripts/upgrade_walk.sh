@@ -28,36 +28,29 @@ shot() {
 
 tap() { python3 .github/scripts/tap_text.py "$1" || echo "MISS $1"; sleep 3; }
 
-open_drawer() {
-  python3 .github/scripts/tap_text.py "Open navigation menu" > /dev/null 2>&1 && { sleep 2; return 0; }
-  python3 .github/scripts/tap_text.py "افتح قائمة التنقل" > /dev/null 2>&1 && { sleep 2; return 0; }
-  adb shell input tap 287 52
-  sleep 2
-}
-
-SCREEN_H=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | cut -dx -f2 | tr -dc '0-9')
-SCREEN_H=${SCREEN_H:-640}
-NAV_Y=$((SCREEN_H * 88 / 100))
-
+# The bar has three items and there is no drawer any more: Home, My Files, Me.
+# Positions are used because they are fixed on this emulator, and the labels are
+# tried first in case the layout changes.
 nav_tap() {
   case "$1" in
-    "الرئيسية") adb shell input tap 293 "$NAV_Y" ;;
-    "ريلز") adb shell input tap 212 "$NAV_Y" ;;
-    "المكتبة") adb shell input tap 134 "$NAV_Y" ;;
-    "التنزيلات") adb shell input tap 72 "$NAV_Y" ;;
-    "الإعدادات") adb shell input tap 20 "$NAV_Y" ;;
+    "الرئيسية") adb shell input tap 267 "$NAV_Y" ;;
+    "ملفاتي"|"المكتبة"|"التنزيلات") adb shell input tap 160 "$NAV_Y" ;;
+    "حسابي"|"الإعدادات") adb shell input tap 53 "$NAV_Y" ;;
     *) return 1 ;;
   esac
   sleep 3
 }
 
-go() {
-  nav_tap "$1" && { sleep 2; return 0; }
-  python3 .github/scripts/tap_text.py "$1" --min-y "$NAV_Y" > /dev/null 2>&1 && { sleep 3; return 0; }
-  open_drawer
-  python3 .github/scripts/tap_text.py "$1" || echo "MISS nav $1"
+# Reaches a screen that now lives in Settings -> Tools.
+open_tool() {
+  nav_tap "حسابي"
   sleep 3
+  for i in $(seq 1 8); do adb shell input swipe 160 520 160 160 250; sleep 1; done
+  sleep 2
+  python3 .github/scripts/tap_text.py "$1" || echo "MISS tool $1"
+  sleep 4
 }
+
 
 wait_for_app() {
   for i in $(seq 1 30); do
@@ -92,7 +85,7 @@ say "put real data in it: a real download, made by the app itself"
 # button. What it leaves behind is a database row and a file the app wrote,
 # which is exactly what an update must keep.
 ensure_app
-go "بحث"
+open_tool "بحث"
 sleep 3
 python3 .github/scripts/tap_text.py "ابحث" || echo "MISS the search field"
 sleep 2
@@ -106,7 +99,7 @@ python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 600
   || echo "MISS quick download"
 sleep 10
 shot 02_before_download_started
-go "التنزيلات"
+nav_tap "ملفاتي"
 sleep 5
 shot 03_before_downloads
 for i in $(seq 1 10); do
@@ -117,7 +110,7 @@ for i in $(seq 1 10); do
 done
 sleep 5
 shot 04_before_downloads_done
-go "الإعدادات"
+nav_tap "حسابي"
 sleep 5
 shot 05_before_settings
 
@@ -128,17 +121,17 @@ ensure_app
 sleep 10
 
 say "the same data has to be there"
-go "التنزيلات"
+nav_tap "ملفاتي"
 sleep 6
 shot 06_after_downloads
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qiE "quran|قرآن|mp4|m4a|mp3" && echo "the downloaded row survived the update" || echo "MISS the downloaded row after the update"
-go "المكتبة"
+open_tool "المكتبة"
 sleep 5
 shot 07_after_library
 adb shell input keyevent KEYCODE_BACK
 sleep 3
-go "الإعدادات"
+nav_tap "حسابي"
 sleep 4
 shot 08_after_settings
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
