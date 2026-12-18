@@ -118,7 +118,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                   : AppLocale.n('stream.savedAt', <String, Object>{'path': shown}))
               : AppLocale.n('stream.downloadFailedDetail', <String, Object>{
                   'reason': result.error.isEmpty ? AppLocale.t('stream.notAvailable') : result.error,
-                }),
+                })),
           action: notificationsOff
               ? SnackBarAction(
                   label: AppLocale.t('stream.settings'),
@@ -183,8 +183,8 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Padding(
-              padding: EdgeInsets.all(12),
+            Padding(
+              padding: const EdgeInsets.all(12),
               child: Text(AppLocale.t('stream.playbackSpeed')),
             ),
             for (final double value in _speeds)
@@ -387,7 +387,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     }
     if (!opened) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppLocale.t('stream.noAppForLink'))),
+        SnackBar(content: Text(AppLocale.t('stream.noAppForLink'))),
       );
     }
   }
@@ -445,14 +445,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
               Clipboard.setData(ClipboardData(text: body));
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text(AppLocale.t('stream.copied'))),
+                SnackBar(content: Text(AppLocale.t('stream.copied'))),
               );
             },
-            child: const Text(AppLocale.t('stream.copy')),
+            child: Text(AppLocale.t('stream.copy')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(AppLocale.t('common.close')),
+            child: Text(AppLocale.t('common.close')),
           ),
         ],
       ),
@@ -764,21 +764,21 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                       if (_errorDetails.isNotEmpty)
                         OutlinedButton(
                           onPressed: () => _showReport(AppLocale.t('stream.reportTitle'), _errorDetails),
-                          child: const Text(AppLocale.t('common.details')),
+                          child: Text(AppLocale.t('common.details')),
                         ),
                       OutlinedButton(
                         onPressed: _diagnose,
-                        child: const Text(AppLocale.t('stream.runDiagnostics')),
+                        child: Text(AppLocale.t('stream.runDiagnostics')),
                       ),
                       if (_canOpenExternally)
                         FilledButton.icon(
                           onPressed: _openExternally,
                           icon: const Icon(Icons.open_in_new, size: 18),
-                          label: const Text(AppLocale.t('stream.openInYoutube')),
+                          label: Text(AppLocale.t('stream.openInYoutube')),
                         ),
                       OutlinedButton(
                         onPressed: _resolve,
-                        child: const Text(AppLocale.t('common.retry')),
+                        child: Text(AppLocale.t('common.retry')),
                       ),
                     ],
                   ),

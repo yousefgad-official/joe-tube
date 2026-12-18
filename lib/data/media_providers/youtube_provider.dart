@@ -57,7 +57,7 @@ class YoutubeProvider implements MediaSourceProvider {
       youtubeId: videoId,
       // yt-dlp picks the actual streams; these are the two choices a person
       // makes, not a quality list we would have to resolve up front.
-      formats: const <MediaFormat>[
+      formats: <MediaFormat>[
         MediaFormat(
           id: 'best',
           label: AppLocale.t('quality.best'),

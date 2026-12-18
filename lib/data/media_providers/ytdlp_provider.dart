@@ -69,7 +69,7 @@ class YtdlpProvider implements MediaSourceProvider {
       title: '$site link',
       author: site,
       kind: MediaKind.video,
-      formats: const <MediaFormat>[
+      formats: <MediaFormat>[
         MediaFormat(id: 'best', label: AppLocale.t('quality.best'), container: 'mp4', note: 'yt-dlp'),
         MediaFormat(id: 'audio', label: AppLocale.t('quality.audioOnly'), container: 'm4a', isAudioOnly: true, note: 'yt-dlp'),
       ],

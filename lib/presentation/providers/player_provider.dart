@@ -217,14 +217,14 @@ class PlayerProvider extends ChangeNotifier {
   /// there throws a raw platform exception in English, so the file is checked
   /// first and the answer is always one short Arabic sentence.
   Future<String> _openWithSystemPlayer(String? localPath, {String? remoteUrl}) async {
-    final bool hasFile = localPath != null && localPath.trim().isNotEmpty;
-    if (hasFile && !File(localPath).existsSync()) {
+    final String path = localPath?.trim() ?? '';
+    if (path.isNotEmpty && !File(path).existsSync()) {
       // The row outlived its file: say so instead of asking the system to open
       // a path that is not there.
       return AppLocale.t('player.fileMissing');
     }
-    final Uri? target = hasFile
-        ? Uri.file(localPath!)
+    final Uri? target = path.isNotEmpty
+        ? Uri.file(path)
         : (remoteUrl != null && remoteUrl.startsWith('http') ? Uri.tryParse(remoteUrl) : null);
     if (target == null) {
       return AppLocale.t('player.fileMissing');
