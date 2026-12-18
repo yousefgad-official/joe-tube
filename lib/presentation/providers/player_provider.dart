@@ -375,7 +375,11 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> next() async {
     final MediaItem? item = _queue.next();
     if (item == null) {
-      await stop();
+      // End of the queue. The track that just finished stays loaded and paused
+      // so the mini player keeps it, instead of the player emptying itself the
+      // moment a video ends.
+      _playing = false;
+      notifyListeners();
       return;
     }
     await _load(item);

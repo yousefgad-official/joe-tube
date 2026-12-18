@@ -80,4 +80,12 @@ void main() {
       expect(queue.current?.id, 'y');
     });
   });
+
+  test('the end of the queue leaves the current track in place', () {
+    final PlaybackQueue queue = PlaybackQueue()
+      ..replace(<MediaItem>[item('a'), item('b')], index: 1);
+
+    expect(queue.next(), isNull);
+    expect(queue.current?.id, 'b', reason: 'a finished track stays loaded');
+  });
 }
