@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/filter/content_filter.dart';
+import '../../core/utils/diagnostics.dart';
+import '../../core/utils/error_text.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
 
 /// Feeds the home screen: a query in, a filtered list of videos out.
@@ -22,12 +24,16 @@ class FeedProvider extends ChangeNotifier {
   List<YtdlpVideo> _items = const <YtdlpVideo>[];
   bool _loading = false;
   String? _error;
+  String _errorDetail = '';
   String _query = '';
   bool _home = true;
 
   List<YtdlpVideo> get items => _items;
   bool get loading => _loading;
   String? get error => _error;
+
+  /// The raw tool output, shown only behind the details control.
+  String get errorDetail => _errorDetail;
   String get query => _query;
   bool get isHome => _home;
 
@@ -75,7 +81,8 @@ class FeedProvider extends ChangeNotifier {
           )).toList(growable: false);
       _reelsLoaded = true;
     } catch (error) {
-      _error = error.toString();
+      _error = ErrorText.friendly(error);
+      _errorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
       _reels = const <YtdlpVideo>[];
     } finally {
       _reelsLoading = false;
@@ -88,11 +95,14 @@ class FeedProvider extends ChangeNotifier {
   List<YtdlpVideo> _searchItems = const <YtdlpVideo>[];
   bool _searchLoading = false;
   String? _searchError;
+  String _searchErrorDetail = '';
   String _searchQuery = '';
 
   List<YtdlpVideo> get searchItems => _searchItems;
   bool get searchLoading => _searchLoading;
   String? get searchError => _searchError;
+
+  String get searchErrorDetail => _searchErrorDetail;
   String get searchQuery => _searchQuery;
 
   /// Two passes: four rows first so the list is on screen quickly, then the
@@ -144,7 +154,8 @@ class FeedProvider extends ChangeNotifier {
       // ignore: avoid_print
       print('JOETUBE_PERF search_ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
     } catch (error) {
-      _searchError = error.toString();
+      _searchError = ErrorText.friendly(error);
+      _searchErrorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
     } finally {
       _searchLoading = false;
       notifyListeners();
@@ -236,7 +247,8 @@ class FeedProvider extends ChangeNotifier {
       }
       await _writeCache(trimmed, _items);
     } catch (error) {
-      _error = error.toString();
+      _error = ErrorText.friendly(error);
+      _errorDetail = error.toString();
       if (_items.isEmpty) {
         _items = const <YtdlpVideo>[];
       }

@@ -143,10 +143,33 @@ class _FeedScreenState extends State<FeedScreen> {
           if (feed.loading) const LinearProgressIndicator(),
           if (feed.error != null)
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'مش قادر أجيب النتائج.\n${feed.error}',
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    feed.items.isEmpty
+                        ? feed.error!
+                        : 'في نتايج أكتر مش عارف أجيبها دلوقتي.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: feed.items.isEmpty ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (feed.errorDetail.isNotEmpty)
+                    TextButton(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (BuildContext ctx) => AlertDialog(
+                          title: const Text('تفاصيل'),
+                          content: SingleChildScrollView(child: SelectableText(feed.errorDetail)),
+                          actions: <Widget>[
+                            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إغلاق')),
+                          ],
+                        ),
+                      ),
+                      child: const Text('تفاصيل'),
+                    ),
+                ],
               ),
             ),
           Expanded(

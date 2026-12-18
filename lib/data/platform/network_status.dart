@@ -10,6 +10,20 @@ class NetworkStatus {
 
   static const MethodChannel _channel = MethodChannel('joetube/network');
 
+  Future<String> transport() async {
+    if (!Platform.isAndroid) {
+      return 'desktop';
+    }
+    try {
+      final String? value = await _channel.invokeMethod<String>('transport');
+      return value ?? 'unknown';
+    } on PlatformException {
+      return 'unknown';
+    } on MissingPluginException {
+      return 'unknown';
+    }
+  }
+
   Future<bool> isMetered() async {
     if (!Platform.isAndroid) {
       return false;

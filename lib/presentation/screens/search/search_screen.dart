@@ -98,9 +98,32 @@ class _SearchScreenState extends State<SearchScreen> {
         if (feed.searchError != null && _searched)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              'مش قادر أجيب النتائج.\n${feed.searchError}',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  feed.searchItems.isEmpty
+                      ? feed.searchError!
+                      : 'في نتايج أكتر مش عارف أجيبها دلوقتي.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: feed.searchItems.isEmpty ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (feed.searchErrorDetail.isNotEmpty)
+                  TextButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (BuildContext ctx) => AlertDialog(
+                        title: const Text('تفاصيل'),
+                        content: SingleChildScrollView(child: SelectableText(feed.searchErrorDetail)),
+                        actions: <Widget>[
+                          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إغلاق')),
+                        ],
+                      ),
+                    ),
+                    child: const Text('تفاصيل'),
+                  ),
+              ],
             ),
           ),
         if (!_searched && library.recentSearches.isNotEmpty) ...<Widget>[

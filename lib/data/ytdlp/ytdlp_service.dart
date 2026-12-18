@@ -364,6 +364,9 @@ class DesktopYtdlp {
       // Everything after "--" is a positional argument, so the link goes last:
       // an option placed after it would be read as another URL.
       final List<String> args = <String>[
+        '--force-ipv4',
+        '--socket-timeout',
+        '15',
         '--no-playlist',
         '--no-warnings',
         '--no-mtime',
@@ -529,6 +532,9 @@ class DesktopYtdlp {
   Future<YtdlpDownloadResult> download(String url, String directory, {bool audioOnly = false}) async {
     final String template = '$directory${Platform.pathSeparator}%(title).80s [%(id)s].%(ext)s';
     final List<String> args = <String>[
+      '--force-ipv4',
+      '--socket-timeout',
+      '15',
       '--no-playlist',
       '--no-warnings',
       '--no-mtime',
@@ -608,6 +614,9 @@ class DesktopYtdlp {
     for (final List<String> extra in attempts) {
       final Stopwatch watch = Stopwatch()..start();
       final ProcessResult result = await _run(<String>[
+        '--force-ipv4',
+        '--socket-timeout',
+        '15',
         '--no-playlist',
         '--no-warnings',
         '-J',

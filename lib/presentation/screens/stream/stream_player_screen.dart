@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/filter/content_filter.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/utils/diagnostics.dart';
 import '../../../core/utils/url_guard.dart';
 import '../../../data/platform/notification_service.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
@@ -177,15 +178,17 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         description: widget.video.description,
         ageLimit: widget.video.ageLimit,
       )) {
-        setState(() => _error = 'This video is blocked by the content filter.');
+        setState(() => _error = 'الفيديو ده ممنوع بفلتر المحتوى.');
         return;
       }
+      // Bounded: a resolve that has not produced a stream in 75 seconds is not
+      // going to, and the screen must say so instead of spinning forever.
       final YtdlpVideo resolved = await _service
           .extract(widget.video.webpageUrl, audioOnly: _audioOnly)
-          .timeout(const Duration(minutes: 3));
+          .timeout(const Duration(seconds: 75));
       if (resolved.streamUrl.isEmpty) {
         setState(() {
-          _error = 'yt-dlp did not return a playable stream.';
+          _error = 'مش لاقي نسخة قابلة للتشغيل من الفيديو ده.';
           _errorDetails = 'yt-dlp returned no stream URL for ${widget.video.webpageUrl}';
         });
         return;
@@ -207,7 +210,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         }
         setState(() {
           _status = resolved.title.isEmpty ? widget.video.title : resolved.title;
-          _error = opened ? null : 'The system player did not accept the stream.';
+          _error = opened ? null : 'مشغل النظام رفض يفتح الفيديو ده.';
           _errorDetails = opened ? '' : 'launchUrl returned false for ${resolved.streamUrl}';
         });
         return;
@@ -245,13 +248,17 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       if (!mounted || generation != _resolveGeneration) {
         return;
       }
+      final String network = await Diagnostics.network();
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _error = botCheck
             ? 'يوتيوب رافض يشغّل الفيديو من الشبكة دي (فحص بوت). تقدر تفتحه في يوتيوب.'
             : timedOut
-                ? 'التجهيز خد وقت طويل فوقفناه.'
+                ? 'التجهيز خد وقت طويل فوقفناه. جرّب تاني.'
                 : 'مش قادر أشغّل الرابط ده.';
-        _errorDetails = raw;
+        _errorDetails = '${raw.trim()}\n\n$network';
         _canOpenExternally = true;
       });
     } finally {

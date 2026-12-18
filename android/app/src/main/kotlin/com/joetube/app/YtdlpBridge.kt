@@ -349,6 +349,11 @@ class YtdlpBridge(private val context: Context) :
 
     private fun baseRequest(url: String, audioOnly: Boolean): YoutubeDLRequest {
         val request = YoutubeDLRequest(url)
+        // IPv4 only: on a phone without an IPv6 route, Python resolves an AAAA
+        // address first and every request dies with "Network is unreachable".
+        request.addOption("--force-ipv4")
+        // Fail a stalled attempt instead of holding the worker forever.
+        request.addOption("--socket-timeout", "15")
         request.addOption("--no-playlist")
         request.addOption("--no-mtime")
         request.addOption("--no-cache-dir")
@@ -662,6 +667,8 @@ class YtdlpBridge(private val context: Context) :
     private fun search(query: String, limit: Int): List<Map<String, Any?>> {
         initOnce()
         val request = YoutubeDLRequest("ytsearch$limit:$query")
+        request.addOption("--force-ipv4")
+        request.addOption("--socket-timeout", "15")
         request.addOption("--flat-playlist")
         request.addOption("--no-warnings")
         request.addOption("-J")

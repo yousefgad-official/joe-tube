@@ -72,6 +72,8 @@ class MainActivity : FlutterActivity() {
                 // True when the current connection is a mobile data connection the
                 // user may be paying for. "Wi-Fi only" is enforced with this.
                 "isMetered" -> result.success(isMetered())
+                // "wifi", "mobile" or "unknown": what the app actually sees.
+                "transport" -> result.success(transport())
                 else -> result.notImplemented()
             }
         }
@@ -160,6 +162,23 @@ class MainActivity : FlutterActivity() {
     }
 
     /** granted / denied / blocked, the three states the UI has to tell apart. */
+    private fun transport(): String {
+        return try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = manager.activeNetwork ?: return "unknown"
+            val caps = manager.getNetworkCapabilities(network) ?: return "unknown"
+            when {
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+                else -> "unknown"
+            }
+        } catch (t: Throwable) {
+            "unknown"
+        }
+    }
+
     private fun isMetered(): Boolean {
         return try {
             val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
