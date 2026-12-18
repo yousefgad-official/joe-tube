@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -92,6 +93,11 @@ class ContentFilter {
   /// True when the bundled list could not be read. Everything is blocked in
   /// that state, and the UI has to tell the user why it is empty.
   bool get hasFailed => _loadFailed;
+
+  /// Marks the filter as unloaded. Only a test needs this: the real state comes
+  /// from a failed load, and it must block.
+  @visibleForTesting
+  void debugMarkFailed() => _loadFailed = true;
   int get blockedDomainCount => _blocked.length;
 
   /// Only a deliberate call from the settings confirmation flow should reach
@@ -232,8 +238,9 @@ class ContentFilter {
     required int ageLimit,
   }) {
     if (_loadFailed) {
-      // Nothing is allowed when the blocklist itself could not be read.
-      return false;
+      // Nothing is allowed when the blocklist itself could not be read: this is
+      // a Quran app, and a filter that opens when it breaks is not a filter.
+      return true;
     }
     return classify(
           webpageUrl: webpageUrl,

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_services.dart';
 import '../../core/utils/logger.dart';
@@ -174,6 +175,20 @@ class PlayerProvider extends ChangeNotifier {
         return;
       }
       final String? localPath = item.localPath;
+      // Windows has no in-app player plugin: hand the file to the system player
+      // instead of showing a plugin exception as the error.
+      if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
+          localPath != null &&
+          localPath.isNotEmpty) {
+        final bool opened = await launchUrl(Uri.file(localPath));
+        _initialising = false;
+        _playing = false;
+        _error = opened
+            ? 'الفيديو بيتشغل في مشغل الجهاز.'
+            : 'مش قادر أفتح الملف في مشغل الجهاز.';
+        notifyListeners();
+        return;
+      }
       if (item.kind == MediaKind.audio) {
         await _loadAudio(item, localPath);
       } else {

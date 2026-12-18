@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../../app_services.dart';
@@ -189,6 +191,19 @@ class LibraryProvider extends ChangeNotifier {
   }
 
   Future<void> deleteItem(MediaItem item) async {
+    // The row and the bytes go together, or the phone keeps a file nobody can
+    // see and the free space never comes back.
+    final String? path = item.localPath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final File file = File(path);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (error) {
+        AppLogger.instance.warning('Could not delete the file for ${item.id}', error);
+      }
+    }
     await _services.mediaRepository.delete(item.id);
     await refresh();
     await refreshFavorites();
