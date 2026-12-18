@@ -98,6 +98,19 @@ go() {
 
 say "install"
 adb install -r "$APK"
+# The reference document is drawn at 360dp wide. 1080x1920 at 480dpi is exactly
+# 360x640dp, so a reviewer can measure our screens against it in dp without
+# rescaling anything.
+adb shell wm size 1080x1920
+adb shell wm density 480
+sleep 4
+{
+  echo "model: $(adb shell getprop ro.product.model | tr -d '\r')"
+  echo "device: $(adb shell getprop ro.product.device | tr -d '\r')"
+  echo "android: $(adb shell getprop ro.build.version.release | tr -d '\r')"
+  echo "wm size: $(adb shell wm size | tr -d '\r')"
+  echo "wm density: $(adb shell wm density | tr -d '\r')"
+} | tee "$OUT/device.txt"
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_VIDEO 2>/dev/null || true
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO 2>/dev/null || true
@@ -265,6 +278,19 @@ shot 29_notifications
 adb shell cmd statusbar collapse || true
 sleep 2
 
+say "the YouTube sign-in door the failure message names"
+go "الإعدادات"
+sleep 3
+for i in $(seq 1 6); do adb shell input swipe 540 1400 540 400 300; sleep 1; done
+sleep 2
+python3 .github/scripts/tap_text.py "جلسة يوتيوب" || echo "MISS the YouTube session row"
+sleep 8
+shot 30_youtube_login
+adb shell input keyevent KEYCODE_BACK
+sleep 3
+go "الرئيسية"
+sleep 3
+shot 31_home_light
 say "logcat"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -iE "FATAL|ANR in|E/AndroidRuntime" "$OUT/logcat.txt" | head -40 || true
