@@ -604,7 +604,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                             TextButton(
                               onPressed: _pickSpeed,
                               child: Text(
-                                '${_speed}×',
+                                '$_speed×',
                                 style: const TextStyle(color: Colors.white),
                               ),
                             ),
@@ -747,7 +747,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                       const Spacer(),
                       TextButton(
                         onPressed: _pickSpeed,
-                        child: Text('${_speed}×'),
+                        child: Text('$_speed×'),
                       ),
                     ],
                   ),
