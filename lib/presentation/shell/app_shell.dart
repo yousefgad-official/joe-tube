@@ -186,11 +186,11 @@ class _AppShellState extends State<AppShell> {
       id: video.id.isEmpty ? source : video.id,
       title: video.title.isEmpty ? source : video.title,
       kind: MediaKind.video,
-      sourceType: video.streamUrl.isNotEmpty ? MediaSourceType.directUrl : MediaSourceType.ytdlp,
+      sourceType: video.streamUrl.isNotEmpty ? MediaSourceType.directUrl : MediaSourceType.youtube,
       sourceId: source,
       author: video.uploader.isEmpty ? null : video.uploader,
       thumbnailUrl: video.thumbnail.isEmpty ? null : video.thumbnail,
-      durationMs: video.durationSeconds * 1000,
+      durationMs: (video.durationSeconds * 1000).round(),
     );
     await player.playItem(item);
     if (!mounted) {
