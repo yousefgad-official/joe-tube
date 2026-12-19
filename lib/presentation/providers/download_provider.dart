@@ -6,7 +6,6 @@ import '../../core/localization/app_locale.dart';
 import '../../core/utils/logger.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/id_generator.dart';
-import '../../core/utils/logger.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/download_task.dart';
 import '../../domain/entities/media_format.dart';

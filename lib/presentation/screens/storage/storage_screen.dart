@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/utils/error_text.dart';
+import '../../../core/utils/error_text.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_localizations.dart';

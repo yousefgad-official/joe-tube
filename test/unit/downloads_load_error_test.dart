@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/app_services.dart';
 import 'package:joetube/data/platform/app_paths.dart';
-import 'package:joetube/data/database/app_database.dart';
 import 'package:joetube/domain/entities/download_task.dart';
 import 'package:joetube/domain/repositories/download_repository.dart';
 import 'package:joetube/presentation/providers/download_provider.dart';
