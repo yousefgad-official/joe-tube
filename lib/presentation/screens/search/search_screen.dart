@@ -146,6 +146,35 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ),
           ),
+        // Nothing typed and nothing remembered used to leave a black screen
+        // with a search box on it, which reads as a broken app. Say what the
+        // field is for instead.
+        if (!_searched && library.recentSearches.isEmpty && !feed.searchLoading && feed.searchError == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(Icons.search, size: 20, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.t('search.promptTitle'),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.t('search.promptBody'),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
         if (!_searched && library.recentSearches.isNotEmpty) ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
