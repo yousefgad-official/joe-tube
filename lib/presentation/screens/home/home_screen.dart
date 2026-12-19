@@ -49,6 +49,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _search = TextEditingController();
   bool _searched = false;
+  bool _openedOnce = false;
 
   @override
   void dispose() {
@@ -73,6 +74,18 @@ class _HomeScreenState extends State<HomeScreen> {
       await library.refresh();
       await library.refreshHistory();
       await library.refreshFavorites();
+      // The shelf used to open empty and stay empty: loadHome existed but no
+      // one called it, so it only filled after a tap on a tab or a pull to
+      // refresh. A phone left on the home feed said "nothing yet" while the
+      // search behind it worked.
+      if (!mounted || _openedOnce) {
+        return;
+      }
+      _openedOnce = true;
+      final FeedProvider feed = context.read<FeedProvider>();
+      if (FeedProvider.homeCategoryQueries[feed.homeCategory].isNotEmpty) {
+        unawaited(feed.loadHome());
+      }
     });
   }
 
