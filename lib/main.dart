@@ -10,6 +10,11 @@ import 'app_services.dart';
 import 'core/constants/app_constants.dart';
 import 'core/utils/logger.dart';
 
+/// The handle has to outlive main: a SemanticsHandle that is garbage collected
+/// disposes the accessibility tree it turned on, which is why the dump was
+/// empty even with the call in place.
+SemanticsHandle? _semanticsHandle;
+
 Future<void> main() async {
   final Stopwatch boot = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +22,7 @@ Future<void> main() async {
   // own UI automation sees. Left to its default it is built only when an
   // accessibility service asks, so a phone with no reader installed exposes
   // nothing: TalkBack users get silence, and any UI test sees an empty screen.
-  SemanticsBinding.instance.ensureSemantics();
+  _semanticsHandle = SemanticsBinding.instance.ensureSemantics();
   // ignore: avoid_print
   AppLogger.instance.debug('boot main_start');
 

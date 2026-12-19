@@ -191,7 +191,7 @@ class FeedProvider extends ChangeNotifier {
         );
         if (!allowed) {
           _hiddenByFilter++;
-          debugPrint(
+          AppLogger.instance.info(
             'FILTERDROP "${v.title}" reason="${ContentFilter.instance.lastReason}"',
           );
           continue;
@@ -214,13 +214,13 @@ class FeedProvider extends ChangeNotifier {
       notifyListeners();
       take(await _service.search(trimmed, limit: 12));
       AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
-      debugPrint(
+      AppLogger.instance.info(
         'SEARCH query="$trimmed" raw=$rawRows shown=${_searchItems.length} dropped=$_hiddenByFilter',
       );
     } catch (error) {
       // A failed search says so outside the app: raw=0 alone cannot tell a
       // network failure from an empty result set.
-      debugPrint(
+      AppLogger.instance.error(
         'SEARCHFAIL query="$trimmed" stage=search attempts=1 ms=${watch.elapsedMilliseconds} raw=$rawRows error="${error.toString().trim()}"',
       );
       _searchError = ErrorText.friendly(error);
@@ -283,7 +283,7 @@ class FeedProvider extends ChangeNotifier {
           _hiddenByFilter++;
           // Outside the app, so a run can read why a result was dropped
           // instead of inferring it from the code.
-          debugPrint(
+          AppLogger.instance.info(
             'FILTERDROP "${v.title}" reason="${ContentFilter.instance.lastReason}"',
           );
           continue;
@@ -320,11 +320,11 @@ class FeedProvider extends ChangeNotifier {
         AppLogger.instance.debug('search rest ms=${watch.elapsedMilliseconds} raw=${rest.length}');
       }
       await _writeCache(trimmed, _items);
-      debugPrint(
+      AppLogger.instance.info(
         'SEARCH query="$trimmed" home=$home raw=$rawRows shown=${_items.length} dropped=$_hiddenByFilter',
       );
     } catch (error) {
-      debugPrint(
+      AppLogger.instance.error(
         'SEARCHFAIL query="$trimmed" home=$home attempts=1 ms=${watch.elapsedMilliseconds} raw=$rawRows error="${error.toString().trim()}"',
       );
       _error = ErrorText.friendly(error);
