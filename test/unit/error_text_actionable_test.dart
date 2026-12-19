@@ -30,6 +30,9 @@ void main() {
     final String message = ErrorText.friendly('PlatformException(weird_failure)');
 
     expect(message, isNot(contains('PlatformException')));
-    expect(message, contains('جرّب تاني'));
+    // Short enough to read at a glance: the reason goes on the line below it,
+    // and the retry is the button under both.
+    expect(message, contains('السبب تحت'));
+    expect(message.length, lessThan(40));
   });
 }
