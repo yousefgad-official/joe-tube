@@ -27,6 +27,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenLibrary,
     required this.onOpenPlayer,
     this.onOpenVideo,
+    this.onDownloadVideo,
   });
 
   final VoidCallback onOpenDownloads;
@@ -35,6 +36,9 @@ class HomeScreen extends StatefulWidget {
 
   /// Opens a shelf item. The shell owns how a video is played.
   final ValueChanged<YtdlpVideo>? onOpenVideo;
+
+  /// The download icon on a row: the quality sheet.
+  final ValueChanged<YtdlpVideo>? onDownloadVideo;
 
 
   @override

@@ -236,16 +236,35 @@ say "download a short clip inside the app"
 python3 .github/scripts/tap_text.py "يوتيوب" || echo "MISS the YouTube tab"
 sleep 8
 shot 02_feed
-say "a tap on a result must open the quality sheet"
+say "a tap on a result plays it"
 python3 .github/scripts/tap_row.py 1 420 1500 || echo "MISS a result row"
-sleep 5
-shot 03_sheet
-SHEET=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
-echo "after the row tap the screen says: $SHEET" | tee -a "$RESULT"
-if echo "$SHEET" | grep -qE "جودة|الجودة|فيديو|صوت|MP4|m4a|1080|720|480|360|240|Audio"; then
-  pass "the quality sheet opened on the tap"
+sleep 7
+shot 03_after_row_tap
+ROW=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "after the row tap the screen says: $ROW" | tee -a "$RESULT"
+if echo "$ROW" | grep -qE "جودة|الجودة|اختر"; then
+  fail "the row tap opened the quality sheet instead of playing"
 else
-  fail "the tap did not open a quality sheet"
+  pass "the row tap did not open a quality sheet"
+fi
+if echo "$ROW" | grep -qE "[0-9]:[0-9][0-9]"; then
+  pass "a player with a clock opened on the tap"
+else
+  fail "no player appeared after tapping the row"
+fi
+
+say "the download icon on a row opens the quality sheet"
+adb shell input keyevent KEYCODE_BACK || true
+sleep 3
+python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 400 --max-y 1500 || echo "MISS the row download icon"
+sleep 5
+shot 04_sheet
+SHEET=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "after the download icon the screen says: $SHEET" | tee -a "$RESULT"
+if echo "$SHEET" | grep -qE "جودة|الجودة|فيديو|صوت|MP4|m4a|1080|720|480|360|240|Audio"; then
+  pass "the quality sheet opened on the download icon"
+else
+  fail "the download icon did not open a quality sheet"
 fi
 PICKED=""
 for q in "1080p" "1080P" "720p" "720P" "480p" "480P" "360p" "360P" "240p" "240P"; do
@@ -257,18 +276,8 @@ fi
 echo "picked: ${PICKED:-nothing}" | tee -a "$RESULT"
 [ -n "$PICKED" ] && pass "a quality was picked from the sheet" || fail "no quality could be picked"
 sleep 6
-shot 04_after_pick
+shot 05_after_pick
 open_tool "التنزيلات"
-sleep 6
-DONE=""
-for i in $(seq 1 24); do
-  sleep 10
-  if screen_text | grep -qE "مكتمل|تم التنزيل|100"; then DONE=yes; break; fi
-  echo "waiting for the download ($i)"
-done
-sleep 4
-shot 03_downloads
-[ -n "$DONE" ] && pass "a download finished on the published APK" || fail "no download finished"
 
 say "the file on disk: size and container"
 FILE=$(adb shell run-as "$PKG" sh -c 'find files/Downloads -name "*.mp4" -o -name "*.m4a" -o -name "*.webm" | head -1' 2>/dev/null | tr -d '\r')

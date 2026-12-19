@@ -22,9 +22,17 @@ import '../../../core/utils/text_script.dart';
 /// the length of a full search. Rows are de-duplicated by video id inside
 /// [FeedProvider] and filtered fail-closed by the content filter.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.onOpenVideo, required this.onOpenSettings});
+  const SearchScreen({
+    super.key,
+    required this.onOpenVideo,
+    required this.onOpenSettings,
+    this.onDownloadVideo,
+  });
 
   final void Function(YtdlpVideo video) onOpenVideo;
+
+  /// The download icon on a row: the quality sheet.
+  final void Function(YtdlpVideo video)? onDownloadVideo;
   final VoidCallback onOpenSettings;
 
   @override
@@ -249,7 +257,13 @@ class _SearchScreenState extends State<SearchScreen> {
                           : Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: _selecting
                           ? Icon(picked ? Icons.check_circle : Icons.radio_button_unchecked)
-                          : QuickDownloadButton(url: video.webpageUrl, title: video.title),
+                          : QuickDownloadButton(
+                              url: video.webpageUrl,
+                              title: video.title,
+                              onShowFormats: widget.onDownloadVideo == null
+                                  ? null
+                                  : () => widget.onDownloadVideo!(video),
+                            ),
                       onTap: () {
                         if (_selecting) {
                           setState(() {

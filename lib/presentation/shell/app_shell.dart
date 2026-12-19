@@ -170,6 +170,7 @@ class _AppShellState extends State<AppShell> {
           onOpenLibrary: () => unawaited(_pushScreen(ExtraScreen.myFiles)),
           onOpenPlayer: _openNowPlaying,
           onOpenVideo: _openVideo,
+          onDownloadVideo: _openVideoQuality,
         );
     }
   }
@@ -190,9 +191,13 @@ class _AppShellState extends State<AppShell> {
       case ExtraScreen.myFiles:
         page = const DownloadsScreen();
       case ExtraScreen.search:
-        page = SearchScreen(onOpenVideo: _openVideo, onOpenSettings: () => _go(_settingsIndex));
+        page = SearchScreen(
+          onOpenVideo: _openVideo,
+          onDownloadVideo: _openVideoQuality,
+          onOpenSettings: () => _go(_settingsIndex),
+        );
       case ExtraScreen.reels:
-        page = ReelsScreen(onOpenVideo: _openVideo);
+        page = ReelsScreen(onOpenVideo: _openVideo, onDownloadVideo: _openVideoQuality);
       case ExtraScreen.explore:
         page = ExploreScreen(onOpenDownloads: () => _pushScreen(ExtraScreen.myFiles), onOpenPlayer: _openNowPlaying);
       case ExtraScreen.audioCenter:
@@ -269,10 +274,14 @@ class _AppShellState extends State<AppShell> {
   /// yt-dlp for the media URL and its headers, which is the only way a watch
   /// page plays. A link that already has a stream, and any local file, plays in
   /// the app's own player so the mini player keeps it.
-  /// A tap on a result opens the quality sheet first. The sheet is visible the
-  /// instant the finger lifts, so a tap never looks dead, and the qualities it
-  /// lists are the ones the source really reported.
-  Future<void> _openVideo(YtdlpVideo video) async {
+  /// A tap on a result plays it. The quality sheet belongs to the download
+  /// icon on the row, not to the row itself: choosing a quality is a download
+  /// decision, and a tap means "show me this".
+  Future<void> _openVideo(YtdlpVideo video) => _playVideo(video);
+
+  /// The download icon on a row: the sheet lists the qualities the source
+  /// really reported, and picking one queues the file.
+  Future<void> _openVideoQuality(YtdlpVideo video) async {
     final DownloadProvider downloads = context.read<DownloadProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);

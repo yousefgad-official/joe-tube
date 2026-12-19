@@ -79,13 +79,29 @@ class DownloadProvider extends ChangeNotifier {
   double get currentSpeed =>
       active.fold<double>(0, (double sum, DownloadTask t) => sum + (t.status.isActive ? t.speedBps : 0));
 
+  /// Why the queue could not be read, when it could not be. An empty list that
+  /// is really a failure is a lie the dashboard told: it showed 0/0/0 and
+  /// "no downloads" over a database that never opened.
+  String? _loadError;
+
+  String? get loadError => _loadError;
+
+  String? _loadErrorDetails;
+
+  /// The raw text behind [loadError], for the details control.
+  String? get loadErrorDetails => _loadErrorDetails;
+
   Future<void> load() async {
     try {
       _tasks = await _services.downloadRepository.all();
+      _loadError = null;
       _loaded = true;
       notifyListeners();
     } catch (error) {
       AppLogger.instance.error('Could not load downloads', error);
+      _loadError = ErrorText.friendly(error);
+      _loadErrorDetails = '$error';
+      notifyListeners();
     }
   }
 

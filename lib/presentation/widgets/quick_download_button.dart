@@ -12,11 +12,22 @@ import '../providers/download_provider.dart';
 /// resolved it spins, while the file downloads it shows the real progress and an
 /// X to cancel, so the user never has to leave the list to see what happened.
 class QuickDownloadButton extends StatelessWidget {
-  const QuickDownloadButton({super.key, required this.url, this.title, this.audioOnly = false});
+  const QuickDownloadButton({
+    super.key,
+    required this.url,
+    this.title,
+    this.audioOnly = false,
+    this.onShowFormats,
+  });
 
   final String url;
   final String? title;
   final bool audioOnly;
+
+  /// When set, the button opens the quality sheet instead of starting a
+  /// download at the remembered default. Choosing the quality is the user's
+  /// call on a row that offers it.
+  final VoidCallback? onShowFormats;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +77,11 @@ class QuickDownloadButton extends StatelessWidget {
         tooltip: l10n.t(audioOnly ? 'downloads.quickAudio' : 'downloads.quick'),
         icon: Icon(audioOnly ? Icons.headphones_outlined : Icons.download_outlined),
         onPressed: () async {
+          final VoidCallback? formats = onShowFormats;
+          if (formats != null) {
+            formats();
+            return;
+          }
           final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
           final QuickDownloadResult result = await downloads.quickDownload(
             url: url,

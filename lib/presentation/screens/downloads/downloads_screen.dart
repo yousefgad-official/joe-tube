@@ -410,6 +410,34 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          // A queue that could not be read must say so: three zeros and "no
+          // downloads" over a database error reads as "your files are gone".
+          if ((downloads.loadError ?? '').isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.error_outline, size: 18, color: theme.colorScheme.onErrorContainer),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      downloads.loadError!,
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onErrorContainer),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: downloads.load,
+                    child: Text(l10n.t('common.retry')),
+                  ),
+                ],
+              ),
+            ),
           Text(l10n.t('downloads.dashboard'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(

@@ -13,9 +13,11 @@ import '../../widgets/media_thumbnail.dart';
 /// Tapping one opens the same player everything else uses, so there is only one
 /// playback path to keep working.
 class ReelsScreen extends StatefulWidget {
-  const ReelsScreen({super.key, required this.onOpenVideo});
+  const ReelsScreen({super.key, required this.onOpenVideo, this.onDownloadVideo});
 
   final void Function(YtdlpVideo video) onOpenVideo;
+
+  final void Function(YtdlpVideo video)? onDownloadVideo;
 
   @override
   State<ReelsScreen> createState() => _ReelsScreenState();
