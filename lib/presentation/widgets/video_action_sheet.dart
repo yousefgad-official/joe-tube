@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/localization/app_locale.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../domain/entities/media_format.dart';
 import '../../domain/entities/source_analysis.dart';
