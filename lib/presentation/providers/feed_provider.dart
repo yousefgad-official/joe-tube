@@ -174,7 +174,9 @@ class FeedProvider extends ChangeNotifier {
     _searchItems = const <YtdlpVideo>[];
     notifyListeners();
     final Set<String> seen = <String>{};
+    int rawRows = 0;
     void take(List<YtdlpVideo> raw) {
+      rawRows += raw.length;
       for (final YtdlpVideo v in raw) {
         final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
         if (!seen.add(key)) {
@@ -215,7 +217,7 @@ class FeedProvider extends ChangeNotifier {
       take(await _service.search(trimmed, limit: 12));
       AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
       developer.log(
-        'SEARCH query="$trimmed" shown=${_searchItems.length} dropped=$_hiddenByFilter',
+        'SEARCH query="$trimmed" raw=$rawRows shown=${_searchItems.length} dropped=$_hiddenByFilter',
         name: 'JOETUBE',
       );
     } catch (error) {
