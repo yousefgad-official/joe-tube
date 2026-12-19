@@ -77,8 +77,8 @@ class _JoeTubeAppState extends State<JoeTubeApp> {
         ),
         ChangeNotifierProvider<NotificationProvider>(create: (_) => NotificationProvider(widget.services)),
         ChangeNotifierProvider<UpdateProvider>(
-          // Automatic checks are opt-in: a fresh install does not talk to the
-          // network for an update until the user asks it to.
+          // The client asked for an app that updates itself, so the check is
+          // on by default: one request a day, and the setting turns it off.
           create: (BuildContext ctx) {
             final UpdateProvider updates = UpdateProvider(widget.services);
             // Turned on, it looks at most once every 24 hours, as the setting

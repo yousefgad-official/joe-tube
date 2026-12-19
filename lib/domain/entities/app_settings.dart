@@ -32,7 +32,7 @@ class AppSettings {
     this.lastBackupAt,
     this.lastUpdateCheckAt,
     this.downloadPlaylists = false,
-    this.autoUpdateCheck = false,
+    this.autoUpdateCheck = true,
   });
 
   final String themeMode;
