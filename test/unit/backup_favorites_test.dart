@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/app_services.dart';
 import 'package:joetube/data/database/app_database.dart';
 import 'package:joetube/data/platform/app_paths.dart';
-import 'package:joetube/domain/entities/library_entities.dart';
 import 'package:joetube/domain/entities/media_item.dart';
 import 'package:joetube/domain/repositories/backup_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
