@@ -4,6 +4,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/entities/media_format.dart';
 import '../../domain/entities/source_analysis.dart';
+import 'media_thumbnail.dart';
 
 /// Shows only the formats the source really reported. Nothing is invented here.
 ///
@@ -65,16 +66,12 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
                     widget.analysis.thumbnailUrl!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 12),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
-                      child: Image.network(
-                        widget.analysis.thumbnailUrl!,
-                        width: 96,
-                        height: 54,
-                        fit: BoxFit.cover,
-                        errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-                            const SizedBox(width: 96, height: 54),
-                      ),
+                    child: NetworkThumbnail(
+                      url: widget.analysis.thumbnailUrl!,
+                      width: 96,
+                      height: 54,
+                      radius: 5,
+                      placeholder: const SizedBox(width: 96, height: 54),
                     ),
                   ),
                 Expanded(

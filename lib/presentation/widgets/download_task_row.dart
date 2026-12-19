@@ -4,6 +4,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/error_text.dart';
 import '../../domain/entities/download_task.dart';
+import 'media_thumbnail.dart';
 import 'status_chip.dart';
 
 /// Download manager row: file name, size, status, speed, added date and the
@@ -72,11 +73,10 @@ class DownloadTaskRow extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  Image.network(
-                    task.thumbnailUrl!,
+                  NetworkThumbnail(
+                    url: task.thumbnailUrl!,
                     fit: BoxFit.cover,
-                    errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-                        ColoredBox(color: theme.colorScheme.surfaceContainerHighest),
+                    placeholder: ColoredBox(color: theme.colorScheme.surfaceContainerHighest),
                   ),
                   if (task.isAudioOnly)
                     const PositionedDirectional(
