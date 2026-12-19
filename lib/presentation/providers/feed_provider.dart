@@ -86,7 +86,11 @@ class FeedProvider extends ChangeNotifier {
     await _run(query, home: true);
   }
 
-  Future<void> search(String query) => _run(query, home: false);
+  /// The search field on Home. It fills the search slot, not the home shelf:
+  /// the results surface draws [searchItems], so writing the rows into [_items]
+  /// left the field's own list empty - a search that found twelve results said
+  /// "nothing found" - and replaced the shelf behind it at the same time.
+  Future<void> search(String query) => searchRemote(query);
 
   /// Reels are the short vertical videos: same extractor, same filter, only
   /// short clips, newest first.
