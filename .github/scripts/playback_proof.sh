@@ -216,10 +216,30 @@ fi
 
 say "download a short clip inside the app"
 python3 .github/scripts/tap_text.py "يوتيوب" || echo "MISS the YouTube tab"
-sleep 6
+sleep 8
 shot 02_feed
-python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 1500 || echo "MISS the row download"
-sleep 10
+say "a tap on a result must open the quality sheet"
+python3 .github/scripts/tap_row.py 1 420 1500 || echo "MISS a result row"
+sleep 5
+shot 03_sheet
+SHEET=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "after the row tap the screen says: $SHEET" | tee -a "$RESULT"
+if echo "$SHEET" | grep -qE "جودة|الجودة|فيديو|صوت|MP4|m4a|1080|720|480|360|240|Audio"; then
+  pass "the quality sheet opened on the tap"
+else
+  fail "the tap did not open a quality sheet"
+fi
+PICKED=""
+for q in "1080p" "1080P" "720p" "720P" "480p" "480P" "360p" "360P" "240p" "240P"; do
+  if python3 .github/scripts/tap_text.py "$q" --min-y 400; then PICKED="$q"; break; fi
+done
+if [ -z "$PICKED" ]; then
+  python3 .github/scripts/tap_text.py "فيديو" --min-y 400 && PICKED="the video group"
+fi
+echo "picked: ${PICKED:-nothing}" | tee -a "$RESULT"
+[ -n "$PICKED" ] && pass "a quality was picked from the sheet" || fail "no quality could be picked"
+sleep 6
+shot 04_after_pick
 open_tool "التنزيلات"
 sleep 6
 DONE=""
