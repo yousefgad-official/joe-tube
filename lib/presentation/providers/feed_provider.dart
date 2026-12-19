@@ -1,5 +1,6 @@
 // copy: not-ui - the search queries sent to the source, not interface text
 import 'dart:convert';
+import 'dart:developer';
 
 import 'package:flutter/foundation.dart';
 
@@ -179,14 +180,20 @@ class FeedProvider extends ChangeNotifier {
         if (!seen.add(key)) {
           continue;
         }
-        if (!ContentFilter.instance.allowsResult(
+        final bool allowed = ContentFilter.instance.allowsResult(
           webpageUrl: v.webpageUrl,
           title: v.title,
           uploader: v.uploader,
           description: v.description,
           ageLimit: v.ageLimit,
           query: trimmed,
-        )) {
+        );
+        if (!allowed) {
+          _hiddenByFilter++;
+          developer.log(
+            'FILTERDROP "${v.title}" reason="${ContentFilter.instance.lastReason}"',
+            name: 'JOETUBE',
+          );
           continue;
         }
         _searchItems = <YtdlpVideo>[..._searchItems, v];
@@ -207,6 +214,10 @@ class FeedProvider extends ChangeNotifier {
       notifyListeners();
       take(await _service.search(trimmed, limit: 12));
       AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
+      developer.log(
+        'SEARCH query="$trimmed" shown=${_searchItems.length} dropped=$_hiddenByFilter',
+        name: 'JOETUBE',
+      );
     } catch (error) {
       _searchError = ErrorText.friendly(error);
       _searchErrorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
@@ -243,11 +254,10 @@ class FeedProvider extends ChangeNotifier {
     final Set<String> seen = <String>{
       for (final YtdlpVideo v in _items) v.id.isNotEmpty ? v.id : v.webpageUrl,
     };
-    // Fail closed: only results the filter can positively vouch for survive.
-    // On the home surface the title also has to be Arabic, so no foreign
-    // material can leak into the Quran rows. One row per video id: the search
-    // endpoint can return the same video more than once, and three copies of
-    // one result reads like a bug.
+    // Only a result the filter can positively block is dropped; everything
+    // else is shown, and a drop says its reason in the log. One row per video
+    // id: the search endpoint can return the same video more than once, and
+    // three copies of one result reads like a bug.
     int accept(List<YtdlpVideo> raw) {
       int added = 0;
       for (final YtdlpVideo v in raw) {
@@ -255,7 +265,7 @@ class FeedProvider extends ChangeNotifier {
         if (!seen.add(key)) {
           continue;
         }
-        if (!ContentFilter.instance.allowsResult(
+        final bool allowed = ContentFilter.instance.allowsResult(
           webpageUrl: v.webpageUrl,
           title: v.title,
           uploader: v.uploader,
@@ -263,8 +273,15 @@ class FeedProvider extends ChangeNotifier {
           ageLimit: v.ageLimit,
           query: trimmed,
           requireArabic: home,
-        )) {
+        );
+        if (!allowed) {
           _hiddenByFilter++;
+          // Outside the app, so a run can read why a result was dropped
+          // instead of inferring it from the code.
+          developer.log(
+            'FILTERDROP "${v.title}" reason="${ContentFilter.instance.lastReason}"',
+            name: 'JOETUBE',
+          );
           continue;
         }
         _items = <YtdlpVideo>[..._items, v];

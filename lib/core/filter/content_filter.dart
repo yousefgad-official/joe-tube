@@ -162,6 +162,12 @@ class ContentFilter {
   /// Decides what a search result or extracted video is. Anything this cannot
   /// place in the safe bucket comes back as [ContentVerdict.unknown], and the
   /// callers hide those: the app fails closed rather than showing a guess.
+  /// Why the last classification decided what it did. Read by the search path
+  /// so a dropped result can say its reason in the log, outside the app.
+  String _lastReason = '';
+
+  String get lastReason => _lastReason;
+
   ContentVerdict classify({
     required String webpageUrl,
     required String title,
@@ -172,26 +178,32 @@ class ContentFilter {
     bool requireArabic = false,
   }) {
     if (!_enabled) {
+      _lastReason = 'filter off';
       return ContentVerdict.safe;
     }
     if (isBlockedUrl(webpageUrl)) {
+      _lastReason = 'blocked host';
       return ContentVerdict.blocked;
     }
     if (ageLimit >= kAdultAgeLimit) {
+      _lastReason = 'age limit $ageLimit';
       return ContentVerdict.blocked;
     }
     final String text = '$title $uploader $description'.toLowerCase();
     for (final String token in _adultTokens) {
       if (_containsToken(text, token)) {
+        _lastReason = 'adult token "$token"';
         return ContentVerdict.blocked;
       }
     }
     final bool arabic = _arabic.hasMatch(text);
     if (requireArabic && !_arabic.hasMatch('$title $uploader')) {
+      _lastReason = 'no Arabic in the title or the uploader';
       return ContentVerdict.unknown;
     }
     for (final String token in _safeTokens) {
       if (text.contains(token)) {
+        _lastReason = 'known subject "$token"';
         return ContentVerdict.safe;
       }
     }
@@ -203,13 +215,16 @@ class ContentFilter {
     }
     if (arabic) {
       // Arabic titles on this app are the material the user asked for.
+      _lastReason = 'Arabic title';
       return ContentVerdict.safe;
     }
     for (final String token in _queryTokens(query)) {
       if (text.contains(token)) {
+        _lastReason = 'matches the search "$token"';
         return ContentVerdict.safe;
       }
     }
+    _lastReason = 'nothing to go on';
     return ContentVerdict.unknown;
   }
 
