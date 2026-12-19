@@ -273,6 +273,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       StreamUrlCache.instance.write(
         widget.video.id.isEmpty ? widget.video.webpageUrl : widget.video.id,
         resolved.streamUrl,
+        headers: resolved.httpHeaders,
       );
       if (mounted) {
         setState(() => _status = resolved.title.isEmpty ? widget.video.title : resolved.title);

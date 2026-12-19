@@ -313,8 +313,9 @@ class _AppShellState extends State<AppShell> {
     // the first thing to answer.
     AppLogger.instance.info('OPEN video="${video.title}" id=${video.id}');
     // A result that was played a moment ago already has a stream URL.
+    final String cacheKey = video.id.isEmpty ? video.webpageUrl : video.id;
     final String cached = video.streamUrl.isEmpty
-        ? StreamUrlCache.instance.read(video.id.isEmpty ? video.webpageUrl : video.id) ?? ''
+        ? StreamUrlCache.instance.read(cacheKey) ?? ''
         : video.streamUrl;
     if (cached.isEmpty) {
       // Two players playing at once is never what a tap means.
@@ -334,6 +335,10 @@ class _AppShellState extends State<AppShell> {
       kind: MediaKind.video,
       sourceType: MediaSourceType.directUrl,
       sourceId: cached,
+      // The cached URL is only half of what yt-dlp gave us. Playing it without
+      // the headers it was negotiated with is a tap that opens a player which
+      // never starts.
+      httpHeaders: StreamUrlCache.instance.headersFor(cacheKey),
       author: video.uploader.isEmpty ? null : video.uploader,
       thumbnailUrl: video.thumbnail.isEmpty ? null : video.thumbnail,
       durationMs: (video.durationSeconds * 1000).round(),

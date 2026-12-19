@@ -39,6 +39,7 @@ class MediaItem {
     this.sizeBytes,
     this.isDownloadable = false,
     this.localPath,
+    this.httpHeaders = const <String, String>{},
   });
 
   final String id;
@@ -57,6 +58,10 @@ class MediaItem {
   final int? sizeBytes;
   final bool isDownloadable;
   final String? localPath;
+
+  /// Headers the stream needs, when the source negotiated them (a YouTube
+  /// media URL rejects a bare request). Never stored: they expire with the URL.
+  final Map<String, String> httpHeaders;
 
   bool get isPlayableLocally => localPath != null && localPath!.isNotEmpty;
 

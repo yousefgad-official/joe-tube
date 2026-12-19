@@ -311,7 +311,12 @@ class PlayerProvider extends ChangeNotifier {
     if (localPath != null && File(localPath).existsSync()) {
       controller = VideoPlayerController.file(File(localPath));
     } else if (item.sourceType.isNetwork) {
-      controller = VideoPlayerController.networkUrl(Uri.parse(item.sourceId));
+      controller = VideoPlayerController.networkUrl(
+        Uri.parse(item.sourceId),
+        // A stream that was negotiated with headers is not playable without
+        // them: ExoPlayer gets a 403 and the player sits there.
+        httpHeaders: item.httpHeaders,
+      );
     } else {
       throw StateError('Video source is missing');
     }

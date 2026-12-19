@@ -24,19 +24,35 @@ class StreamUrlCache {
     return entry.url;
   }
 
-  void write(String key, String url) {
+  /// The headers yt-dlp negotiated for the cached URL. A URL on its own is not
+  /// playable: YouTube answers a request without these with 403, so replaying a
+  /// cached URL without them was a player that opened on nothing.
+  Map<String, String> headersFor(String key) {
+    final _Entry? entry = _entries[key];
+    if (entry == null) {
+      return const <String, String>{};
+    }
+    if (DateTime.now().difference(entry.at) > ttl) {
+      _entries.remove(key);
+      return const <String, String>{};
+    }
+    return entry.headers;
+  }
+
+  void write(String key, String url, {Map<String, String> headers = const <String, String>{}}) {
     if (key.isEmpty || url.isEmpty) {
       return;
     }
-    _entries[key] = _Entry(url: url, at: DateTime.now());
+    _entries[key] = _Entry(url: url, at: DateTime.now(), headers: headers);
   }
 
   void clear() => _entries.clear();
 }
 
 class _Entry {
-  const _Entry({required this.url, required this.at});
+  const _Entry({required this.url, required this.at, this.headers = const <String, String>{}});
 
   final String url;
   final DateTime at;
+  final Map<String, String> headers;
 }
