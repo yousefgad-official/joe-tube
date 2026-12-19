@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../app_services.dart';
+import '../../core/filter/content_filter.dart';
 import '../../core/localization/app_locale.dart';
+import '../../core/utils/logger.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/id_generator.dart';
 import '../../core/utils/logger.dart';
@@ -106,6 +108,18 @@ class DownloadProvider extends ChangeNotifier {
   }
 
   Future<SourceAnalysis> analyze(String link) async {
+    // A blocked host never reaches the resolver: refusing before the network
+    // call is both faster and honest, and it says why.
+    await ContentFilter.instance.load();
+    if (ContentFilter.instance.isBlockedUrl(link)) {
+      AppLogger.instance.info('FILTER blocked link host=${Uri.tryParse(link.trim())?.host ?? ''}');
+      _analyzing = false;
+      _analyzeError = AppLocale.t('msg.blockedContent');
+      final SourceAnalysis refused = SourceAnalysis.unsupported(link, 'msg.blockedContent');
+      _analysis = refused;
+      notifyListeners();
+      return refused;
+    }
     _lastLink = link;
     _analyzing = true;
     _analyzeError = null;

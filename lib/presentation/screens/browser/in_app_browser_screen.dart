@@ -6,7 +6,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../stream/stream_player_screen.dart';
 
+import '../../../core/filter/content_filter.dart';
+import '../../../core/localization/app_locale.dart';
 import '../../../core/utils/hosts.dart';
+import '../../../core/utils/logger.dart';
 import '../../../data/ytdlp/ytdlp_service.dart';
 
 import '../../../core/localization/app_localizations.dart';
@@ -61,6 +64,15 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
             // ads before and during the video. A YouTube link goes to the app's
             // own player instead, which reads the direct stream.
             onNavigationRequest: (NavigationRequest request) {
+              if (ContentFilter.instance.isBlockedUrl(request.url)) {
+                AppLogger.instance.info('FILTER blocked navigation host=${Uri.tryParse(request.url)?.host ?? ''}');
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(AppLocale.t('msg.blockedContent'))),
+                  );
+                }
+                return NavigationDecision.prevent;
+              }
               if (isYoutubeWatchPage(request.url)) {
                 _openInPlayer(request.url);
                 return NavigationDecision.prevent;
