@@ -300,6 +300,18 @@ else
   fail "no downloaded media file was found in the app folder"
 fi
 
+say "the player has to run on a direct stream, not on a page with ads"
+adb logcat -d | grep -E "PLAY host=" | tail -3 | tee -a "$RESULT" || true
+PLAYHOST=$(adb logcat -d | grep -oE "PLAY host=[^ ]*" | tail -1 | sed 's/PLAY host=//')
+echo "the player's stream host: ${PLAYHOST:-<none>}" | tee -a "$RESULT"
+if [ -z "$PLAYHOST" ]; then
+  fail "no stream host was logged: the player never resolved a stream"
+elif echo "$PLAYHOST" | grep -qiE "youtube\.com|youtu\.be|googlevideo\.com/.*watch"; then
+  fail "the player is on a watch page, which carries the site's own player and its ads"
+else
+  pass "the player is on a direct stream host, so no site player and no ads"
+fi
+
 say "the phone's own file manager has to see the file"
 adb logcat -d | grep -E "PUBLISH (local|failed)" | tail -5 | tee -a "$RESULT" || true
 SHARED=$(adb shell ls /sdcard/Download/JoeTube 2>/dev/null | tr -d '\r' | head -5)

@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../stream/stream_player_screen.dart';
+
+import '../../../core/utils/hosts.dart';
+import '../../../data/ytdlp/ytdlp_service.dart';
+
 import '../../../core/localization/app_localizations.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../../domain/entities/media_format.dart';
@@ -52,11 +57,44 @@ class _InAppBrowserScreenState extends State<InAppBrowserScreen> {
                 setState(() => _url = url);
               }
             },
+            // A watch page inside a WebView is the YouTube player, which means
+            // ads before and during the video. A YouTube link goes to the app's
+            // own player instead, which reads the direct stream.
+            onNavigationRequest: (NavigationRequest request) {
+              if (isYoutubeWatchPage(request.url)) {
+                _openInPlayer(request.url);
+                return NavigationDecision.prevent;
+              }
+              return NavigationDecision.navigate;
+            },
           ),
         )
         ..loadRequest(Uri.parse(widget.initialUrl));
       _controller = controller;
     }
+  }
+
+
+  /// Hands the link to the app's own player, which resolves the direct stream
+  /// with yt-dlp: no YouTube player, no ads.
+  void _openInPlayer(String url) {
+    final YtdlpVideo video = YtdlpVideo(
+      id: '',
+      title: '',
+      uploader: '',
+      durationSeconds: 0,
+      thumbnail: '',
+      webpageUrl: url,
+      streamUrl: '',
+      ext: 'mp4',
+      filesize: 0,
+      ageLimit: 0,
+      isLive: false,
+      description: '',
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => StreamPlayerScreen(video: video)),
+    );
   }
 
   Future<void> _download(BuildContext context) async {

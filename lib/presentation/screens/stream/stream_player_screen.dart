@@ -256,6 +256,12 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       final YtdlpVideo resolved = await _service
           .extract(widget.video.webpageUrl, audioOnly: _audioOnly)
           .timeout(const Duration(seconds: 75));
+      // The proof reads this line: the player has to be on a direct stream, not
+      // on a watch page whose own player would carry ads.
+      final Uri? streamUri = Uri.tryParse(resolved.streamUrl);
+      AppLogger.instance.info(
+        'PLAY host=${streamUri?.host ?? ''} scheme=${streamUri?.scheme ?? ''} kind=${resolved.streamUrl.contains('.m3u8') ? 'hls' : 'file'}',
+      );
       if (resolved.streamUrl.isEmpty) {
         setState(() {
           _error = AppLocale.t('stream.noPlayableVersion');
