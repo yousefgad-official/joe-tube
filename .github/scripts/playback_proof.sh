@@ -284,6 +284,17 @@ else
   fail "no downloaded media file was found in the app folder"
 fi
 
+say "the phone's own file manager has to see the file"
+adb logcat -d | grep -E "PUBLISH (local|failed)" | tail -5 | tee -a "$RESULT" || true
+SHARED=$(adb shell ls /sdcard/Download/JoeTube 2>/dev/null | tr -d '\r' | head -5)
+echo "shared storage, Download/JoeTube: ${SHARED:-<empty>}" | tee -a "$RESULT"
+if [ -n "$SHARED" ]; then
+  pass "the file is in the phone's Download folder"
+  adb shell ls -l /sdcard/Download/JoeTube | head -5 | tee -a "$RESULT"
+else
+  fail "nothing was published to the phone's Download folder"
+fi
+
 say "the raw yt-dlp answer, verbatim"
 adb logcat -d > "$OUT/logcat_after_download.txt" 2>/dev/null || true
 grep -iE "ERROR: \[youtube\]|Sign in to confirm|HTTP Error 4|yt-dlp" "$OUT/logcat_after_download.txt" | head -40 | tee -a "$RESULT" || true
