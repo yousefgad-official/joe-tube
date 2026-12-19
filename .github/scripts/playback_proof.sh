@@ -131,6 +131,28 @@ else
   fail "no downloaded media file was found in the app folder"
 fi
 
+say "the raw yt-dlp answer, verbatim"
+adb logcat -d > "$OUT/logcat_after_download.txt" 2>/dev/null || true
+grep -iE "ERROR: \[youtube\]|Sign in to confirm|HTTP Error 4|yt-dlp" "$OUT/logcat_after_download.txt" | head -40 | tee -a "$RESULT" || true
+adb shell run-as "$PKG" sh -c 'ls files/logs 2>/dev/null' | tr -d '\r' | tee -a "$RESULT" || true
+adb shell run-as "$PKG" sh -c 'cat files/logs/*.log 2>/dev/null | tail -120' > "$OUT/app_log.txt" 2>/dev/null || true
+grep -iE "ERROR: \[youtube\]|Sign in to confirm|HTTP Error 4|yt-dlp" "$OUT/app_log.txt" | head -40 | tee -a "$RESULT" || true
+
+say "the burst: five downloads in a row, and where the refusals start"
+for n in 1 2 3 4 5; do
+  python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 380 --max-y 1500 || echo "MISS download $n"
+  sleep 25
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null > "$OUT/burst_$n.xml"
+  python3 - "$OUT/burst_$n.xml" "$n" <<'PYEOF'
+import re, sys
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+texts = [t for t in re.findall(r'text="([^"]+)"', xml) if t.strip()]
+print('burst %s: %s' % (sys.argv[2], ' | '.join(texts[:8])))
+PYEOF
+  shot "burst_$n"
+done
+
 say "open it and watch the player"
 python3 .github/scripts/tap_text.py "مكتمل" --min-y 500 || echo "MISS the completed row"
 sleep 8
