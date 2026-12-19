@@ -49,19 +49,37 @@ class MediaDao {
         localPath: row['local_path'] as String?,
       );
 
+  /// Writes a media row without replacing it.
+  ///
+  /// ConflictAlgorithm.replace deletes the old row first, and watch history,
+  /// favorites and playlist membership cascade on media_id: re-registering a
+  /// download wiped the viewing history of the same video, and every import did
+  /// it again. This updates the row in place and leaves its children alone.
   Future<void> upsert(MediaItem item) async {
-    await db.insert(table, toRow(item), conflictAlgorithm: ConflictAlgorithm.replace);
+    await _write(db, toRow(item));
   }
 
   Future<void> upsertMany(List<MediaItem> items) async {
     if (items.isEmpty) {
       return;
     }
-    final Batch batch = db.batch();
-    for (final MediaItem item in items) {
-      batch.insert(table, toRow(item), conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.transaction((Transaction txn) async {
+      for (final MediaItem item in items) {
+        await _write(txn, toRow(item));
+      }
+    });
+  }
+
+  Future<void> _write(DatabaseExecutor executor, Map<String, Object?> row) async {
+    final int updated = await executor.update(
+      table,
+      row,
+      where: 'id = ?',
+      whereArgs: <Object?>[row['id']],
+    );
+    if (updated == 0) {
+      await executor.insert(table, row, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
-    await batch.commit(noResult: true);
   }
 
   Future<MediaItem?> byId(String id) async {

@@ -40,8 +40,13 @@ class PlaylistDao {
     return rows.isEmpty ? null : _playlistFromRow(rows.first);
   }
 
+  /// Insert or update the playlist row itself.
+  ///
+  /// ConflictAlgorithm.replace deleted the row before writing it, and the
+  /// playlist's items cascade on the playlist id: saving a playlist twice threw
+  /// its contents away.
   Future<void> insert(Playlist playlist) async {
-    await db.insert(playlists, <String, Object?>{
+    final Map<String, Object?> row = <String, Object?>{
       'id': playlist.id,
       'name': playlist.name,
       'description': playlist.description,
@@ -49,7 +54,16 @@ class PlaylistDao {
       'smart_query': playlist.smartQuery,
       'created_at': (playlist.createdAt ?? DateTime.now()).toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    };
+    final int updated = await db.update(
+      playlists,
+      row,
+      where: 'id = ?',
+      whereArgs: <Object?>[playlist.id],
+    );
+    if (updated == 0) {
+      await db.insert(playlists, row, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
   }
 
   Future<void> update(Playlist playlist) async {
