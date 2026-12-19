@@ -65,12 +65,25 @@ class YtdlpBridge(private val context: Context) :
     private var quickjsPath: String? = null
     private var quickjsScanned = false
     private var lastUpdate: String = "unknown"
+    /** Guards the counters below; never held across a yt-dlp call. */
+    private val engineLock = Any()
+    private val engineExecutor = Executors.newSingleThreadExecutor()
+    private var activeCalls = 0
+    private var engineUpdating = false
+    private var engineScheduled = false
+    private var engineVersion: String = "unknown"
+    private var engineUpdatedAt: Long = 0L
 
     /**
-     * Initialise and self-update exactly once, and hold every other call until
-     * that finishes. Without the gate a search that starts while the update is
-     * swapping the yt-dlp zip dies with "zipimport.ZipImportError: bad local
-     * file header".
+     * Initialise once, and never wait on the network here.
+     *
+     * The engine update used to run inside this gate, so the first search of a
+     * cold start waited on a download. It now runs on its own thread, minutes
+     * after the first screens are up, and only when nothing is running: the
+     * swap must not happen under a live call (the library replaces the yt-dlp
+     * zip, and a process started mid-swap dies with "zipimport.ZipImportError").
+     * A call that arrives during a swap waits for it and says how long it
+     * waited, so the number is in the log instead of being guessed.
      */
     @Synchronized
     private fun initOnce() {
@@ -82,30 +95,94 @@ class YtdlpBridge(private val context: Context) :
             initialized = true
             val startedAt = System.currentTimeMillis()
             Log.i(TAG, "yt-dlp initialised")
-            Log.i(TAG, "UPDATE bundled=${runWithTimeout(30_000L, "VERSION") { safeVersion() } ?: "timeout"}")
-            // Every step here is bounded: any one of them can stall on a phone,
-            // and every call in the app waits on this lock. A stalled step is
-            // skipped and logged instead of freezing the player.
-            // The engine update is worth having, but not on every cold start:
-            // it needs the network and can hold the first search for a minute.
-            // Once a day is enough for a source that changes its player JS.
-            val prefs = context.getSharedPreferences("joetube", Context.MODE_PRIVATE)
-            val lastAt = prefs.getLong("ytdlp_update_at", 0L)
-            val ageMs = System.currentTimeMillis() - lastAt
-            if (lastAt > 0L && ageMs in 0 until 24L * 60L * 60L * 1000L) {
-                lastUpdate = "skipped age_h=${ageMs / 3_600_000L}"
-            } else {
-                lastUpdate = runWithTimeout(45_000L, "UPDATE") { updateYtdlp() } ?: "timeout"
-                if (lastUpdate.startsWith("ok")) {
-                    prefs.edit().putLong("ytdlp_update_at", System.currentTimeMillis()).apply()
-                }
-            }
-            Log.i(TAG, "UPDATE result=$lastUpdate")
+            engineVersion = runWithTimeout(30_000L, "VERSION") { safeVersion() } ?: "timeout"
+            engineUpdatedAt = context.getSharedPreferences("joetube", Context.MODE_PRIVATE)
+                .getLong("ytdlp_update_at", 0L)
+            Log.i(TAG, "ENGINE version=$engineVersion updated_at=$engineUpdatedAt wait_ms=0")
+            // Every step here is bounded: any one of them can stall on a phone.
+            // A stalled step is skipped and logged instead of freezing the player.
             Log.i(TAG, "FFMPEG init=${runWithTimeout(15_000L, "FFMPEG") { initFfmpeg() } ?: "timeout"}")
             Log.i(TAG, "JS verify=${runWithTimeout(15_000L, "JS") { verifyJs() } ?: "timeout"}")
             Log.i(TAG, "PERF init_done ms=${System.currentTimeMillis() - startedAt}")
+            scheduleEngineUpdate()
+        }
+        val waitingSince = System.currentTimeMillis()
+        while (true) {
+            val swapping = synchronized(engineLock) { engineUpdating }
+            if (!swapping) {
+                break
+            }
+            try {
+                Thread.sleep(100L)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        val waited = System.currentTimeMillis() - waitingSince
+        if (waited > 50L) {
+            Log.i(TAG, "ENGINE waited_on_swap_ms=$waited")
         }
         ready = true
+    }
+
+    /**
+     * One update a day at most, on its own thread, and only when the app is
+     * quiet. A failed or skipped update leaves the bundled engine in place, so
+     * nothing here can stop a search.
+     */
+    private fun scheduleEngineUpdate() {
+        synchronized(engineLock) {
+            if (engineScheduled) {
+                return
+            }
+            engineScheduled = true
+        }
+        engineExecutor.execute {
+            try {
+                // Long enough that the first screens and their searches are done.
+                Thread.sleep(120_000L)
+                val prefs = context.getSharedPreferences("joetube", Context.MODE_PRIVATE)
+                val lastAt = prefs.getLong("ytdlp_update_at", 0L)
+                if (lastAt > 0L && System.currentTimeMillis() - lastAt < 24L * 60L * 60L * 1000L) {
+                    Log.i(TAG, "ENGINE version=$engineVersion updated_at=$lastAt wait_ms=0 note=recent")
+                    return@execute
+                }
+                var waited = 0L
+                while (waited < 300_000L) {
+                    val busy = synchronized(engineLock) { activeCalls }
+                    if (busy == 0) {
+                        break
+                    }
+                    Thread.sleep(2_000L)
+                    waited += 2_000L
+                }
+                synchronized(engineLock) { engineUpdating = true }
+                try {
+                    lastUpdate = updateYtdlp()
+                    if (lastUpdate.startsWith("ok")) {
+                        engineVersion = safeVersion()
+                        engineUpdatedAt = System.currentTimeMillis()
+                        prefs.edit().putLong("ytdlp_update_at", engineUpdatedAt).apply()
+                    }
+                    Log.i(TAG, "ENGINE version=$engineVersion updated_at=$engineUpdatedAt wait_ms=$waited result=$lastUpdate")
+                } finally {
+                    synchronized(engineLock) { engineUpdating = false }
+                }
+            } catch (t: Throwable) {
+                synchronized(engineLock) { engineUpdating = false }
+                Log.e(TAG, "ENGINE update failed: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+    }
+
+    /** Count a call so the update never swaps the zip under it. */
+    private fun enterCall() {
+        synchronized(engineLock) { activeCalls++ }
+    }
+
+    private fun exitCall() {
+        synchronized(engineLock) { if (activeCalls > 0) activeCalls-- }
     }
 
     /**
@@ -498,6 +575,15 @@ class YtdlpBridge(private val context: Context) :
 
     private fun extract(url: String, audioOnly: Boolean): Map<String, Any?> {
         initOnce()
+        enterCall()
+        try {
+            return extractInner(url, audioOnly)
+        } finally {
+            exitCall()
+        }
+    }
+
+    private fun extractInner(url: String, audioOnly: Boolean): Map<String, Any?> {
         // Never let the UI spin forever: attempts share one deadline, and a
         // YouTube bot-check stops the loop because no other client will help.
         val deadline = System.currentTimeMillis() + 150_000L
@@ -720,7 +806,19 @@ class YtdlpBridge(private val context: Context) :
     }
 
     private fun search(query: String, limit: Int): List<Map<String, Any?>> {
+        val engineWaitStart = System.currentTimeMillis()
         initOnce()
+        val engineWait = System.currentTimeMillis() - engineWaitStart
+        Log.i(TAG, "SEARCH waited_on_engine_ms=$engineWait query=$query limit=$limit")
+        enterCall()
+        try {
+            return searchInner(query, limit)
+        } finally {
+            exitCall()
+        }
+    }
+
+    private fun searchInner(query: String, limit: Int): List<Map<String, Any?>> {
         val request = YoutubeDLRequest("ytsearch$limit:$query")
         request.addOption("--force-ipv4")
         request.addOption("--socket-timeout", "15")
@@ -765,6 +863,15 @@ class YtdlpBridge(private val context: Context) :
 
     private fun download(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
         initOnce()
+        enterCall()
+        try {
+            return downloadInner(url, dir, audioOnly, playlist)
+        } finally {
+            exitCall()
+        }
+    }
+
+    private fun downloadInner(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
         val request = baseRequest(url, audioOnly, playlist)
         // The name the user sees: the title, not the video id or the format id.
         request.addOption("-o", "$dir/%(title).80s.%(ext)s")
