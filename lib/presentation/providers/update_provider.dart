@@ -27,6 +27,26 @@ class UpdateProvider extends ChangeNotifier {
   String? _installMessage;
   File? _file;
 
+  /// Set before the notifier goes away. Every method here waits on the
+  /// network or the database, and a notification after dispose throws: the
+  /// screen that was listening is gone, and the caller may be a background
+  /// check nobody is waiting for.
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// The one way this class tells the screen something changed.
+  void _notify() {
+    if (_disposed) {
+      return;
+    }
+    notifyListeners();
+  }
+
   UpdateStage get stage => _stage;
   AppRelease? get release => _release;
   double get progress => _progress;
@@ -57,7 +77,7 @@ class UpdateProvider extends ChangeNotifier {
     _error = null;
     _installMessage = null;
     if (manual) {
-      notifyListeners();
+      _notify();
     }
     final UpdateCheck result = await _service.check();
     try {
@@ -85,7 +105,7 @@ class UpdateProvider extends ChangeNotifier {
     } else {
       _stage = UpdateStage.upToDate;
     }
-    notifyListeners();
+    _notify();
   }
 
   /// Downloads the APK and verifies it. Returns true when the file is ready.
@@ -97,23 +117,23 @@ class UpdateProvider extends ChangeNotifier {
     _stage = UpdateStage.downloading;
     _progress = 0;
     _error = null;
-    notifyListeners();
+    _notify();
     final File? file = await _service.download(
       release,
       onProgress: (double value) {
         _progress = value;
-        notifyListeners();
+        _notify();
       },
     );
     if (file == null) {
       _stage = UpdateStage.failed;
       _error = 'download_or_hash_failed';
-      notifyListeners();
+      _notify();
       return false;
     }
     _file = file;
     _stage = UpdateStage.ready;
-    notifyListeners();
+    _notify();
     return true;
   }
 
@@ -131,17 +151,17 @@ class UpdateProvider extends ChangeNotifier {
       _installMessage = 'wrong_signature';
       _error = 'wrong_signature';
       _stage = UpdateStage.failed;
-      notifyListeners();
+      _notify();
       return;
     }
     _stage = UpdateStage.installing;
-    notifyListeners();
+    _notify();
     _installMessage = await _installer.install(file.path);
     _stage = _installMessage == 'started' ? UpdateStage.installing : UpdateStage.failed;
     if (_installMessage == 'needs_permission') {
       _error = 'needs_permission';
     }
-    notifyListeners();
+    _notify();
   }
 
   void reset() {
@@ -149,6 +169,6 @@ class UpdateProvider extends ChangeNotifier {
     _error = null;
     _installMessage = null;
     _progress = 0;
-    notifyListeners();
+    _notify();
   }
 }
