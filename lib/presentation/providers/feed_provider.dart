@@ -1,6 +1,6 @@
 // copy: not-ui - the search queries sent to the source, not interface text
 import 'dart:convert';
-import 'dart:developer';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 
