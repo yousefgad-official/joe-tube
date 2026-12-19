@@ -47,6 +47,11 @@ class JsonBackupRepository implements BackupRepository {
     final List<Map<String, Object?>> playlistData = await _playlists.exportJson();
     final Map<String, String> settings = await _settings.raw();
     final List<WatchHistoryEntry> historyEntries = await _library.history(limit: 5000);
+    // Favorites were not in the file at all, so a backup could never bring them
+    // back, and a restore rewrote every media row and cascaded them away.
+    final List<String> favorites = (await _library.favorites())
+        .map((Favorite favorite) => favorite.mediaId)
+        .toList(growable: false);
     final List<Map<String, Object?>> history = historyEntries
         .map((WatchHistoryEntry entry) => <String, Object?>{
               'mediaId': entry.mediaId,
@@ -64,6 +69,7 @@ class JsonBackupRepository implements BackupRepository {
       'playlists': playlistData,
       'settings': settings,
       'history': history,
+      'favorites': favorites,
     };
 
     final Directory dir = await _paths.backupDirectory();
@@ -109,8 +115,17 @@ class JsonBackupRepository implements BackupRepository {
     final Map<String, Object?> rawSettings =
         (decoded['settings'] as Map<String, Object?>?) ?? <String, Object?>{};
     final List<Object?> rawHistory = (decoded['history'] as List<Object?>?) ?? <Object?>[];
+    final List<Object?> rawFavorites = (decoded['favorites'] as List<Object?>?) ?? <Object?>[];
 
     await _media.upsertMany(items);
+
+    // After the rows are written, not before: a favorite points at a media id,
+    // and the row has to exist for the favorite to mean anything.
+    for (final Object? favorite in rawFavorites) {
+      if (favorite is String && favorite.isNotEmpty) {
+        await _library.setFavorite(favorite, true);
+      }
+    }
 
     final int playlistItems = await _playlists.importJson(playlists);
 

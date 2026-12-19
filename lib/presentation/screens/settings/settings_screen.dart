@@ -10,6 +10,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/logger.dart';
+import '../../../domain/repositories/backup_repository.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/update_provider.dart';
@@ -26,6 +27,38 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  /// A backup the user can actually reach.
+  ///
+  /// The file is written inside the app's own support folder, which no file
+  /// manager shows: the screen used to say "saved" and print a path the user
+  /// could not open, so the feature existed only on paper. The export now hands
+  /// the file to the system chooser, and the message says which of the two
+  /// happened instead of claiming a save either way.
+  Future<void> _exportBackup(BuildContext context, AppLocalizations l10n) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final BackupResult result = await services.backupRepository.export();
+      final bool shared = await services.share.shareFile(result.path);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            shared
+                ? l10n.t('settings.backupShared')
+                : l10n.n('settings.backupSavedAt', <String, Object>{'path': result.path}),
+          ),
+          action: shared
+              ? null
+              : SnackBarAction(
+                  label: l10n.t('settings.shareBackup'),
+                  onPressed: () => services.share.shareFile(result.path),
+                ),
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('${l10n.t('msg.failed')}: $error')));
+    }
+  }
+
   String _notificationState = 'unknown';
 
   @override
@@ -365,17 +398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: IconButton(
               tooltip: l10n.t('settings.exportBackup'),
               icon: const Icon(Icons.save_alt),
-              onPressed: () async {
-                final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-                try {
-                  final result = await services.backupRepository.export();
-                  messenger.showSnackBar(
-                    SnackBar(content: Text('${l10n.t('msg.saved')}: ${result.path}')),
-                  );
-                } catch (error) {
-                  messenger.showSnackBar(SnackBar(content: Text('${l10n.t('msg.failed')}: $error')));
-                }
-              },
+              onPressed: () => _exportBackup(context, l10n),
             ),
           ),
           ListTile(
