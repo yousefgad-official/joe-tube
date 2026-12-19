@@ -71,6 +71,14 @@ class UpdateProvider extends ChangeNotifier {
     if (result.hasError) {
       _stage = UpdateStage.failed;
       _error = result.error;
+    } else if (result.hasUpdate && result.release!.isBlocked) {
+      // The release says this version must not be installed. Say so rather than
+      // offering it, and never on the automatic path.
+      _stage = UpdateStage.upToDate;
+    } else if (result.hasUpdate && !manual && result.release!.isTooFresh) {
+      // A release published hours ago has not been tried by anyone yet. The
+      // automatic check waits a day; an explicit check still offers it.
+      _stage = UpdateStage.upToDate;
     } else if (result.hasUpdate) {
       _release = result.release;
       _stage = UpdateStage.available;

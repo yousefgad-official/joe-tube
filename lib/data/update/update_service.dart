@@ -22,6 +22,9 @@ class AppRelease {
     this.windowsName,
     this.windowsSizeBytes = 0,
     this.windowsSha256Url,
+    this.publishedAt,
+    this.minSupportedVersion = '',
+    this.blockedVersions = const <String>[],
   });
 
   final String tag;
@@ -38,6 +41,22 @@ class AppRelease {
   final String? windowsName;
   final int windowsSizeBytes;
   final String? windowsSha256Url;
+
+  /// When the release went out. The automatic check leaves a brand new release
+  /// alone for a day: a broken build that everyone installs has no way back.
+  final DateTime? publishedAt;
+
+  /// Read from the release body when the manifest carries them, empty today.
+  /// They are here so the shape does not have to change later.
+  final String minSupportedVersion;
+  final List<String> blockedVersions;
+
+  /// True when the release is too new for the automatic path to offer it.
+  bool get isTooFresh =>
+      publishedAt != null && DateTime.now().difference(publishedAt!) < const Duration(hours: 24);
+
+  /// True when the release itself says this version must not be installed.
+  bool get isBlocked => blockedVersions.contains(version);
 
   bool get hasWindowsInstaller => windowsUrl != null && windowsSha256Url != null;
 }
@@ -147,6 +166,12 @@ class UpdateService {
       windowsSizeBytes: setup?['size'] is int ? setup!['size']! as int : 0,
       windowsSha256Url:
           setupSum == null ? null : '${setupSum['browser_download_url']}',
+      publishedAt: DateTime.tryParse('${json['published_at'] ?? ''}'),
+      minSupportedVersion: '${json['min_supported_version'] ?? ''}',
+      blockedVersions: <String>[
+        for (final Object? v in (json['blocked_versions'] as List<Object?>?) ?? const <Object?>[])
+          '$v',
+      ],
     );
   }
 
