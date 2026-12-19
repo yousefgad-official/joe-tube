@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_services.dart';
 import '../../core/localization/app_locale.dart';
+import '../../core/utils/error_text.dart';
 import '../../core/utils/logger.dart';
 import '../../data/audio/equalizer.dart';
 import '../../domain/entities/media_item.dart';
@@ -52,6 +53,7 @@ class PlayerProvider extends ChangeNotifier {
   bool _locked = false;
   bool _autoNext = true;
   String? _error;
+  String? _errorDetails;
   bool _initialising = false;
   bool _completedHandled = false;
   ClosedCaptionFile? _captions;
@@ -83,6 +85,10 @@ class PlayerProvider extends ChangeNotifier {
   bool get autoNext => _autoNext;
 
   String? get error => _error;
+
+  /// The raw failure behind [error], for the details control. Never shown as
+  /// the message itself.
+  String? get errorDetails => _errorDetails;
 
   bool get hasCaptions => _captions != null;
 
@@ -160,9 +166,22 @@ class PlayerProvider extends ChangeNotifier {
     await _load(items[startIndex.clamp(0, items.length - 1)]);
   }
 
+  /// A player that never answers used to leave the screen grey at 0:00 with no
+  /// word said, which reads as a dead app. Half a minute is more than any local
+  /// file needs and less than anyone will wait in silence.
+  static const Duration _openLimit = Duration(seconds: 30);
+
+  /// Runs a player call with a ceiling. Exposed so the ceiling itself is
+  /// tested rather than assumed.
+  static Future<T> bounded<T>(Future<T> work, Duration limit) => work.timeout(
+        limit,
+        onTimeout: () => throw TimeoutException('the player did not answer in ${limit.inSeconds}s'),
+      );
+
   Future<void> _load(MediaItem item) async {
     await _disposeEngines();
     _error = null;
+    _errorDetails = null;
     _position = Duration.zero;
     _duration = item.duration;
     _completedHandled = false;
@@ -201,7 +220,11 @@ class PlayerProvider extends ChangeNotifier {
       _startTicker();
       await _saveProgress(force: true);
     } catch (error) {
-      _error = '$error';
+      // The screen shows a sentence a person can act on; the raw text stays
+      // for the details control, because it is the only thing that tells a
+      // missing file apart from a codec the device cannot decode.
+      _errorDetails = '$error';
+      _error = ErrorText.friendly(error);
       AppLogger.instance.error('Playback failed for ${item.title}', error);
     } finally {
       _initialising = false;
@@ -252,9 +275,15 @@ class PlayerProvider extends ChangeNotifier {
       album: item.description,
     );
     if (localPath != null && File(localPath).existsSync()) {
-      await player.setAudioSource(AudioSource.uri(Uri.file(localPath), tag: tag));
+      await bounded(
+        player.setAudioSource(AudioSource.uri(Uri.file(localPath), tag: tag)),
+        _openLimit,
+      );
     } else if (item.sourceType.isNetwork) {
-      await player.setAudioSource(AudioSource.uri(Uri.parse(item.sourceId), tag: tag));
+      await bounded(
+        player.setAudioSource(AudioSource.uri(Uri.parse(item.sourceId), tag: tag)),
+        _openLimit,
+      );
     } else {
       throw StateError('Audio source is missing');
     }
@@ -287,7 +316,7 @@ class PlayerProvider extends ChangeNotifier {
       throw StateError('Video source is missing');
     }
     _video = controller;
-    await controller.initialize();
+    await bounded(controller.initialize(), _openLimit);
     await controller.setLooping(false);
     await controller.setPlaybackSpeed(_speed);
     await controller.setVolume(_volume);

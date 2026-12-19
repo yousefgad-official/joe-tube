@@ -29,6 +29,11 @@ class ErrorText {
     if (raw == 'wifi_unknown') {
       return AppLocale.t('error.wifiUnknown');
     }
+    // A player call that never answered: the file may be fine, the app just
+    // stopped waiting, and saying so is better than a grey screen.
+    if (raw.contains('timeout') || raw.contains('did not answer') || raw.contains('timed out')) {
+      return AppLocale.t('error.timeout');
+    }
     if (raw.contains('network is unreachable') || raw.contains('errno 101')) {
       return AppLocale.t('error.offline');
     }

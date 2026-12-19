@@ -238,9 +238,34 @@ class _Controls extends StatelessWidget {
         if (player.error != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              player.error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  player.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                // The raw text stays reachable: it is the only thing that
+                // tells a missing file apart from a codec this phone cannot
+                // decode, and support needs it verbatim.
+                if ((player.errorDetails ?? '').isNotEmpty)
+                  TextButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (BuildContext ctx) => AlertDialog(
+                        title: Text(AppLocalizations.of(context).t('common.details')),
+                        content: SingleChildScrollView(child: SelectableText(player.errorDetails!)),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: Text(AppLocalizations.of(context).t('common.close')),
+                          ),
+                        ],
+                      ),
+                    ),
+                    child: Text(AppLocalizations.of(context).t('common.details')),
+                  ),
+              ],
             ),
           ),
       ],
