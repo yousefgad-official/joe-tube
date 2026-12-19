@@ -552,7 +552,32 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
           onResume: () => downloads.resume(task.id),
           onCancel: () => downloads.cancel(task.id),
           onRetry: () => downloads.retry(task.id),
-          onRemove: () => downloads.remove(task.id),
+          onRemove: () async {
+            // The button deletes the file, so it asks first and says so: it
+            // used to read "remove from list" and take the file with it.
+            final bool confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (BuildContext ctx) => AlertDialog(
+                    title: Text(l10n.t('downloads.remove')),
+                    content: Text(l10n.t('downloads.deleteConfirm')),
+                    actions: <Widget>[
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: Text(l10n.t('common.cancel')),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: Text(l10n.t('common.delete')),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false;
+            if (!confirmed) {
+              return;
+            }
+            await downloads.remove(task.id);
+          },
           onOpen: task.filePath == null
               ? null
               : () async {
