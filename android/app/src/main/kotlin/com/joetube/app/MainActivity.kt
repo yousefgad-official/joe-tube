@@ -19,14 +19,18 @@ import android.media.MediaMuxer
 import android.os.Build
 import android.os.StatFs
 import android.util.Rational
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.nio.ByteBuffer
 
-class MainActivity : FlutterActivity() {
+// audio_service declares its own service in the manifest and hands the engine
+// to it through this Activity. Extending plain FlutterActivity made the plugin
+// throw "The Activity class declared in your AndroidManifest.xml is wrong" at
+// every start, so the media session never bound and background playback died.
+class MainActivity : AudioServiceActivity() {
 
     private val channelPrefix = "joetube"
     private val notificationPermissionCode = 4711

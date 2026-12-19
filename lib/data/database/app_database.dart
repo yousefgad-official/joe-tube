@@ -66,7 +66,14 @@ class AppDatabase {
   /// still creating or upgrading it, and reports that as SQLITE_BUSY. The open
   /// is retried instead of failing the whole app: on a cold start the first
   /// frame can ask for the database before the schema work has finished.
-  static const int _openAttempts = 6;
+  ///
+  /// The budget is the full [DatabaseOpenRetry.defaultAttempts] on purpose.
+  /// A cold start on a slow phone was measured holding the lock for longer than
+  /// six attempts (about four seconds) cover, and the app then came up with no
+  /// database at all: empty history, empty downloads, and taps that did nothing
+  /// because every repository call threw. Twenty attempts with a growing wait
+  /// ride that out.
+  static const int _openAttempts = DatabaseOpenRetry.defaultAttempts;
 
   Future<Database> _open() async {
     try {
@@ -170,7 +177,7 @@ class DatabaseOpenRetry {
           rethrow;
         }
         AppLogger.instance.info('Database busy on open, retry $attempt');
-        final int ms = (250 * attempt).clamp(250, 2000);
+        final int ms = (250 * attempt).clamp(250, 3000);
         final Duration wait = backoff?.call(attempt) ?? Duration(milliseconds: ms);
         await Future<void>.delayed(wait);
       }
