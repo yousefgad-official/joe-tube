@@ -96,9 +96,9 @@ void main() {
 
   test('migration runner is idempotent per version range', () {
     const MigrationRunner runner = MigrationRunner(allMigrations);
-    expect(runner.latestVersion, 6);
+    expect(runner.latestVersion, 7);
     final List<int> versions = allMigrations.map((Migration m) => m.version).toList();
-    expect(versions, <int>[1, 2, 3, 4, 5, 6]);
+    expect(versions, <int>[1, 2, 3, 4, 5, 6, 7]);
   });
 
   test('the vault table holds a locked file and nothing else leaks into it', () async {

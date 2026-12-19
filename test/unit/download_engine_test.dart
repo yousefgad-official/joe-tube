@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:joetube/core/utils/error_text.dart';
 import 'package:joetube/data/database/app_database.dart';
 import 'package:joetube/data/download/download_engine.dart';
 import 'package:joetube/data/platform/app_paths.dart';
@@ -465,7 +466,10 @@ void main() {
 
     expect(failed.status, DownloadStatus.failed);
     expect(failed.errorMessage, isNotNull);
-    expect(failed.errorMessage, contains('يوتيوب'));
+    // The row keeps yt-dlp's own words, verbatim; the Arabic sentence the
+    // person reads is produced from them at display time.
+    expect(failed.errorMessage, contains('Sign in to confirm'));
+    expect(ErrorText.friendly(failed.errorMessage!), contains('يوتيوب'));
   });
 
 

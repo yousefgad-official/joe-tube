@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../app_services.dart';
+import '../../core/localization/app_locale.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/id_generator.dart';
 import '../../core/utils/logger.dart';
@@ -167,7 +168,13 @@ class DownloadProvider extends ChangeNotifier {
   /// with no way to tell what it was.
   String? _lastQuickError;
 
+  /// The raw text behind [lastQuickError]: the only thing that tells a refused
+  /// link apart from a link with no formats, and what support needs.
+  String? _lastQuickErrorDetails;
+
   String? get lastQuickError => _lastQuickError;
+
+  String? get lastQuickErrorDetails => _lastQuickErrorDetails;
 
   Future<QuickDownloadResult> quickDownload({
     required String url,
@@ -175,6 +182,7 @@ class DownloadProvider extends ChangeNotifier {
     bool audioOnly = false,
   }) async {
     _lastQuickError = null;
+    _lastQuickErrorDetails = null;
     if (_quickBusy.contains(url)) {
       return QuickDownloadResult.busy;
     }
@@ -195,11 +203,12 @@ class DownloadProvider extends ChangeNotifier {
         preferredHeight: int.tryParse(settings.defaultVideoQuality.replaceAll('p', '')),
       );
       if (format == null) {
-        _lastQuickError = ErrorText.friendly(
-          'The source reported no downloadable format'
-          '${analysis.detail == null || analysis.detail!.isEmpty ? '' : ': ${analysis.detail}'}'
-          '${analysis.messageKey == null ? '' : ' (${analysis.messageKey})'}',
-        );
+        _lastQuickError = AppLocale.t('downloads.noFormatForLink');
+        _lastQuickErrorDetails = <String>[
+          if (analysis.detail != null && analysis.detail!.isNotEmpty) analysis.detail!,
+          if (analysis.messageKey != null) analysis.messageKey!,
+          'provider: ${analysis.providerId}',
+        ].join('\n');
         return QuickDownloadResult.failed;
       }
       if (await _services.downloadRepository.existsCompletedForUrl(format.url ?? analysis.url)) {
@@ -208,12 +217,14 @@ class DownloadProvider extends ChangeNotifier {
       final DownloadTask? task =
           await enqueue(analysis: analysis, format: format, titleOverride: title);
       if (task == null) {
-        _lastQuickError ??= ErrorText.friendly('The queue refused the link');
+        _lastQuickError ??= AppLocale.t('downloads.quickFailed');
+        _lastQuickErrorDetails ??= 'the queue returned no task for $url';
       }
       return task == null ? QuickDownloadResult.failed : QuickDownloadResult.started;
     } catch (error) {
       AppLogger.instance.error('Quick download failed', error);
       _lastQuickError = ErrorText.friendly(error);
+      _lastQuickErrorDetails = '$error';
       return QuickDownloadResult.failed;
     } finally {
       _quickBusy.remove(url);

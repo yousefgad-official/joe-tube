@@ -82,9 +82,28 @@ class QuickDownloadButton extends StatelessWidget {
             case QuickDownloadResult.failed:
               // The reason, not just the fact: "it failed" with no reason is
               // the silence this app must never answer with.
+              final String details = downloads.lastQuickErrorDetails ?? '';
               messenger.showSnackBar(
                 SnackBar(
                   content: Text(downloads.lastQuickError ?? l10n.t('downloads.quickFailed')),
+                  action: details.isEmpty
+                      ? null
+                      : SnackBarAction(
+                          label: l10n.t('common.details'),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (BuildContext ctx) => AlertDialog(
+                              title: Text(l10n.t('common.details')),
+                              content: SingleChildScrollView(child: SelectableText(details)),
+                              actions: <Widget>[
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(),
+                                  child: Text(l10n.t('common.close')),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
               );
             case QuickDownloadResult.started:

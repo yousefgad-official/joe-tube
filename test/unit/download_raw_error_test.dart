@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -35,12 +36,19 @@ void main() {
   test('a refused download keeps the raw sentence and shows Arabic', () async {
     const String raw = "ERROR: [youtube] TSLCBGGXFLE: Sign in to confirm you're not a bot.";
     final SqliteDownloadRepository repository = SqliteDownloadRepository(database);
+    final Completer<DownloadTask> failed = Completer<DownloadTask>();
     final DownloadEngine engine = DownloadEngine(
       repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
+      onFailed: (DownloadTask task) {
+        if (!failed.isCompleted) {
+          failed.complete(task);
+        }
+      },
       ytdlpDownload: (String url, String dir, {bool audioOnly = false, bool playlist = false}) async =>
           const YtdlpRunResult(exitCode: 1, path: '', output: '', error: raw),
     );
+    addTearDown(engine.dispose);
 
     final DownloadTask task = DownloadTask(
       id: 'dl_refused',
@@ -57,12 +65,10 @@ void main() {
     await repository.upsert(task);
 
     await engine.pump();
-    final DownloadTask? failed = await repository
-        .byId('dl_refused')
-        .timeout(const Duration(seconds: 10), onTimeout: () => null);
+    final DownloadTask finished = await failed.future.timeout(const Duration(seconds: 10));
 
-    expect(failed, isNotNull);
-    expect(failed!.errorMessage, contains('Sign in to confirm'));
-    expect(ErrorText.friendly(failed.errorMessage ?? ''), contains('مالوش حساب'));
+    expect(finished.status, DownloadStatus.failed);
+    expect(finished.errorMessage, contains('Sign in to confirm'));
+    expect(ErrorText.friendly(finished.errorMessage ?? ''), contains('مالوش حساب'));
   });
 }

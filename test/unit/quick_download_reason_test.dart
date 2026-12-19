@@ -72,7 +72,8 @@ void main() {
 
     expect(result, QuickDownloadResult.failed);
     expect(downloads.lastQuickError, isNotNull);
-    expect(downloads.lastQuickError, contains('Video unavailable'));
+    expect(downloads.lastQuickError!.trim(), isNotEmpty);
+    expect(downloads.lastQuickErrorDetails, contains('Video unavailable'));
   });
 
   test('a source with no formats says why instead of failing silently', () async {
@@ -83,6 +84,7 @@ void main() {
 
     expect(result, QuickDownloadResult.failed);
     expect(downloads.lastQuickError, isNotNull);
-    expect(downloads.lastQuickError, contains('no formats were reported'));
+    expect(downloads.lastQuickError!.trim(), isNotEmpty);
+    expect(downloads.lastQuickErrorDetails, contains('no formats were reported'));
   });
 }

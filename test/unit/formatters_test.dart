@@ -1,14 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/core/utils/formatters.dart';
 
+/// Sizes carry a left-to-right mark so Arabic keeps "0 B" in that order;
+/// the assertions below compare the readable text.
+String _plain(String text) => text.replaceAll('\u200E', '');
+
 void main() {
   group('Formatters', () {
     test('bytes scales units', () {
-      expect(Formatters.bytes(0), '0 B');
-      expect(Formatters.bytes(999), '999 B');
-      expect(Formatters.bytes(1024), '1.0 KB');
-      expect(Formatters.bytes(1536), '1.5 KB');
-      expect(Formatters.bytes(5 * 1024 * 1024), '5.0 MB');
+      expect(_plain(Formatters.bytes(0)), '0 B');
+      expect(_plain(Formatters.bytes(999)), '999 B');
+      expect(_plain(Formatters.bytes(1024)), '1.0 KB');
+      expect(_plain(Formatters.bytes(1536)), '1.5 KB');
+      expect(_plain(Formatters.bytes(5 * 1024 * 1024)), '5.0 MB');
       expect(Formatters.bytes(null), '--');
     });
 
@@ -19,8 +23,8 @@ void main() {
     });
 
     test('speed and remaining handle empty values', () {
-      expect(Formatters.speed(0), '--');
-      expect(Formatters.speed(2048), '2.0 KB/s');
+      expect(_plain(Formatters.speed(0)), '--');
+      expect(_plain(Formatters.speed(2048)), '2.0 KB/s');
       expect(Formatters.remaining(Duration.zero), '--');
       expect(Formatters.remaining(const Duration(seconds: 30)), '30s');
       expect(Formatters.remaining(const Duration(minutes: 3, seconds: 4)), '3m 4s');
