@@ -85,19 +85,18 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
                         style: theme.textTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              l10n.t('downloads.selectQuality'),
-                              style: theme.textTheme.titleSmall,
-                            ),
-                          ),
-                          Text(
-                            l10n.t('downloads.network'),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
+                      Text(
+                        l10n.t('downloads.selectQuality'),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 2),
+                      // The network is a fact about the download, not a heading
+                      // for the list: it sits under the title, not beside it.
+                      Text(
+                        l10n.t('downloads.network'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -173,11 +172,15 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: formats.map((MediaFormat format) => _card(context, format)).toList(growable: false),
-          ),
+          // One format per row, full width. A wrapping grid put 1080/720/480 on
+          // one line and left 360 alone on the next: the eye cannot compare
+          // qualities laid out like that, and the orphan card was the first
+          // thing clipped on a short screen.
+          for (final MediaFormat format in formats)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _card(context, format),
+            ),
         ],
       ),
     );
@@ -185,8 +188,12 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
 
   Widget _card(BuildContext context, MediaFormat format) {
     final ThemeData theme = Theme.of(context);
+    final String label = format.isAudioOnly
+        ? format.label
+        : (format.height != null ? '${format.height}p' : format.label);
     return SizedBox(
-      width: 104,
+      width: double.infinity,
+      height: 56,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => _pick(format),
@@ -196,24 +203,26 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                format.isAudioOnly ? format.label : format.resolutionLabel,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                // A source that does not report a size says so instead of
-                // showing a made-up number.
-                format.sizeBytes == null ? '--' : Formatters.bytes(format.sizeBytes),
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: <Widget>[
+                // The resolution is what the choice is about, so it leads.
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
+                ),
+                const Spacer(),
+                Text(
+                  // A source that does not report a size says so instead of
+                  // showing a made-up number.
+                  format.sizeBytes == null ? '--' : Formatters.bytes(format.sizeBytes),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
           ),
         ),
       ),
