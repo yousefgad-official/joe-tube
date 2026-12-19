@@ -9,7 +9,6 @@ import '../../../core/utils/empty_states.dart';
 import '../../providers/feed_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../widgets/brand_logo.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/category_strip.dart';
