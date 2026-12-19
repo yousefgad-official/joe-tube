@@ -92,6 +92,17 @@ adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || tr
 sleep 12
 shot 01_installed
 
+say "the database has to be open, or nothing else can work"
+adb logcat -d > "$OUT/logcat_boot.txt" 2>/dev/null || true
+if grep -q "Could not open the local database" "$OUT/logcat_boot.txt"; then
+  fail "the app started without its database"
+  grep -n "Could not open the local database" "$OUT/logcat_boot.txt" | head -3 | tee -a "$RESULT"
+else
+  pass "the database opened at start-up"
+fi
+BUSY=$(grep -c "SQLITE_BUSY" "$OUT/logcat_boot.txt" 2>/dev/null || echo 0)
+echo "SQLITE_BUSY lines in the boot log: $BUSY" | tee -a "$RESULT"
+
 say "does the interface answer a tap at all"
 # A screen that renders is not a screen that works. Every tab is tapped and the
 # pixels before and after must differ; a frozen UI, a spinner covering the
