@@ -86,7 +86,20 @@ class YtdlpBridge(private val context: Context) :
             // Every step here is bounded: any one of them can stall on a phone,
             // and every call in the app waits on this lock. A stalled step is
             // skipped and logged instead of freezing the player.
-            lastUpdate = runWithTimeout(60_000L, "UPDATE") { updateYtdlp() } ?: "timeout"
+            // The engine update is worth having, but not on every cold start:
+            // it needs the network and can hold the first search for a minute.
+            // Once a day is enough for a source that changes its player JS.
+            val prefs = context.getSharedPreferences("joetube", Context.MODE_PRIVATE)
+            val lastAt = prefs.getLong("ytdlp_update_at", 0L)
+            val ageMs = System.currentTimeMillis() - lastAt
+            if (lastAt > 0L && ageMs in 0 until 24L * 60L * 60L * 1000L) {
+                lastUpdate = "skipped age_h=${ageMs / 3_600_000L}"
+            } else {
+                lastUpdate = runWithTimeout(45_000L, "UPDATE") { updateYtdlp() } ?: "timeout"
+                if (lastUpdate.startsWith("ok")) {
+                    prefs.edit().putLong("ytdlp_update_at", System.currentTimeMillis()).apply()
+                }
+            }
             Log.i(TAG, "UPDATE result=$lastUpdate")
             Log.i(TAG, "FFMPEG init=${runWithTimeout(15_000L, "FFMPEG") { initFfmpeg() } ?: "timeout"}")
             Log.i(TAG, "JS verify=${runWithTimeout(15_000L, "JS") { verifyJs() } ?: "timeout"}")
