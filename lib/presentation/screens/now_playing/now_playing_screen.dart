@@ -217,23 +217,31 @@ class _Controls extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            Text(l10n.t('player.speed')),
-            SegmentedButton<double>(
-              showSelectedIcon: false,
-              segments: const <ButtonSegment<double>>[
-                ButtonSegment<double>(value: 0.75, label: Text('0.75x')),
-                ButtonSegment<double>(value: 1, label: Text('1x')),
-                ButtonSegment<double>(value: 1.25, label: Text('1.25x')),
-                ButtonSegment<double>(value: 1.5, label: Text('1.5x')),
-                ButtonSegment<double>(value: 2, label: Text('2x')),
-              ],
-              selected: <double>{_nearest(player.speed)},
-              onSelectionChanged: (Set<double> next) => player.setSpeed(next.first),
+        // The label used to sit beside the segments in one Row. Five segments
+        // plus the label are wider than a phone: the row overflowed, the label
+        // was clipped to its last letters, and everything below it (the error
+        // text) slid off the right edge with it.
+        Text(l10n.t('player.speed')),
+        const SizedBox(height: 4),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<double>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: 6)),
             ),
-          ],
+            segments: const <ButtonSegment<double>>[
+              ButtonSegment<double>(value: 0.75, label: Text('0.75x')),
+              ButtonSegment<double>(value: 1, label: Text('1x')),
+              ButtonSegment<double>(value: 1.25, label: Text('1.25x')),
+              ButtonSegment<double>(value: 1.5, label: Text('1.5x')),
+              ButtonSegment<double>(value: 2, label: Text('2x')),
+            ],
+            selected: <double>{_nearest(player.speed)},
+            onSelectionChanged: (Set<double> next) => player.setSpeed(next.first),
+          ),
         ),
         if (player.error != null)
           Padding(
