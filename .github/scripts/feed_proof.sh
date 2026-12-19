@@ -95,7 +95,7 @@ echo "ui tree: nodes=$TOTAL labelled=$LABELLED packages=$APP_PKG" | tee -a "$RES
 NODES=$LABELLED
 
 say "a row has to open the quality sheet"
-if python3 .github/scripts/tap_row.py 1 620 1500; then
+if python3 .github/scripts/tap_result_row.py; then
   sleep 6
   shot 02_row_tapped
   T=$(screen_text | grep -oE 'text="[^"]*"|content-desc="[^"]*"' | tr '\n' ' ')
