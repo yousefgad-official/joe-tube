@@ -8,6 +8,7 @@ import '../../data/platform/device_lock.dart';
 import 'extra_screen.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/utils/logger.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
 import '../../data/ytdlp/stream_url_cache.dart';
 import '../../domain/entities/media_item.dart';
@@ -282,6 +283,7 @@ class _AppShellState extends State<AppShell> {
   /// The download icon on a row: the sheet lists the qualities the source
   /// really reported, and picking one queues the file.
   Future<void> _openVideoQuality(YtdlpVideo video) async {
+    AppLogger.instance.info('OPEN quality-sheet "${video.title}" id=${video.id}');
     final DownloadProvider downloads = context.read<DownloadProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -305,6 +307,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _playVideo(YtdlpVideo video) async {
+    // The tap has to be visible in the log: a row that looks clickable and does
+    // nothing is the client's original complaint, and "did the tap arrive" is
+    // the first thing to answer.
+    AppLogger.instance.info('OPEN video="${video.title}" id=${video.id}');
     // A result that was played a moment ago already has a stream URL.
     final String cached = video.streamUrl.isEmpty
         ? StreamUrlCache.instance.read(video.id.isEmpty ? video.webpageUrl : video.id) ?? ''
