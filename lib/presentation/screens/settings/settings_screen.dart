@@ -35,6 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// the file to the system chooser, and the message says which of the two
   /// happened instead of claiming a save either way.
   Future<void> _exportBackup(BuildContext context, AppLocalizations l10n) async {
+    final AppServices services = context.read<AppServices>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
       final BackupResult result = await services.backupRepository.export();
