@@ -10,6 +10,7 @@ import 'app.dart';
 import 'app_services.dart';
 import 'core/constants/app_constants.dart';
 import 'core/utils/logger.dart';
+import 'presentation/screens/startup/startup_failure_screen.dart';
 
 /// The handle has to outlive main: a SemanticsHandle that is garbage collected
 /// disposes the accessibility tree it turned on, which is why the dump was
@@ -50,12 +51,30 @@ Future<void> main() async {
   }
 
   final AppServices services = AppServices();
+  Object? startupError;
   try {
     await services.initialize();
   } catch (error, stack) {
     // A slow cold start can leave the first database open unfinished; the app
     // still has to reach its first frame instead of dying before runApp.
     AppLogger.instance.error('Startup work failed: $error\n$stack');
+    startupError = error;
+  }
+
+  final Object? failure = startupError;
+  if (failure != null) {
+    // A database that will not open used to boot the normal app anyway: every
+    // screen came up empty and the only thing that said anything was a log line
+    // the user cannot read. An empty app reads as lost data, so the first frame
+    // is one screen that says what happened and retries the same open.
+    runApp(StartupFailureScreen(
+      error: failure,
+      onRetry: () async {
+        await services.initialize();
+        runApp(JoeTubeApp(services: services));
+      },
+    ));
+    return;
   }
 
   try {
