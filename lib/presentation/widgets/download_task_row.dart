@@ -145,7 +145,7 @@ class DownloadTaskRow extends StatelessWidget {
         if (task.errorMessage != null && task.errorMessage!.isNotEmpty) ...<Widget>[
           const SizedBox(height: 4),
           Text(
-            ErrorText.code(task.errorMessage!),
+            ErrorText.friendly(task.errorMessage!),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(

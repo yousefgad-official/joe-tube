@@ -851,7 +851,10 @@ class DownloadEngine {
 
   String _describe(Object error) {
     if (error is YtdlpDownloadException) {
-      return ErrorText.friendly(error.message);
+      // The raw reason is what tells the user (and us) whether YouTube refused
+      // the request or the file was bad. The row translates it for display and
+      // keeps the raw text behind the details.
+      return error.message;
     }
     if (error is SocketException) {
       return 'Network error: ${error.message}';
