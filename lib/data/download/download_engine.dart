@@ -6,7 +6,6 @@ import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 
 import '../../core/constants/app_constants.dart';
-import '../../core/utils/error_text.dart';
 import '../../core/utils/logger.dart';
 import '../../domain/entities/download_task.dart';
 import '../../domain/repositories/download_repository.dart';
