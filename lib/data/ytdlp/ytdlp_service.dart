@@ -25,6 +25,7 @@ class YtdlpVideo {
     required this.ageLimit,
     required this.isLive,
     required this.description,
+    this.vcodec = '',
   });
 
   final String id;
@@ -45,6 +46,11 @@ class YtdlpVideo {
   final bool isLive;
   final String description;
 
+  /// The codecs behind [streamUrl] ("avc1…/mp4a…"). A phone that cannot decode
+  /// what was chosen fails with the same "Source error" as a refused link, so
+  /// the failure message carries this instead of guessing.
+  final String vcodec;
+
   Duration get duration => Duration(milliseconds: (durationSeconds * 1000).round());
 
   static YtdlpVideo fromMap(Map<dynamic, dynamic> map) {
@@ -63,6 +69,7 @@ class YtdlpVideo {
       ageLimit: (map['ageLimit'] as num?)?.toInt() ?? 0,
       isLive: map['isLive'] == true,
       description: (map['description'] ?? '').toString(),
+      vcodec: (map['vcodec'] ?? '').toString(),
     );
   }
 }

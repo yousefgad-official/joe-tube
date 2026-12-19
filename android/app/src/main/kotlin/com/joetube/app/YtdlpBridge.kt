@@ -561,10 +561,19 @@ class YtdlpBridge(private val context: Context) :
             "tv_samsung,visionos,mweb,android,ios",
             "tv",
         )
+        // H.264 first. `b[ext=mp4]` can hand back VP9 or AV1 in an mp4
+        // container, the URL serves it fine, and ExoPlayer on some Android
+        // builds then fails the whole item with "Source error". A codec the
+        // phone cannot decode looks exactly like a refused link, so the first
+        // attempts ask for the pair every Android decodes.
         val formats = if (audioOnly) {
-            listOf(AUDIO_SELECTOR)
+            listOf("ba[acodec^=mp4a]/$AUDIO_SELECTOR")
         } else {
-            listOf("b[ext=mp4]/b", VIDEO_SELECTOR)
+            listOf(
+                "bv*[vcodec^=avc1]+ba[acodec^=mp4a]",
+                "b[ext=mp4][vcodec^=avc1]",
+                VIDEO_SELECTOR,
+            )
         }
         val rows = mutableListOf<Attempt>()
         for (client in clients) {
@@ -660,7 +669,11 @@ class YtdlpBridge(private val context: Context) :
                 if (!serves) {
                     report.append("--- ").append(attempt.label)
                         .append(" url refused status=").append(status).append("\n\n")
-                    lastError = "YouTube refused the media URL (HTTP $status)"
+                    val host = runCatching { java.net.URL(picked.first).host }.getOrDefault("?")
+                    val codec = codecOf(info, picked.first)
+                    report.append("--- probe host=").append(host).append(" codec=")
+                        .append(codec).append("\n")
+                    lastError = "YouTube refused the media URL (HTTP $status) from $host, codec $codec"
                     refused = true
                     continue
                 }
@@ -768,6 +781,31 @@ class YtdlpBridge(private val context: Context) :
         return null
     }
 
+    /** The codecs behind a chosen stream URL, for a message a person can act on. */
+    private fun codecOf(info: JSONObject, streamUrl: String): String {
+        fun scan(list: org.json.JSONArray?): String {
+            if (list == null) {
+                return ""
+            }
+            for (i in 0 until list.length()) {
+                val f = list.optJSONObject(i) ?: continue
+                if (f.optString("url") != streamUrl) {
+                    continue
+                }
+                val v = f.optString("vcodec", "none")
+                val a = f.optString("acodec", "none")
+                return "$v/$a"
+            }
+            return ""
+        }
+        val found = scan(info.optJSONArray("requested_formats")).ifEmpty {
+            scan(info.optJSONArray("formats"))
+        }
+        return found.ifEmpty {
+            "${info.optString("vcodec", "none")}/${info.optString("acodec", "none")}"
+        }
+    }
+
     /** The headers yt-dlp wants sent with the media URL, kept in one place so
      *  the probe below asks for the byte the same way playback will. */
     private fun headersFor(info: JSONObject): Map<String, String> {
@@ -849,6 +887,7 @@ class YtdlpBridge(private val context: Context) :
             "durationSeconds" to info.optDouble("duration", 0.0),
             "thumbnail" to thumbnail,
             "ext" to info.optString("ext", "mp4"),
+            "vcodec" to codecOf(info, streamUrl),
             "filesize" to info.optLong("filesize", info.optLong("filesize_approx", 0L)),
             "ageLimit" to info.optInt("age_limit", 0),
             "isLive" to info.optBoolean("is_live", false),

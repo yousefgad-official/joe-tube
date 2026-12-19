@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joetube/core/utils/error_text.dart';
+import 'package:joetube/data/ytdlp/ytdlp_service.dart';
 
 /// A device run showed `PlatformException(VideoError, ... ExoPlaybackException:
 /// Source error, null, null)` on a video whose metadata arrived fine. The
@@ -11,6 +12,25 @@ void main() {
     final String text = ErrorText.friendly(raw);
     expect(text, contains('403'));
     expect(text, isNot(contains('PlatformException')));
+  });
+
+  test('the codec yt-dlp picked survives the bridge', () {
+    final YtdlpVideo video = YtdlpVideo.fromMap(<String, dynamic>{
+      'id': 'x',
+      'title': 't',
+      'uploader': 'u',
+      'durationSeconds': 1,
+      'thumbnail': '',
+      'webpageUrl': 'https://www.youtube.com/watch?v=x',
+      'url': 'https://rr1---sn-x.googlevideo.com/videoplayback?x=1',
+      'ext': 'mp4',
+      'filesize': 0,
+      'ageLimit': 0,
+      'isLive': false,
+      'description': '',
+      'vcodec': 'avc1.42001E/mp4a.40.2',
+    });
+    expect(video.vcodec, 'avc1.42001E/mp4a.40.2');
   });
 
   test('a plain player error keeps the generic sentence', () {

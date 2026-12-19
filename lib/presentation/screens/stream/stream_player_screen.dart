@@ -239,6 +239,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
         AppLocale.n('stream.preparingSeconds', <String, Object>{'seconds': watch.elapsed.inSeconds}));
     });
     AppLogger.instance.debug('resolve start');
+    // Kept outside the try so the failure message can still say which host and
+    // which codec the player was given when initialisation is what failed.
+    YtdlpVideo? resolvedSoFar;
     try {
       await ContentFilter.instance.load();
       if (ContentFilter.instance.blocksContent(
@@ -256,6 +259,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       final YtdlpVideo resolved = await _service
           .extract(widget.video.webpageUrl, audioOnly: _audioOnly)
           .timeout(const Duration(seconds: 75));
+      resolvedSoFar = resolved;
       // The proof reads this line: the player has to be on a direct stream, not
       // on a watch page whose own player would carry ads.
       final Uri? streamUri = Uri.tryParse(resolved.streamUrl);
@@ -377,7 +381,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
                 : timedOut
                     ? AppLocale.t('stream.prepareTimedOut')
                     : AppLocale.t('stream.cannotPlayLink');
-        _errorDetails = '${raw.trim()}\n\n$network';
+        final Uri? tried = Uri.tryParse(resolvedSoFar?.streamUrl ?? '');
+        final String where = resolvedSoFar == null
+            ? 'no stream was handed to the player'
+            : 'host=${tried?.host ?? ''} codec=${resolvedSoFar.vcodec}';
+        _errorDetails = '${raw.trim()}\n$where\n\n$network';
         _canOpenExternally = true;
       });
     } finally {
