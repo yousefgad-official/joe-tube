@@ -48,7 +48,9 @@ class _Destination {
 /// My Files is not a bar item in that build; it is one tap from the header, so
 /// nothing the app could do before became unreachable.
 const List<_Destination> _destinations = <_Destination>[
-  _Destination(labelKey: 'nav.download', icon: Icons.search_outlined, selectedIcon: Icons.search),
+  // The label says download, so the icon does too: a magnifier under the word
+  // "download" left people guessing which tab they were on.
+  _Destination(labelKey: 'nav.download', icon: Icons.download_outlined, selectedIcon: Icons.download),
   _Destination(labelKey: 'nav.play', icon: Icons.play_circle_outline, selectedIcon: Icons.play_circle_fill),
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
 ];

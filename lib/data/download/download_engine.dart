@@ -69,7 +69,9 @@ class DownloadEngine {
     Future<bool?> Function()? isMetered,
     HttpClient Function()? clientFactory,
     YtdlpDownload? ytdlpDownload,
+    Duration ytdlpTimeout = const Duration(minutes: 10),
   })  : _repository = repository,
+        _ytdlpTimeout = ytdlpTimeout,
         _wifiOnly = wifiOnly,
         _isMetered = isMetered,
         _organizer = DownloadFileOrganizer(paths),
@@ -82,6 +84,11 @@ class DownloadEngine {
   final DownloadFileOrganizer _organizer;
   final HttpClient Function() _clientFactory;
   final YtdlpDownload? _ytdlpDownload;
+
+  /// yt-dlp is one process per file. A process that never answers must not leave
+  /// a row saying "downloading" for ever, so the call has a deadline and the
+  /// failure is a sentence the user can act on.
+  final Duration _ytdlpTimeout;
 
   DownloadTaskCallback? onChanged;
   Future<void> Function(DownloadTask task)? onCompleted;
@@ -823,12 +830,17 @@ class DownloadEngine {
     if (download == null) {
       throw const YtdlpDownloadException('yt-dlp is not available on this device');
     }
-    final YtdlpRunResult result = await download(
-      task.url,
-      dir.path,
-      audioOnly: task.isAudioOnly,
-      playlist: _downloadPlaylists,
-    );
+    final YtdlpRunResult result;
+    try {
+      result = await download(
+        task.url,
+        dir.path,
+        audioOnly: task.isAudioOnly,
+        playlist: _downloadPlaylists,
+      ).timeout(_ytdlpTimeout);
+    } on TimeoutException {
+      throw const YtdlpDownloadException('timed out');
+    }
     if (_cancelRequests.remove(task.id)) {
       throw const _CancelledException();
     }
