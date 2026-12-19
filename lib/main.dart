@@ -71,7 +71,9 @@ Future<void> main() async {
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
     // ignore: avoid_print
-    AppLogger.instance.debug('first frame ms=${boot.elapsedMilliseconds}');
+    AppLogger.instance.debug(
+      'first frame ms=${boot.elapsedMilliseconds} semantics=${_semanticsHandle != null}',
+    );
     // Android 13 and later drops every notification until POST_NOTIFICATIONS is
     // granted, so ask once, right after the first frame instead of at the moment
     // a download finishes (a post before the answer would be lost).
