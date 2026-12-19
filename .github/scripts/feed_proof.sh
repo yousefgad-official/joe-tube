@@ -95,12 +95,12 @@ echo "ui tree: nodes=$TOTAL labelled=$LABELLED packages=$APP_PKG" | tee -a "$RES
 NODES=$LABELLED
 
 say "a row has to open the quality sheet"
-if python3 .github/scripts/tap_row.py 1 500 1500; then
+if python3 .github/scripts/tap_row.py 1 620 1500; then
   sleep 6
   shot 02_row_tapped
-  T=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+  T=$(screen_text | grep -oE 'text="[^"]*"|content-desc="[^"]*"' | tr '\n' ' ')
   echo "after tapping the first row the screen says: $T" | tee -a "$RESULT"
-  if echo "$T" | grep -qE "جودة|MP4|mp4|1080|720|480|360|صوت|Audio|جودة"; then
+  if echo "$T" | grep -qE "جودة|MP4|mp4|1080|720|480|360|صوت|Audio"; then
     pass "the first row opened a quality choice"
   else
     fail "the first row opened nothing that offers a quality"
@@ -121,7 +121,7 @@ else
 fi
 sleep 20
 shot 03_player
-P=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+P=$(screen_text | grep -oE 'text="[^"]*"|content-desc="[^"]*"' | tr '\n' ' ')
 echo "the player screen says: $P" | tee -a "$RESULT"
 if echo "$P" | grep -qE "[1-9]:[0-9][0-9]|0:[0-9][0-9]"; then
   pass "a duration is on screen, so the player is on a real file"
