@@ -226,6 +226,20 @@ class MigrationV6 extends Migration {
   }
 }
 
+/// Where a finished download is published, so the phone's own file manager can
+/// open it: a MediaStore URI on Android, a Downloads path on desktop.
+class MigrationV7 extends Migration {
+  const MigrationV7();
+
+  @override
+  int get version => 7;
+
+  @override
+  Future<void> up(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE download_tasks ADD COLUMN public_path TEXT');
+  }
+}
+
 /// Ordered list of every migration the app knows about.
 const List<Migration> allMigrations = <Migration>[
   MigrationV1(),
@@ -234,6 +248,7 @@ const List<Migration> allMigrations = <Migration>[
   MigrationV4(),
   MigrationV5(),
   MigrationV6(),
+  MigrationV7(),
 ];
 
 /// Applies migrations between [fromVersion] and [toVersion] inclusive.

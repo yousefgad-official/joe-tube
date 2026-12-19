@@ -30,12 +30,17 @@ class YtdlpRunResult {
     required this.path,
     this.output = '',
     this.error = '',
+    this.publicPath = '',
   });
 
   final int exitCode;
   final String path;
   final String output;
   final String error;
+
+  /// Where the same file was published outside the app's private folder, when
+  /// the platform could copy it. Empty means the copy did not happen.
+  final String publicPath;
 
   bool get succeeded => exitCode == 0 && path.isNotEmpty;
 }
@@ -840,6 +845,7 @@ class DownloadEngine {
     return task.copyWith(
       status: DownloadStatus.completed,
       filePath: result.path,
+      publicPath: result.publicPath.isEmpty ? null : result.publicPath,
       bytesDownloaded: size,
       totalBytes: size,
       speedBps: 0,

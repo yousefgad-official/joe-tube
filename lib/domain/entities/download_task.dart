@@ -45,6 +45,7 @@ class DownloadTask {
     this.speedBps = 0,
     this.sourceLabel,
     this.thumbnailUrl,
+    this.publicPath,
   });
 
   final String id;
@@ -74,6 +75,12 @@ class DownloadTask {
 
   /// The video poster, kept so the library row can show it.
   final String? thumbnailUrl;
+
+  /// Where the file also lives outside the app's private folder: a
+  /// `content://` MediaStore URI on Android, or a path under the user's own
+  /// Downloads folder on desktop. Empty when the copy did not happen, so the
+  /// screen never claims a location the file manager cannot open.
+  final String? publicPath;
 
   double get progress {
     final int? total = totalBytes;
@@ -113,6 +120,7 @@ class DownloadTask {
     DateTime? completedAt,
     double? speedBps,
     String? qualityLabel,
+    String? publicPath,
   }) {
     return DownloadTask(
       id: id,
@@ -140,6 +148,7 @@ class DownloadTask {
       speedBps: speedBps ?? this.speedBps,
       sourceLabel: sourceLabel,
       thumbnailUrl: thumbnailUrl,
+      publicPath: publicPath ?? this.publicPath,
     );
   }
 
@@ -168,6 +177,7 @@ class DownloadTask {
         'provider_id': providerId,
         'source_label': sourceLabel,
         'thumbnail_url': thumbnailUrl,
+        'public_path': publicPath,
       };
 
   factory DownloadTask.fromMap(Map<String, Object?> map) => DownloadTask(
@@ -195,5 +205,6 @@ class DownloadTask {
         providerId: map['provider_id'] as String?,
         sourceLabel: map['source_label'] as String?,
         thumbnailUrl: map['thumbnail_url'] as String?,
+        publicPath: map['public_path'] as String?,
       );
 }

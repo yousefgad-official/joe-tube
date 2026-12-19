@@ -41,6 +41,15 @@ void main() {
       expect(restored.totalBytes, 100);
     });
 
+    test('the published location survives the database map', () {
+      // Without this the file manager path was lost on every restart and the
+      // row could only offer the app's own private folder.
+      final DownloadTask original = task(bytes: 25, total: 100, status: DownloadStatus.completed)
+          .copyWith(publicPath: 'content://media/external/downloads/42');
+      final DownloadTask restored = DownloadTask.fromMap(original.toMap());
+      expect(restored.publicPath, 'content://media/external/downloads/42');
+    });
+
     test('status helpers', () {
       expect(DownloadStatus.running.isActive, isTrue);
       expect(DownloadStatus.completed.isFinished, isTrue);

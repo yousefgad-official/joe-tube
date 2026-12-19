@@ -118,6 +118,7 @@ class AppServices {
               path: result.path,
               output: result.output,
               error: result.error,
+              publicPath: result.publicPath,
             );
           },
         );

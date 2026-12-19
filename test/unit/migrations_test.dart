@@ -36,11 +36,14 @@ void main() {
     ]) {
       expect(names, contains(expected));
     }
-    expect(await db.getVersion(), 6);
-    // V6 added the download poster without touching the rows already there.
+    expect(await db.getVersion(), 7);
+    // V6 added the download poster and V7 the published location, both without
+    // touching the rows already there.
     final List<Map<String, Object?>> columns =
         await db.rawQuery('PRAGMA table_info(download_tasks)');
-    expect(columns.map((Map<String, Object?> c) => c['name']), contains('thumbnail_url'));
+    final Iterable<Object?> names2 = columns.map((Map<String, Object?> c) => c['name']);
+    expect(names2, contains('thumbnail_url'));
+    expect(names2, contains('public_path'));
     await database.close();
   });
 

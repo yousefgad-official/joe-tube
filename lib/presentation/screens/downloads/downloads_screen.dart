@@ -529,7 +529,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                       // Shown as the file system reports it, with the doubled
                       // separators collapsed: "//files" is not a path anyone
                       // can retype into a file manager.
-                      content: SelectableText(p.normalize(task.filePath!)),
+                      // The published copy first: a path inside the app's own
+                      // folder is invisible to the phone's file manager, so
+                      // leading with it sent people looking in a place they
+                      // cannot open.
+                      content: SelectableText(
+                        (task.publicPath ?? '').isNotEmpty
+                            ? '${task.publicPath}\n\n${p.normalize(task.filePath!)}'
+                            : p.normalize(task.filePath!),
+                      ),
                       actions: <Widget>[
                         TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.close'))),
                       ],
