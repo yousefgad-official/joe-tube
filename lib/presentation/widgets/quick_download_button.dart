@@ -80,8 +80,12 @@ class QuickDownloadButton extends StatelessWidget {
                 SnackBar(content: Text(l10n.t('downloads.alreadyHave'))),
               );
             case QuickDownloadResult.failed:
+              // The reason, not just the fact: "it failed" with no reason is
+              // the silence this app must never answer with.
               messenger.showSnackBar(
-                SnackBar(content: Text(l10n.t('downloads.quickFailed'))),
+                SnackBar(
+                  content: Text(downloads.lastQuickError ?? l10n.t('downloads.quickFailed')),
+                ),
               );
             case QuickDownloadResult.started:
             case QuickDownloadResult.busy:

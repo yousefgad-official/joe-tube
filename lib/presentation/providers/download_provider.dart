@@ -162,11 +162,19 @@ class DownloadProvider extends ChangeNotifier {
   ///
   /// The answer says what happened, because "already downloaded" and "it failed"
   /// are different things and used to be told apart by a null.
+  /// Why the last one-tap download failed, in the words a person can read.
+  /// A button that says only "it failed" sends people looking for a problem
+  /// with no way to tell what it was.
+  String? _lastQuickError;
+
+  String? get lastQuickError => _lastQuickError;
+
   Future<QuickDownloadResult> quickDownload({
     required String url,
     String? title,
     bool audioOnly = false,
   }) async {
+    _lastQuickError = null;
     if (_quickBusy.contains(url)) {
       return QuickDownloadResult.busy;
     }
@@ -187,6 +195,11 @@ class DownloadProvider extends ChangeNotifier {
         preferredHeight: int.tryParse(settings.defaultVideoQuality.replaceAll('p', '')),
       );
       if (format == null) {
+        _lastQuickError = ErrorText.friendly(
+          'The source reported no downloadable format'
+          '${analysis.detail == null || analysis.detail!.isEmpty ? '' : ': ${analysis.detail}'}'
+          '${analysis.messageKey == null ? '' : ' (${analysis.messageKey})'}',
+        );
         return QuickDownloadResult.failed;
       }
       if (await _services.downloadRepository.existsCompletedForUrl(format.url ?? analysis.url)) {
@@ -194,9 +207,13 @@ class DownloadProvider extends ChangeNotifier {
       }
       final DownloadTask? task =
           await enqueue(analysis: analysis, format: format, titleOverride: title);
+      if (task == null) {
+        _lastQuickError ??= ErrorText.friendly('The queue refused the link');
+      }
       return task == null ? QuickDownloadResult.failed : QuickDownloadResult.started;
     } catch (error) {
       AppLogger.instance.error('Quick download failed', error);
+      _lastQuickError = ErrorText.friendly(error);
       return QuickDownloadResult.failed;
     } finally {
       _quickBusy.remove(url);
