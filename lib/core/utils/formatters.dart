@@ -11,8 +11,11 @@ class Formatters {
     if (value == null || value < 0) {
       return '--';
     }
+    // Arabic reads right to left, and a bare "0 B" was drawn as "B0". The
+    // left-to-right mark keeps the number before its unit, which is the order
+    // the value is read in.
     if (value < 1024) {
-      return '$value B';
+      return '\u200e$value B';
     }
     const List<String> units = <String>['KB', 'MB', 'GB', 'TB'];
     double size = value / 1024;
@@ -21,7 +24,7 @@ class Formatters {
       size /= 1024;
       unit++;
     }
-    return '${size.toStringAsFixed(size >= 100 ? 0 : 1)} ${units[unit]}';
+    return '\u200e${size.toStringAsFixed(size >= 100 ? 0 : 1)} ${units[unit]}';
   }
 
   static String speed(double? bytesPerSecond) {

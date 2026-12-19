@@ -31,4 +31,14 @@ void main() {
       expect(Formatters.durationFromMs(61000), '1:01');
     });
   });
+
+  test('a size keeps its number before its unit in Arabic', () {
+    // "0 B" was drawn as "B0" because Arabic runs right to left and nothing
+    // told the renderer that the value reads left to right.
+    for (final int value in <int>[0, 512, 2048, 5 * 1024 * 1024]) {
+      final String text = Formatters.bytes(value);
+      expect(text.codeUnitAt(0), 0x200E, reason: 'missing the left-to-right mark in "$text"');
+      expect(text, matches(RegExp(r'^\u200E[0-9.]+ [A-Z]+$')));
+    }
+  });
 }

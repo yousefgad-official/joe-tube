@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -525,7 +526,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                     context: context,
                     builder: (BuildContext ctx) => AlertDialog(
                       title: Text(l10n.t('downloads.fileLocation')),
-                      content: SelectableText(task.filePath!),
+                      // Shown as the file system reports it, with the doubled
+                      // separators collapsed: "//files" is not a path anyone
+                      // can retype into a file manager.
+                      content: SelectableText(p.normalize(task.filePath!)),
                       actions: <Widget>[
                         TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.close'))),
                       ],
