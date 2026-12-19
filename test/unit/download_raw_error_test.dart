@@ -34,8 +34,9 @@ void main() {
 
   test('a refused download keeps the raw sentence and shows Arabic', () async {
     const String raw = "ERROR: [youtube] TSLCBGGXFLE: Sign in to confirm you're not a bot.";
+    final SqliteDownloadRepository repository = SqliteDownloadRepository(database);
     final DownloadEngine engine = DownloadEngine(
-      repository: SqliteDownloadRepository(database),
+      repository: repository,
       paths: AppPaths(downloadRootOverride: tempRoot.path),
       ytdlpDownload: (String url, String dir, {bool audioOnly = false, bool playlist = false}) async =>
           const YtdlpRunResult(exitCode: 1, path: '', output: '', error: raw),
@@ -52,10 +53,11 @@ void main() {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
-    await SqliteDownloadRepository(database).upsert(task);
+    await repository.upsert(task);
 
-    final DownloadTask? failed = await engine
-        .runForTest(task)
+    await engine.pump();
+    final DownloadTask? failed = await repository
+        .byId('dl_refused')
         .timeout(const Duration(seconds: 10), onTimeout: () => null);
 
     expect(failed, isNotNull);
