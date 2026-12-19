@@ -33,6 +33,17 @@ void main() {
     expect(video.vcodec, 'avc1.42001E/mp4a.40.2');
   });
 
+  test('each failure names its own reason', () {
+    expect(ErrorText.friendly('PlatformException(VideoError, ExoPlaybackException: Source error)'),
+        isNot(contains('403')));
+    expect(ErrorText.friendly('MediaCodecVideoRenderer error: decoder init failed'),
+        contains('codec'));
+    expect(ErrorText.friendly('FileSystemException: Cannot open file, path = /a/b.mp4 (OS Error: No such file or directory)'),
+        contains('الملف'));
+    expect(ErrorText.friendly('REFUSED: YouTube refused the media URL (HTTP 403)'),
+        contains('403'));
+  });
+
   test('a plain player error keeps the generic sentence', () {
     const String raw = 'PlatformException(VideoError, Video player had error '
         'androidx.media3.exoplayer.ExoPlaybackException: Source error, null, null)';

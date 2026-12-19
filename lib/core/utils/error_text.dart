@@ -66,6 +66,17 @@ class ErrorText {
     if (raw.contains('unable to download') || raw.contains('http error 5')) {
       return AppLocale.t('error.server');
     }
+    // A decoder that refuses the stream looks exactly like a network failure
+    // from the outside; the words in the exception are the only thing that
+    // tells them apart.
+    if (raw.contains('decoder') || raw.contains('codec') || raw.contains('unsupported format')) {
+      return AppLocale.t('error.codecUnsupported');
+    }
+    // A path the app itself could not open is a local problem, not a dead
+    // link: the file was deleted or moved out from under the library.
+    if (raw.contains('cannot open file') || raw.contains('file not found') || raw.contains('errno = 2')) {
+      return AppLocale.t('error.fileMissing');
+    }
     if (raw.contains('no such file') || raw.contains('not found')) {
       return AppLocale.t('error.notFound');
     }
