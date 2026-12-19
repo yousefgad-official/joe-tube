@@ -15,7 +15,10 @@ import '../../../core/utils/formatters.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../../domain/entities/media_format.dart';
 import '../../../domain/entities/source_analysis.dart';
+import '../../../domain/entities/media_item.dart';
 import '../../providers/download_provider.dart';
+import '../../providers/player_provider.dart';
+import '../now_playing/now_playing_screen.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/storage_provider.dart';
@@ -494,6 +497,34 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
     );
   }
 
+  /// Plays a finished download from the file on disk.
+  ///
+  /// The button used to refresh the library and open nothing at all: the row
+  /// offered play, the tap arrived, and no player ever appeared.
+  Future<void> _playDownload(BuildContext context, DownloadTask task) async {
+    final String? path = task.filePath;
+    if (path == null || path.isEmpty) {
+      return;
+    }
+    final PlayerProvider player = context.read<PlayerProvider>();
+    final NavigatorState navigator = Navigator.of(context);
+    await player.playItem(MediaItem(
+      id: task.mediaId ?? task.id,
+      title: task.title,
+      kind: task.isAudioOnly ? MediaKind.audio : MediaKind.video,
+      sourceType: MediaSourceType.localFile,
+      sourceId: path,
+      localPath: path,
+      thumbnailUrl: task.thumbnailUrl,
+    ));
+    if (!mounted) {
+      return;
+    }
+    await navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const NowPlayingScreen()),
+    );
+  }
+
   Widget _stat(ThemeData theme, String label, String value) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -578,11 +609,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
             }
             await downloads.remove(task.id);
           },
-          onOpen: task.filePath == null
-              ? null
-              : () async {
-                  await context.read<LibraryProvider>().refresh();
-                },
+          onOpen: task.filePath == null ? null : () => _playDownload(context, task),
           onShowLocation: task.filePath == null
               ? null
               : () => showDialog<void>(

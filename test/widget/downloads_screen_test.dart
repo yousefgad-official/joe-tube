@@ -158,11 +158,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  // Skipped on purpose: it fails, and that failure is the finding. The play
-  // button on a finished row refreshes the library and opens nothing. Remove
-  // the skip together with the fix.
   testWidgets('a finished row offers play, and the tap reaches the player',
-      skip: true, // known defect: the play button opens nothing - reported, fix waiting on a decision
       (WidgetTester tester) async {
     await tester.runAsync(() async {
       await services.downloadRepository.upsert(
