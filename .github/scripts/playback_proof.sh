@@ -92,6 +92,13 @@ adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || tr
 sleep 12
 shot 01_installed
 
+say "no debug diagnosis on a release build"
+if grep -q "DIAG init ok" "$OUT/logcat_boot.txt" 2>/dev/null; then
+  fail "a release build ran the yt-dlp diagnosis at start-up"
+else
+  pass "the release build did not run the diagnosis at start-up"
+fi
+
 say "the database has to be open, or nothing else can work"
 adb logcat -d > "$OUT/logcat_boot.txt" 2>/dev/null || true
 if grep -q "Could not open the local database" "$OUT/logcat_boot.txt"; then

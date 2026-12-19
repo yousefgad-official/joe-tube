@@ -104,8 +104,13 @@ class MainActivity : AudioServiceActivity() {
         val ytdlp = YtdlpBridge(applicationContext)
         MethodChannel(messenger, YtdlpBridge.METHOD_CHANNEL).setMethodCallHandler(ytdlp)
         EventChannel(messenger, YtdlpBridge.EVENT_CHANNEL).setStreamHandler(ytdlp)
-        // Device-side diagnostics: every run logs what yt-dlp actually returns.
-        ytdlp.diagnose()
+        // Device-side diagnostics are a debug tool, and they cost real network
+        // calls on the same single worker thread that downloads use: a release
+        // build that ran them made the first download of the session wait for
+        // a test stream to finish. They stay in debug builds only.
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            ytdlp.diagnose()
+        }
 
         MethodChannel(messenger, "$channelPrefix/lock").setMethodCallHandler { call, result ->
             when (call.method) {
