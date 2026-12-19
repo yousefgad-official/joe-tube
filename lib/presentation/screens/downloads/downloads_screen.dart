@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
 import '../../../core/utils/error_text.dart';
 import '../../../core/utils/file_location.dart';
