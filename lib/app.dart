@@ -83,7 +83,9 @@ class _JoeTubeAppState extends State<JoeTubeApp> {
             final UpdateProvider updates = UpdateProvider(widget.services);
             // Turned on, it looks at most once every 24 hours, as the setting
             // promises. Off, the app never asks the network about a new build.
-            if (ctx.read<SettingsProvider>().settings.autoUpdateCheck) {
+            // A debug build never asks: a test binding has no network and no
+            // open database, and a check there leaves a timer running.
+            if (!kDebugMode && ctx.read<SettingsProvider>().settings.autoUpdateCheck) {
               updates.checkIfDue();
             }
             return updates;
