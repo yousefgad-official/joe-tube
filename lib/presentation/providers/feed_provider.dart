@@ -202,13 +202,13 @@ class FeedProvider extends ChangeNotifier {
       }
     }
 
+    final Stopwatch watch = Stopwatch()..start();
     try {
       await ContentFilter.instance.load();
       if (ContentFilter.instance.hasFailed) {
         _searchError = 'قائمة الفلتر مش متاحة على الجهاز، فالبحث مقفول. جرّب تعيد تثبيت التطبيق.';
         return;
       }
-      final Stopwatch watch = Stopwatch()..start();
       take(await _service.search(trimmed, limit: 4));
       AppLogger.instance
           .debug('search first ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
@@ -221,6 +221,12 @@ class FeedProvider extends ChangeNotifier {
         name: 'JOETUBE',
       );
     } catch (error) {
+      // A failed search says so outside the app: raw=0 alone cannot tell a
+      // network failure from an empty result set.
+      developer.log(
+        'SEARCHFAIL query="$trimmed" stage=search attempts=1 ms=${watch.elapsedMilliseconds} raw=$rawRows error="${error.toString().trim()}"',
+        name: 'JOETUBE',
+      );
       _searchError = ErrorText.friendly(error);
       _searchErrorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
     } finally {
@@ -260,8 +266,10 @@ class FeedProvider extends ChangeNotifier {
     // else is shown, and a drop says its reason in the log. One row per video
     // id: the search endpoint can return the same video more than once, and
     // three copies of one result reads like a bug.
+    int rawRows = 0;
     int accept(List<YtdlpVideo> raw) {
       int added = 0;
+      rawRows += raw.length;
       for (final YtdlpVideo v in raw) {
         final String key = v.id.isNotEmpty ? v.id : v.webpageUrl;
         if (!seen.add(key)) {
@@ -291,6 +299,7 @@ class FeedProvider extends ChangeNotifier {
       return added;
     }
 
+    final Stopwatch watch = Stopwatch()..start();
     try {
       await ContentFilter.instance.load();
       if (ContentFilter.instance.hasFailed) {
@@ -299,25 +308,32 @@ class FeedProvider extends ChangeNotifier {
         _error = 'قائمة الفلتر مش متاحة على الجهاز، فالنتايج اتقفلت. جرّب تعيد تثبيت التطبيق.';
         return;
       }
-      final Stopwatch watch = Stopwatch()..start();
       if (home) {
         final List<YtdlpVideo> results = await _service.search(trimmed, limit: 12);
         accept(results);
-          AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} raw=${results.length}');
+        AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} raw=${results.length}');
       } else {
         // Two passes: the first few results are on screen while the rest are
         // still coming, instead of one blank screen until every row arrives.
         final List<YtdlpVideo> first = await _service.search(trimmed, limit: 4);
         accept(first);
-          AppLogger.instance.debug('search first ms=${watch.elapsedMilliseconds} raw=${first.length}');
+        AppLogger.instance.debug('search first ms=${watch.elapsedMilliseconds} raw=${first.length}');
         _loading = false;
         notifyListeners();
         final List<YtdlpVideo> rest = await _service.search(trimmed, limit: 12);
         accept(rest);
-          AppLogger.instance.debug('search rest ms=${watch.elapsedMilliseconds} raw=${rest.length}');
+        AppLogger.instance.debug('search rest ms=${watch.elapsedMilliseconds} raw=${rest.length}');
       }
       await _writeCache(trimmed, _items);
+      developer.log(
+        'SEARCH query="$trimmed" home=$home raw=$rawRows shown=${_items.length} dropped=$_hiddenByFilter',
+        name: 'JOETUBE',
+      );
     } catch (error) {
+      developer.log(
+        'SEARCHFAIL query="$trimmed" home=$home attempts=1 ms=${watch.elapsedMilliseconds} raw=$rawRows error="${error.toString().trim()}"',
+        name: 'JOETUBE',
+      );
       _error = ErrorText.friendly(error);
       _errorDetail = error.toString();
       if (_items.isEmpty) {

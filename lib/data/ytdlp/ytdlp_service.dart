@@ -536,7 +536,9 @@ class DesktopYtdlp {
     ]);
     final String out = (result.stdout as String).trim();
     if (result.exitCode != 0 || out.isEmpty) {
-      throw StateError('yt-dlp search failed: ${(result.stderr as String).trim()}');
+      throw StateError(
+        'yt-dlp search failed: exit=${result.exitCode} out=${out.length}B stderr=${(result.stderr as String).trim()}',
+      );
     }
     final Map<String, dynamic> info = jsonDecode(out) as Map<String, dynamic>;
     final List<dynamic> entries = (info['entries'] as List<dynamic>?) ?? <dynamic>[];
