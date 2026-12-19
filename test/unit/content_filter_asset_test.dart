@@ -38,4 +38,34 @@ void main() {
       isFalse,
     );
   });
+
+  test('an ordinary video with an English title is shown, not hidden', () {
+    // "Cannot tell" is not a reason to hide: the rule is no adult or illegal
+    // content, and hiding everything unrecognised emptied whole feeds.
+    final ContentFilter filter = ContentFilter.instance;
+    expect(
+      filter.allowsResult(
+        webpageUrl: 'https://www.youtube.com/watch?v=abc',
+        title: 'Irrigation systems explained in ten minutes',
+        uploader: 'Some Channel',
+        description: '',
+        ageLimit: 0,
+      ),
+      isTrue,
+    );
+  });
+
+  test('an adult signal still hides the result', () {
+    final ContentFilter filter = ContentFilter.instance;
+    expect(
+      filter.allowsResult(
+        webpageUrl: 'https://www.youtube.com/watch?v=abc',
+        title: 'porn compilation',
+        uploader: 'x',
+        description: '',
+        ageLimit: 0,
+      ),
+      isFalse,
+    );
+  });
 }

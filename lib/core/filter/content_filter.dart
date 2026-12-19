@@ -254,6 +254,14 @@ class ContentFilter {
   }
 
   /// Convenience gate for callers that only have a URL and an age flag.
+  /// True unless the filter has a positive reason to block.
+  ///
+  /// It used to demand a positive signal and hide everything it could not
+  /// recognise, which emptied whole feeds of ordinary videos: a normal result
+  /// with an English title matched nothing and was dropped, and the screen said
+  /// "nothing here". The client's rule is "no adult or illegal content", not
+  /// "only the material we recognise", so an unknown result is shown and only
+  /// a blocked one is hidden.
   bool allowsResult({
     required String webpageUrl,
     required String title,
@@ -271,8 +279,8 @@ class ContentFilter {
           ageLimit: ageLimit,
           query: query,
           requireArabic: requireArabic,
-        ) ==
-        ContentVerdict.safe;
+        ) !=
+        ContentVerdict.blocked;
   }
 
   /// The single gate the UI should call before showing, playing or downloading.
