@@ -358,6 +358,7 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
     } catch (error) {
       final String raw = error.toString();
       final bool botCheck = raw.contains('BOT_CHECK');
+      final bool refused = raw.contains('REFUSED');
       final bool timedOut = error is TimeoutException;
       // ignore: avoid_print
       AppLogger.instance.warning('resolve failed ms=${watch.elapsedMilliseconds} bot=$botCheck timeout=$timedOut');
@@ -371,9 +372,11 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       setState(() {
         _error = botCheck
             ? AppLocale.t('stream.botCheck')
-            : timedOut
-                ? AppLocale.t('stream.prepareTimedOut')
-                : AppLocale.t('stream.cannotPlayLink');
+            : refused
+                ? AppLocale.t('error.streamRefused')
+                : timedOut
+                    ? AppLocale.t('stream.prepareTimedOut')
+                    : AppLocale.t('stream.cannotPlayLink');
         _errorDetails = '${raw.trim()}\n\n$network';
         _canOpenExternally = true;
       });

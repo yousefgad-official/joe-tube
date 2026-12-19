@@ -608,6 +608,7 @@ class YtdlpBridge(private val context: Context) :
         report.append("js=").append(quickjs() ?: "none").append("\n\n")
         var lastError = "no attempt ran"
         var botCheck = false
+        var refused = false
         for (attempt in attemptsFor(audioOnly)) {
             if (System.currentTimeMillis() > deadline) {
                 report.append("--- deadline reached, remaining attempts skipped\n")
@@ -653,6 +654,17 @@ class YtdlpBridge(private val context: Context) :
                 continue
             }
             val picked = pickStreams(info, audioOnly)
+            if (picked != null) {
+                val headers = headersFor(info)
+                val (serves, status) = streamServes(picked.first, headers)
+                if (!serves) {
+                    report.append("--- ").append(attempt.label)
+                        .append(" url refused status=").append(status).append("\n\n")
+                    lastError = "YouTube refused the media URL (HTTP $status)"
+                    refused = true
+                    continue
+                }
+            }
             if (picked == null) {
                 val formatCount = info.optJSONArray("formats")?.length() ?: 0
                 report.append("--- ").append(attempt.label)
@@ -664,8 +676,12 @@ class YtdlpBridge(private val context: Context) :
             report.append("--- ").append(attempt.label).append(" OK\n")
             return videoMap(info, picked.first, picked.second, url) + ("diagnostics" to report.toString())
         }
-        Log.e(TAG, "EXTRACT failed for $url botCheck=$botCheck")
-        val prefix = if (botCheck) "BOT_CHECK: " else ""
+        Log.e(TAG, "EXTRACT failed for $url botCheck=$botCheck refused=$refused")
+        val prefix = when {
+            botCheck -> "BOT_CHECK: "
+            refused -> "REFUSED: "
+            else -> ""
+        }
         throw IllegalStateException("$prefix$lastError\n\n$report")
     }
 
@@ -752,6 +768,67 @@ class YtdlpBridge(private val context: Context) :
         return null
     }
 
+    /** The headers yt-dlp wants sent with the media URL, kept in one place so
+     *  the probe below asks for the byte the same way playback will. */
+    private fun headersFor(info: JSONObject): Map<String, String> {
+        val headers = mutableMapOf<String, String>()
+        info.optJSONObject("http_headers")?.let { obj ->
+            for (key in obj.keys()) {
+                headers[key] = obj.optString(key)
+            }
+        }
+        return headers
+    }
+
+    /**
+     * A stream URL is only worth handing to the player if it serves bytes.
+     *
+     * yt-dlp calls an extraction successful as soon as it has JSON, and YouTube
+     * hands out media URLs that answer 403 to a client without the token that
+     * goes with them. ExoPlayer then reports a bare "Source error" and the
+     * screen cannot say why. Asking for one byte, with the same headers, tells
+     * a refused URL from a good one while there are still attempts left to try.
+     * Returns the HTTP status, or -1 when the request itself failed.
+     */
+    private fun probeStream(streamUrl: String, headers: Map<String, String>): Int {
+        if (streamUrl.isEmpty()) {
+            return -1
+        }
+        val host = runCatching { java.net.URL(streamUrl).host }.getOrDefault("?")
+        var connection: java.net.HttpURLConnection? = null
+        return try {
+            val conn = java.net.URL(streamUrl).openConnection() as java.net.HttpURLConnection
+            connection = conn
+            conn.instanceFollowRedirects = true
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("Range", "bytes=0-1")
+            for ((key, value) in headers) {
+                if (key.equals("Range", ignoreCase = true) || key.equals("Host", ignoreCase = true)) {
+                    continue
+                }
+                conn.setRequestProperty(key, value)
+            }
+            val code = conn.responseCode
+            Log.i(TAG, "PROBE host=$host status=$code")
+            code
+        } catch (t: Throwable) {
+            Log.i(TAG, "PROBE host=$host error=${t.javaClass.simpleName}")
+            -1
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /** 200 and 206 serve bytes; anything else is YouTube refusing this client. */
+    private fun streamServes(streamUrl: String, headers: Map<String, String>): Pair<Boolean, Int> {
+        val status = probeStream(streamUrl, headers)
+        // -1 is the probe's own network failure, not a refusal: the player may
+        // still work, so it must not throw away an otherwise good attempt.
+        return Pair(status == 200 || status == 206 || status == -1, status)
+    }
+
     private fun videoMap(info: JSONObject, streamUrl: String, audioUrl: String, url: String): Map<String, Any?> {
         val thumbnails = info.optJSONArray("thumbnails")
         val thumbnail = info.optString("thumbnail").ifEmpty {
@@ -761,12 +838,7 @@ class YtdlpBridge(private val context: Context) :
                 ""
             }
         }
-        val headers = mutableMapOf<String, String>()
-        info.optJSONObject("http_headers")?.let { obj ->
-            for (key in obj.keys()) {
-                headers[key] = obj.optString(key)
-            }
-        }
+        val headers = headersFor(info)
         return mapOf(
             "url" to streamUrl,
             "audioUrl" to audioUrl,
@@ -887,22 +959,41 @@ class YtdlpBridge(private val context: Context) :
     }
 
     private fun downloadInner(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
-        val request = baseRequest(url, audioOnly, playlist)
-        // The name the user sees: the title, not the video id or the format id.
-        request.addOption("-o", "$dir/%(title).80s.%(ext)s")
-        request.addOption("--newline")
-        val startedAt = System.currentTimeMillis()
-        val response = YoutubeDL.getInstance().execute(request) { progress, etaSeconds, line ->
-            val event = mapOf(
-                "url" to url,
-                "percent" to progress.toDouble(),
-                "etaSeconds" to etaSeconds.toLong(),
-                "line" to (line ?: ""),
-            )
-            main.post { sink?.success(event) }
+        // Same fallback the player uses: YouTube refuses a media URL for one
+        // client and serves it for another, and yt-dlp reports that as a plain
+        // non-zero exit. One attempt per client, stopping at the first success.
+        var response: com.yausername.youtubedl_android.YoutubeDLResponse? = null
+        var out = ""
+        for (client in listOf<String?>(null, "tv_samsung,visionos,mweb,android,ios", "tv")) {
+            val request = baseRequest(url, audioOnly, playlist)
+            // The name the user sees: the title, not the video id or the format id.
+            request.addOption("-o", "$dir/%(title).80s.%(ext)s")
+            request.addOption("--newline")
+            client?.let { request.addOption("--extractor-args", "youtube:player_client=$it") }
+            val startedAt = System.currentTimeMillis()
+            val attempt = YoutubeDL.getInstance().execute(request) { progress, etaSeconds, line ->
+                val event = mapOf(
+                    "url" to url,
+                    "percent" to progress.toDouble(),
+                    "etaSeconds" to etaSeconds.toLong(),
+                    "line" to (line ?: ""),
+                )
+                main.post { sink?.success(event) }
+            }
+            logResponse("download:$url client=${client ?: "default"}", attempt, startedAt)
+            response = attempt
+            out = attempt.out ?: ""
+            if (attempt.exitCode == 0) {
+                break
+            }
+            val err = (attempt.err ?: "").lowercase()
+            val refused = err.contains("403") || err.contains("forbidden") || err.contains("requested format is not available")
+            Log.i(TAG, "DOWNLOAD retry client=${client ?: "default"} exit=${attempt.exitCode} refused=$refused")
+            if (!refused) {
+                break
+            }
         }
-        logResponse("download:$url", response, startedAt)
-        val out = response.out ?: ""
+        val finished = response ?: throw IllegalStateException("no download attempt ran")
         val destination = out.lineSequence()
             .map { it.trim() }
             .lastOrNull { it.contains("Destination:") }
@@ -916,14 +1007,14 @@ class YtdlpBridge(private val context: Context) :
             ?.substringBefore("\"")
             ?: ""
         val localPath = if (merged.isNotEmpty()) merged else destination
-        val publicPath = if (response.exitCode == 0 && localPath.isNotEmpty()) publish(localPath) else ""
+        val publicPath = if (finished.exitCode == 0 && localPath.isNotEmpty()) publish(localPath) else ""
         Log.i(TAG, "PUBLISH local=$localPath public=$publicPath")
         return mapOf(
-            "exitCode" to response.exitCode,
+            "exitCode" to finished.exitCode,
             "path" to localPath,
             "publicPath" to publicPath,
             "output" to out.takeLast(800),
-            "error" to (response.err ?: "").takeLast(800),
+            "error" to (finished.err ?: "").takeLast(800),
         )
     }
 

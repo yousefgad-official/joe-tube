@@ -49,6 +49,12 @@ class ErrorText {
         raw.contains('private')) {
       return AppLocale.t('error.loginRequired');
     }
+    // The extractor hands over a URL and YouTube answers 403 to it: the video
+    // exists, this build cannot mint the token the link needs. Saying that is
+    // the difference between "the app is broken" and "this link was refused".
+    if (raw.contains('refused:') || raw.contains('refused the media url')) {
+      return AppLocale.t('error.streamRefused');
+    }
     if (raw.contains('unexpected response from webpage') ||
         raw.contains('unable to extract webpage') ||
         raw.contains('http error 403')) {
