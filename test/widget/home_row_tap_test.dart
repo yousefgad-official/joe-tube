@@ -8,7 +8,6 @@ import 'package:joetube/core/localization/app_localizations.dart';
 import 'package:joetube/data/database/app_database.dart';
 import 'package:joetube/data/platform/app_paths.dart';
 import 'package:joetube/data/ytdlp/ytdlp_service.dart';
-import 'package:joetube/presentation/providers/download_provider.dart';
 import 'package:joetube/presentation/providers/feed_provider.dart';
 import 'package:joetube/presentation/providers/library_provider.dart';
 import 'package:joetube/presentation/providers/settings_provider.dart';
@@ -64,6 +63,8 @@ void main() {
     }
   });
 
+  /// The download arrow is left off here (no onDownloadVideo), so the row does
+  /// not need a download provider and the test owns no background timers.
   Future<void> pumpHome(WidgetTester tester, List<YtdlpVideo> opened) async {
     tester.view.physicalSize = const Size(1080, 1920);
     tester.view.devicePixelRatio = 1.0;
@@ -74,7 +75,6 @@ void main() {
           Provider<AppServices>.value(value: services),
           ChangeNotifierProvider<SettingsProvider>(create: (_) => SettingsProvider(services)..load()),
           ChangeNotifierProvider<LibraryProvider>(create: (_) => LibraryProvider(services)),
-          ChangeNotifierProvider<DownloadProvider>(create: (_) => DownloadProvider(services)),
           ChangeNotifierProvider<FeedProvider>(create: (_) => FeedProvider(service: _TwoRows())),
         ],
         child: MaterialApp(
@@ -115,19 +115,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('نتيجة رقم 0'), findsOneWidget,
-        reason: 'the search field must fill the list the screen draws');
+        reason: 'the search field must switch to the search surface and draw its rows');
 
     await tester.tap(find.text('نتيجة رقم 0'));
     await tester.pump();
 
     expect(opened, hasLength(1),
         reason: 'the whole row is the tap target, not only the 136-pixel thumbnail');
-
-    // Let the tree go before tearDown closes the database: the download provider
-    // keeps a background query running, and it throws after the test otherwise.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
   });
 }

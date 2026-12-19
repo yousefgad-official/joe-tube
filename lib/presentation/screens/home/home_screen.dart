@@ -12,8 +12,7 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/category_strip.dart';
-import '../../widgets/media_thumbnail.dart';
-import '../../widgets/quick_download_button.dart';
+import '../../widgets/video_feed_row.dart';
 import '../../widgets/site_grid.dart';
 import '../browser/in_app_browser_screen.dart';
 import '../../widgets/storage_permission_gate.dart';
@@ -335,57 +334,15 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  /// One feed row: 16:9 thumbnail, two-line title, uploader, and the download
-  /// arrow the reference puts on every row.
+  /// One feed row. The row itself is the tap target, so the title opens the
+  /// video the same way the picture does.
   Widget _videoRow(YtdlpVideo video, {bool allowThumbnails = true, bool audio = false}) {
-    // The whole row opens the video, not just the picture. Only the 136-pixel
-    // thumbnail used to carry a handler, while the row's accessibility node
-    // advertised the full width as clickable: a tap on the title - where a
-    // person actually aims - landed on nothing, and TalkBack users were told a
-    // row was a button when it was not. A device run tapped the middle of a row
-    // and the screen never changed, which is exactly this.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return VideoFeedRow(
+      video: video,
       onTap: () => widget.onOpenVideo?.call(video),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: NetworkThumbnail(
-                url: allowThumbnails ? video.thumbnail : '',
-                width: 136,
-                height: 76,
-                placeholder: const ColoredBox(color: Color(0xFF1A1A1A)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    video.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    video.uploader,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            QuickDownloadButton(url: video.webpageUrl, title: video.title, audioOnly: audio),
-          ],
-        ),
-      ),
+      allowThumbnails: allowThumbnails,
+      audio: audio,
+      showDownloadButton: widget.onDownloadVideo != null,
     );
   }
 }
