@@ -347,8 +347,6 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  String _title(int index, AppLocalizations l10n) => l10n.t(_destinations[index].labelKey);
-
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
