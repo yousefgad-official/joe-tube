@@ -226,7 +226,10 @@ class _HomeScreenState extends State<HomeScreen> {
       return <Widget>[
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(l10n.t('common.empty'), style: theme.textTheme.bodyMedium),
+          child: Text(
+            l10n.t(emptyFeedMessageKey(filteredOut: feed.hiddenByFilter > 0, searching: true)),
+            style: theme.textTheme.bodyMedium,
+          ),
         ),
       ];
     }
@@ -259,7 +262,10 @@ class _HomeScreenState extends State<HomeScreen> {
       return <Widget>[
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(l10n.t('common.empty'), style: theme.textTheme.bodyMedium),
+          child: Text(
+            l10n.t(emptyFeedMessageKey(filteredOut: feed.hiddenByFilter > 0, searching: false)),
+            style: theme.textTheme.bodyMedium,
+          ),
         ),
       ];
     }

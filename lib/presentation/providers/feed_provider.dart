@@ -25,6 +25,13 @@ class FeedProvider extends ChangeNotifier {
   static const String quranHomeQuery = 'تلاوة القرآن الكريم';
 
   List<YtdlpVideo> _items = const <YtdlpVideo>[];
+
+  /// How many results the content filter dropped in the last load. An empty
+  /// list with a number here is not "nothing yet", it is "everything was
+  /// refused", and the screen says which.
+  int _hiddenByFilter = 0;
+
+  int get hiddenByFilter => _hiddenByFilter;
   bool _loading = false;
   String? _error;
   String _errorDetail = '';
@@ -70,6 +77,7 @@ class FeedProvider extends ChangeNotifier {
     if (query.isEmpty) {
       // A tab that is its own surface has no feed to load.
       _items = const <YtdlpVideo>[];
+      _hiddenByFilter = 0;
       _error = null;
       notifyListeners();
       return;
@@ -227,6 +235,7 @@ class FeedProvider extends ChangeNotifier {
       // A new query with nothing cached starts empty, not with the rows of the
       // query the user searched before.
       _items = const <YtdlpVideo>[];
+      _hiddenByFilter = 0;
     }
     notifyListeners();
     // Rows already on screen (from the cache) count as seen, so the fresh
@@ -255,6 +264,7 @@ class FeedProvider extends ChangeNotifier {
           query: trimmed,
           requireArabic: home,
         )) {
+          _hiddenByFilter++;
           continue;
         }
         _items = <YtdlpVideo>[..._items, v];
@@ -294,6 +304,7 @@ class FeedProvider extends ChangeNotifier {
       _errorDetail = error.toString();
       if (_items.isEmpty) {
         _items = const <YtdlpVideo>[];
+      _hiddenByFilter = 0;
       }
     } finally {
       _loading = false;
