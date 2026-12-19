@@ -146,6 +146,22 @@ else
   echo "the search field was not found by its label" | tee -a "$RESULT"
 fi
 
+say "the app's own log file, which a release build still writes"
+# The console is quiet in a release build, so the file is the record. Reading it
+# needs root: the file lives in the app's private support directory.
+adb root > /dev/null 2>&1 || true
+sleep 3
+FOUND=$(adb shell "find /data/data/$PKG /data/user/0/$PKG -name 'joetube-*.log' 2>/dev/null" | tr -d '\r' | head -1)
+echo "app log file: ${FOUND:-none}" | tee -a "$RESULT"
+if [ -n "$FOUND" ]; then
+  adb shell "cat '$FOUND'" > "$OUT/app_log.txt" 2>/dev/null || true
+  echo "app log bytes: $(stat -c%s "$OUT/app_log.txt" 2>/dev/null || echo 0)" | tee -a "$RESULT"
+  echo "--- SEARCH / FILTERDROP / ENGINE from the app's own log ---" | tee -a "$RESULT"
+  grep -aE "SEARCH|FILTERDROP|ENGINE" "$OUT/app_log.txt" | head -25 | tee -a "$RESULT" || echo "none" | tee -a "$RESULT"
+else
+  echo "the app wrote no log file" | tee -a "$RESULT"
+fi
+
 say "the whole device log, kept for reading"
 adb logcat -d > "$OUT/logcat_feed.txt" 2>/dev/null || true
 echo "done" | tee -a "$RESULT"
