@@ -83,8 +83,16 @@ else
   fail "the home feed logged no search result line, so the empty screen has no explanation"
 fi
 shot 01_home
-NODES=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
-echo "text nodes on the home screen: $NODES" | tee -a "$RESULT"
+# Keep the tree itself: a node count says nothing about which nodes they are,
+# and "42 empty nodes" reads the same whether the app exposes nothing or the
+# system bar is all that is there.
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > "$OUT/ui_home.xml" 2>/dev/null || true
+TOTAL=$(grep -o '<node' "$OUT/ui_home.xml" 2>/dev/null | wc -l)
+LABELLED=$(grep -oE 'text="[^"]+"|content-desc="[^"]+"' "$OUT/ui_home.xml" 2>/dev/null | wc -l)
+APP_PKG=$(grep -oE 'package="[^"]+"' "$OUT/ui_home.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+echo "ui tree: nodes=$TOTAL labelled=$LABELLED packages=$APP_PKG" | tee -a "$RESULT"
+NODES=$LABELLED
 
 say "a row has to open the quality sheet"
 if python3 .github/scripts/tap_row.py 1 500 1500; then
