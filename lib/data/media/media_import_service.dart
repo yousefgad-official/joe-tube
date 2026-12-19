@@ -77,7 +77,9 @@ class MediaImportService {
     }
     final LocalFile? existing = await _localMediaRepository.fileByPath(path);
     if (existing?.mediaId != null) {
-      return _mediaRepository.byId(existing!.mediaId!);
+      // Already in the library. Returning null keeps "imported N files" honest:
+      // a rescan that finds the same files twice must not report them again.
+      return null;
     }
     final int size = file.lengthSync();
     final String id = IdGenerator.next('media');

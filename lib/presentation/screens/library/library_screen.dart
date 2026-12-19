@@ -46,6 +46,20 @@ class LibraryScreen extends StatelessWidget {
     );
   }
 
+  /// Files can outlive the app's database: a reinstall clears the data and
+  /// leaves the downloads. This finds them again instead of asking the user to
+  /// download a gigabyte a second time.
+  Future<void> _rescan(BuildContext context) async {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final LibraryProvider library = context.read<LibraryProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    await ensureStoragePermission(context);
+    final int added = await library.rescan();
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.n('library.rescanned', <String, Object>{'count': added}))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -92,6 +106,13 @@ class LibraryScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: l10n.t('library.rescan'),
+                icon: library.scanning
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.refresh),
+                onPressed: library.scanning ? null : () => _rescan(context),
               ),
               PopupMenuButton<MediaSort>(
                 tooltip: l10n.t('library.sortBy'),

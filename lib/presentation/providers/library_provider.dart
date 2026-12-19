@@ -6,6 +6,7 @@ import '../../app_services.dart';
 import '../../core/utils/logger.dart';
 import '../../domain/entities/library_entities.dart';
 import '../../domain/entities/media_item.dart';
+import '../../data/media/library_rescan_service.dart';
 import '../../domain/repositories/media_repository.dart';
 
 /// Library, favorites and history, all backed by SQLite.
@@ -25,6 +26,14 @@ class LibraryProvider extends ChangeNotifier {
   MediaSort _sort = MediaSort.recent;
   MediaKind? _filterKind;
   String _query = '';
+  bool _scanning = false;
+  bool _autoScanned = false;
+
+  late final LibraryRescanService _rescan = LibraryRescanService(
+    downloadRoot: () => _services.paths.downloadRoot(),
+    importService: _services.importService,
+    extraRoots: LibraryRescanService.defaultExtraRoots(),
+  );
 
   List<MediaItem> get items => List<MediaItem>.unmodifiable(_items);
 
@@ -44,6 +53,8 @@ class LibraryProvider extends ChangeNotifier {
 
   String get query => _query;
 
+  bool get scanning => _scanning;
+
   int get videoCount => _items.where((MediaItem i) => i.kind == MediaKind.video).length;
 
   int get audioCount => _items.where((MediaItem i) => i.kind == MediaKind.audio).length;
@@ -59,12 +70,44 @@ class LibraryProvider extends ChangeNotifier {
       _items = _query.trim().isEmpty
           ? await _services.mediaRepository.list(kind: _filterKind, sort: _sort, limit: 500)
           : await _services.mediaRepository.search(_query, limit: 200);
+      // An empty library with files on the phone is the reinstall case: the
+      // app's data was cleared and the downloads were not. Walk the folders
+      // once, then read the list again.
+      if (_items.isEmpty && _query.trim().isEmpty && !_autoScanned) {
+        _autoScanned = true;
+        final int added = await _scan();
+        if (added > 0) {
+          _items = await _services.mediaRepository.list(kind: _filterKind, sort: _sort, limit: 500);
+        }
+      }
       _error = null;
     } catch (error) {
       _error = '$error';
       AppLogger.instance.error('Library refresh failed', error);
     } finally {
       _loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Walks the folders the app writes to and imports files the database lost.
+  /// Returns how many were added.
+  Future<int> rescan() async {
+    final int added = await _scan();
+    await refresh();
+    return added;
+  }
+
+  Future<int> _scan() async {
+    _scanning = true;
+    notifyListeners();
+    try {
+      return (await _rescan.scan()).imported;
+    } catch (error) {
+      AppLogger.instance.error('Rescan failed', error);
+      return 0;
+    } finally {
+      _scanning = false;
       notifyListeners();
     }
   }
