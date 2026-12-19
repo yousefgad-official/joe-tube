@@ -4,8 +4,8 @@ class AppConstants {
 
   static const String appName = 'Joe Tube';
   static const String appTagline = 'Video, audio and media, on your terms.';
-  static const String version = '2.9.6';
-  static const int buildNumber = 296;
+  static const String version = '2.9.7';
+  static const int buildNumber = 297;
   static const String releaseName = 'JOE TUBE';
   // The version itself lives in pubspec.yaml and is read from the build; a
   // second copy here would go stale, which is exactly what happened to the
