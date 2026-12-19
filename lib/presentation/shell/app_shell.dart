@@ -11,6 +11,9 @@ import '../../core/localization/app_localizations.dart';
 import '../../data/ytdlp/ytdlp_service.dart';
 import '../../data/ytdlp/stream_url_cache.dart';
 import '../../domain/entities/media_item.dart';
+import '../../domain/entities/download_task.dart';
+import '../../domain/entities/media_format.dart';
+import '../../domain/entities/source_analysis.dart';
 import '../providers/download_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/player_provider.dart';
@@ -29,6 +32,7 @@ import '../screens/playlists/playlists_screen.dart';
 import '../screens/search/search_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/storage/storage_screen.dart';
+import '../widgets/video_action_sheet.dart';
 import '../screens/battery/battery_screen.dart';
 import '../screens/cleaner/cleaner_screen.dart';
 import '../screens/vault/vault_screen.dart';
@@ -265,7 +269,33 @@ class _AppShellState extends State<AppShell> {
   /// yt-dlp for the media URL and its headers, which is the only way a watch
   /// page plays. A link that already has a stream, and any local file, plays in
   /// the app's own player so the mini player keeps it.
+  /// A tap on a result opens the quality sheet first. The sheet is visible the
+  /// instant the finger lifts, so a tap never looks dead, and the qualities it
+  /// lists are the ones the source really reported.
   Future<void> _openVideo(YtdlpVideo video) async {
+    final DownloadProvider downloads = context.read<DownloadProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    await VideoActionSheet.show(
+      context,
+      video: video,
+      analyze: downloads.analyze,
+      onDownload: (SourceAnalysis analysis, MediaFormat format) async {
+        final DownloadTask? task = await downloads.enqueue(
+          analysis: analysis,
+          format: format,
+          titleOverride: video.title,
+          force: true,
+        );
+        messenger.showSnackBar(SnackBar(
+          content: Text(task == null ? l10n.t('downloads.quickFailed') : l10n.t('downloads.queue')),
+        ));
+      },
+      onPlay: () => _playVideo(video),
+    );
+  }
+
+  Future<void> _playVideo(YtdlpVideo video) async {
     // A result that was played a moment ago already has a stream URL.
     final String cached = video.streamUrl.isEmpty
         ? StreamUrlCache.instance.read(video.id.isEmpty ? video.webpageUrl : video.id) ?? ''
