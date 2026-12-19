@@ -47,12 +47,12 @@ class _Destination {
   final IconData selectedIcon;
 }
 
-/// Three items, in the order the reference build uses: Download (the
-/// search-first surface, with the magnifier), Play, then Settings (gear).
-/// My Files is not a bar item in that build; it is one tap from the header, so
-/// nothing the app could do before became unreachable.
+/// Three items: Home (the search-first surface the app opens on), Play, then
+/// Settings (gear). A magnifier under the word "Download" said two different
+/// things at once, and the screen it opened is the home feed, so it is Home.
+/// My Files is one tap from the header, and Downloads keeps its own name.
 const List<_Destination> _destinations = <_Destination>[
-  _Destination(labelKey: 'nav.download', icon: Icons.search_outlined, selectedIcon: Icons.search),
+  _Destination(labelKey: 'nav.home', icon: Icons.home_outlined, selectedIcon: Icons.home),
   _Destination(labelKey: 'nav.play', icon: Icons.play_circle_outline, selectedIcon: Icons.play_circle_fill),
   _Destination(labelKey: 'nav.settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
 ];

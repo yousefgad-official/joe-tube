@@ -65,8 +65,10 @@ void main() {
 
     final SettingsProvider settings = tester.element(find.byType(NavigationBar)).read<SettingsProvider>();
     expect(settings.settings.localeCode, 'ar');
-    // Three items, in the reference build's order: Download, Play, Settings.
-    expect(find.text('التنزيل'), findsWidgets);
+    // Three items: Home, Play, Settings. Home is the search-first surface the
+    // app opens on, so it carries a house, not a magnifier under the word
+    // "Download".
+    expect(find.text('الرئيسية'), findsWidgets);
     expect(find.text('تشغيل'), findsWidgets);
     expect(find.text('الإعدادات'), findsWidgets);
 
