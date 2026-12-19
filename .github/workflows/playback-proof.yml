@@ -12,11 +12,15 @@ on:
       label:
         description: What this run proves, for the artifact name
         required: true
+      script:
+        description: playback_proof.sh (playback and download) or proof_ui.sh (interface, filter, restart)
+        required: false
+        default: playback_proof.sh
 
 jobs:
   proof:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Enable KVM
         run: |
@@ -44,7 +48,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -no-snapshot
           script: |
             chmod +x .github/scripts/playback_proof.sh
-            bash .github/scripts/playback_proof.sh app.apk "playback-${{ inputs.label }}"
+            bash ".github/scripts/${{ inputs.script }}" app.apk "playback-${{ inputs.label }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

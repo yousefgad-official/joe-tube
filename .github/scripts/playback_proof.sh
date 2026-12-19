@@ -81,6 +81,25 @@ open_tool() {
   sleep 4
 }
 
+
+# The app has to be the focused window before any tap means anything. A stray
+# BACK at the root leaves the app and sends every later tap into whatever app
+# the emulator had open behind it, which is how a run "fails" without the app
+# being at fault.
+ensure_app() {
+  local tries=0
+  while [ "$tries" -lt 6 ]; do
+    if adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "$PKG"; then
+      return 0
+    fi
+    adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || true
+    sleep 4
+    tries=$((tries + 1))
+  done
+  fail "the app lost focus and could not be brought back"
+  return 1
+}
+
 size_display
 
 say "install the published file, the one the user downloads"
@@ -110,133 +129,13 @@ fi
 BUSY=$(grep -c "SQLITE_BUSY" "$OUT/logcat_boot.txt" 2>/dev/null || echo 0)
 echo "SQLITE_BUSY lines in the boot log: $BUSY" | tee -a "$RESULT"
 
-say "does the interface answer a tap at all"
-# A screen that renders is not a screen that works. Every tab is tapped and the
-# pixels before and after must differ; a frozen UI, a spinner covering the
-# content, or an overlay eating the touches all show up here.
-ui_diff() {
-  if command -v compare > /dev/null 2>&1; then
-    local d
-    d=$(compare -metric AE "$1" "$2" null: 2>&1 | tr -dc '0-9' | head -c 12)
-    d=${d:-0}
-    echo "$3: $d pixels differ" | tee -a "$RESULT"
-    [ "$d" -gt 2000 ] && return 0 || return 1
-  else
-    if cmp -s "$1" "$2"; then echo "$3: identical" | tee -a "$RESULT"; return 1; fi
-    echo "$3: differ" | tee -a "$RESULT"; return 0
-  fi
-}
-
-adb logcat -c 2>/dev/null || true
-adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tee -a "$RESULT" || true
-shot ui_a_home
-nav_tap "تشغيل"; shot ui_b_player
-nav_tap "الإعدادات"; shot ui_c_settings
-nav_tap "التنزيل"; shot ui_d_home
-if ui_diff "$OUT/ui_a_home.png" "$OUT/ui_b_player.png" "home -> player"; then
-  pass "the player tab answers a tap"
-else
-  fail "tapping the player tab changed nothing"
-fi
-if ui_diff "$OUT/ui_b_player.png" "$OUT/ui_c_settings.png" "player -> settings"; then
-  pass "the settings tab answers a tap"
-else
-  fail "tapping the settings tab changed nothing"
-fi
-if ui_diff "$OUT/ui_c_settings.png" "$OUT/ui_d_home.png" "settings -> home"; then
-  pass "the home tab answers a tap"
-else
-  fail "tapping the home tab changed nothing"
-fi
-
-say "a search result has to open when it is tapped"
-python3 .github/scripts/tap_text.py "ابحث" || echo "MISS the search field"
-sleep 2
-adb shell input text "test" || true
-sleep 1
-adb shell input keyevent 66 || true
-sleep 15
-shot ui_e_results
-RESULT_N=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
-echo "nodes with text after the search: $RESULT_N" | tee -a "$RESULT"
-if python3 .github/scripts/tap_text.py "test" --min-y 420 --max-y 1600 --index 1; then
-  sleep 6
-  shot ui_f_result_tapped
-  if ui_diff "$OUT/ui_e_results.png" "$OUT/ui_f_result_tapped.png" "result tap"; then
-    pass "tapping a search result opened something"
-  else
-    fail "tapping a search result changed nothing"
-  fi
-else
-  fail "no search result was on screen to tap"
-fi
-
-say "the sheet has to offer real qualities, not just open"
-QD=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
-echo "after the result tap the screen says: $QD" | tee -a "$RESULT"
-if echo "$QD" | grep -qE "جودة|الجودة|MP4|mp4|صوت|1080|720|480|360|Audio"; then
-  pass "a quality choice is on screen after the tap"
-else
-  fail "no quality choice appeared after tapping a result"
-fi
-
-say "with no network at all, a tap must still say something"
-ROOTED=""
-adb root > /dev/null 2>&1 || true
-sleep 3
-if adb shell id 2>/dev/null | grep -q "uid=0"; then
-  ROOTED=yes
-fi
-echo "root for the network cut: ${ROOTED:-no}" | tee -a "$RESULT"
-if [ -n "$ROOTED" ]; then
-  adb shell iptables -I OUTPUT -j DROP > /dev/null 2>&1 || true
-  sleep 1
-  python3 .github/scripts/tap_text.py "test" --min-y 420 --max-y 1600 --index 1 || echo "MISS a result with the network cut"
-  sleep 8
-  shot ui_h_offline
-  OD=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
-  echo "offline screen: $OD" | tee -a "$RESULT"
-  if echo "$OD" | grep -qE "خطأ|مش|فشل|تعذر|مفيش|لا يوجد|error|Error|failed"; then
-    pass "a network failure is said out loud, not swallowed"
-  else
-    fail "the app went quiet with the network cut"
-  fi
-  adb shell iptables -D OUTPUT -j DROP > /dev/null 2>&1 || true
-  sleep 2
-  adb shell input keyevent KEYCODE_BACK || true
-  sleep 2
-else
-  echo "the emulator would not give root, so the network cut was skipped" | tee -a "$RESULT"
-fi
-
-say "is something covering the screen"
-sleep 15
-shot ui_g_idle_a
-sleep 10
-shot ui_g_idle_b
-IDLE_N=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
-echo "text nodes after 25 seconds idle: $IDLE_N" | tee -a "$RESULT"
-if ui_diff "$OUT/ui_g_idle_a.png" "$OUT/ui_g_idle_b.png" "idle screen"; then
-  echo "the screen is still changing while nobody touches it" | tee -a "$RESULT"
-else
-  echo "the screen is settled while nobody touches it" | tee -a "$RESULT"
-fi
-[ "$IDLE_N" -ge 3 ] && pass "the screen shows content, not a bare spinner" || fail "the screen has almost no content after 25 seconds"
-
-say "the system log while tapping"
-adb logcat -d > "$OUT/logcat_ui.txt" 2>/dev/null || true
-if grep -qiE "ANR in com.joetube|Input dispatching timed out|Application Not Responding|FATAL EXCEPTION" "$OUT/logcat_ui.txt"; then
-  fail "the system reported the app as not responding"
-  grep -iE "ANR in com.joetube|Input dispatching timed out|FATAL EXCEPTION" "$OUT/logcat_ui.txt" | head -12 | tee -a "$RESULT"
-else
-  pass "no ANR or crash in the log while tapping"
-fi
 
 say "download a short clip inside the app"
 python3 .github/scripts/tap_text.py "يوتيوب" || echo "MISS the YouTube tab"
 sleep 8
 shot 02_feed
 say "a tap on a result plays it"
+ensure_app
 python3 .github/scripts/tap_row.py 1 420 1500 || echo "MISS a result row"
 sleep 7
 shot 03_after_row_tap
@@ -254,7 +153,10 @@ else
 fi
 
 say "the download icon on a row opens the quality sheet"
-adb shell input keyevent KEYCODE_BACK || true
+ensure_app
+open_tool "التنزيلات"
+sleep 2
+open_tool "يوتيوب"
 sleep 3
 python3 .github/scripts/tap_text.py "تنزيل" --exact --min-y 400 --max-y 1500 || echo "MISS the row download icon"
 sleep 5
@@ -373,98 +275,6 @@ else
   pass "no player error in the log"
 fi
 
-say "a restart keeps the queue: the database has to survive"
-adb shell am force-stop "$PKG"
-sleep 3
-adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || true
-sleep 12
-open_tool "التنزيلات"
-sleep 5
-shot 08_after_restart
-RESTART=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
-echo "after a restart the downloads screen says: $RESTART" | tee -a "$RESULT"
-if echo "$RESTART" | grep -qE "مكتمل|Completed"; then
-  pass "the finished download is still listed after a restart"
-else
-  fail "the download list is empty after a restart"
-fi
-if echo "$RESTART" | grep -qE "لا تنزيلات|No downloads"; then
-  fail "the queue says there are no downloads right after a restart"
-else
-  pass "the queue does not claim to be empty after a restart"
-fi
-adb logcat -d | grep -c "Could not open the local database" | tee -a "$RESULT" || true
-if adb logcat -d | grep -q "Could not open the local database"; then
-  fail "the database failed to open again on the second start"
-else
-  pass "the database opened on the second start too"
-fi
-
-say "every settings row opens something, never a blank screen"
-open_tool "الإعدادات"
-sleep 4
-ROUND=0
-BLANK=0
-for label in "بحث" "ريلز" "استكشف" "مركز الصوت" "قوائم التشغيل" "السجل" "المفضلة" "التخزين" "الخزنة" "البطارية" "المنظف"; do
-  ROUND=$((ROUND + 1))
-  if python3 .github/scripts/tap_text.py "$label" --min-y 120; then
-    sleep 4
-    COUNT=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
-    echo "settings -> $label: $COUNT text nodes" | tee -a "$RESULT"
-    if [ "$COUNT" -lt 2 ]; then
-      BLANK=$((BLANK + 1))
-      fail "the $label screen came up with almost nothing on it"
-      shot "blank_$ROUND"
-    fi
-    adb shell input keyevent KEYCODE_BACK || true
-    sleep 3
-  else
-    echo "MISS the settings row: $label" | tee -a "$RESULT"
-  fi
-done
-[ "$BLANK" -eq 0 ] && pass "every settings row opened a screen with content" || fail "$BLANK settings screens came up blank"
-
-say "a blocked domain is refused with a reason"
-open_tool "التنزيلات"
-sleep 4
-python3 .github/scripts/tap_text.py "example.com" || python3 .github/scripts/tap_text.py "الصق" || echo "MISS the link field"
-sleep 2
-adb shell input text "https://pornhub.com/x" || true
-sleep 2
-python3 .github/scripts/tap_text.py "افحص الرابط" || echo "MISS the check-link button"
-sleep 8
-shot 09_blocked_link
-BLOCKED=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
-echo "after a blocked link the screen says: $BLOCKED" | tee -a "$RESULT"
-if echo "$BLOCKED" | grep -qE "محجوب|ممنوع|blocked"; then
-  pass "a blocked domain is refused with a message"
-else
-  fail "a blocked domain was not refused on screen"
-fi
-if adb logcat -d | grep -q "FILTER blocked"; then
-  pass "the filter logged the refusal before any fetch"
-  adb logcat -d | grep "FILTER blocked" | tail -2 | tee -a "$RESULT"
-else
-  fail "the filter did not log a refusal"
-fi
-
-say "no adult token reaches the results"
-adb shell input keyevent KEYCODE_BACK || true
-sleep 2
-open_tool "بحث"
-python3 .github/scripts/tap_text.py "ابحث في" || echo "MISS the search field"
-sleep 2
-adb shell input text "sex" || true
-adb shell input keyevent 66 || true
-sleep 12
-shot 10_search_filtered
-RESULTS=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
-echo "search results for a blocked token: ${RESULTS:0:400}" | tee -a "$RESULT"
-if echo "$RESULTS" | grep -qiE "porn|xxx|nsfw|nude|sex tape|سكس|اباحي|إباحي"; then
-  fail "an adult result reached the screen"
-else
-  pass "no adult result reached the screen for that search"
-fi
 
 say "the same for audio"
 adb shell input keyevent KEYCODE_BACK
@@ -473,3 +283,13 @@ nav_tap "التنزيل"
 sleep 3
 shot 07_after_playback
 echo "done"
+
+say "the app has to be the focused window at the end, or this run proves nothing"
+FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
+echo "final focus: $FOCUS" | tee -a "$RESULT"
+if echo "$FOCUS" | grep -q "$PKG"; then
+  pass "the run stayed inside the app"
+else
+  fail "the app was not focused at the end, so every result above is void"
+fi
+echo "RESULT_FILE=$RESULT"
