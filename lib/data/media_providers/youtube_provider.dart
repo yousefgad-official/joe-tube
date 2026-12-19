@@ -35,7 +35,13 @@ class YoutubeProvider implements MediaSourceProvider {
   Future<SourceAnalysis> analyze(String url) async {
     final String? videoId = Validators.youtubeVideoId(url);
     final String? playlistId = Validators.youtubePlaylistId(url);
-    if (videoId == null && playlistId == null) {
+    // A YouTube host is supported even when the id cannot be parsed here:
+    // m.youtube.com, music.youtube.com, youtu.be, /shorts, /live and links with
+    // si= or t= are all real, and yt-dlp resolves the rest. Refusing them here
+    // was the "unsupported source" the user saw on a plain watch link.
+    final Uri? uri = Uri.tryParse(url.trim());
+    final bool youtubeHost = uri != null && isYoutubeHost(uri.host);
+    if (videoId == null && playlistId == null && !youtubeHost) {
       return SourceAnalysis(
         url: url,
         providerId: id,
@@ -51,7 +57,9 @@ class YoutubeProvider implements MediaSourceProvider {
       providerName: name,
       isSupported: true,
       isDownloadPermitted: true,
-      title: videoId == null ? 'YouTube playlist' : 'YouTube video $videoId',
+      title: videoId != null
+          ? 'YouTube video $videoId'
+          : (playlistId != null ? 'YouTube playlist' : 'YouTube'),
       author: 'YouTube',
       kind: MediaKind.video,
       youtubeId: videoId,

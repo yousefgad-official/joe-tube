@@ -35,7 +35,9 @@ class YtdlpBridge(private val context: Context) :
         const val EVENT_CHANNEL = "joetube/ytdlp/progress"
 
         const val VIDEO_SELECTOR = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b"
-        const val AUDIO_SELECTOR = "ba[ext=m4a]/ba/b"
+        // m4a/AAC first: it plays in every player and library. webm/opus is the
+        // fallback for a source that offers nothing else.
+        const val AUDIO_SELECTOR = "ba[ext=m4a]/ba[ext=mp4]/ba"
         const val DEFAULT_DOWNLOAD_THREADS = 3
 
         /**
@@ -751,7 +753,8 @@ class YtdlpBridge(private val context: Context) :
     private fun download(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
         initOnce()
         val request = baseRequest(url, audioOnly, playlist)
-        request.addOption("-o", "$dir/%(title).80s [%(id)s].%(ext)s")
+        // The name the user sees: the title, not the video id or the format id.
+        request.addOption("-o", "$dir/%(title).80s.%(ext)s")
         request.addOption("--newline")
         val startedAt = System.currentTimeMillis()
         val response = YoutubeDL.getInstance().execute(request) { progress, etaSeconds, line ->
