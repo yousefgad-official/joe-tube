@@ -142,28 +142,6 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: <Widget>[
-                const BrandLogo(height: 30),
-                const Spacer(),
-                IconButton(
-                  tooltip: l10n.t('nav.myFiles'),
-                  onPressed: widget.onOpenLibrary,
-                  icon: const Icon(Icons.video_library_outlined),
-                ),
-                IconButton(
-                  tooltip: l10n.t('common.refresh'),
-                  onPressed: () async {
-                    await library.refresh();
-                    await library.refreshHistory();
-                  },
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-          ),
           // The Download surface: one search field, then the tab strip, then the
           // tab's own content. Nothing here opens a browser first.
           Padding(

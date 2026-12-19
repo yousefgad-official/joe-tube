@@ -16,6 +16,7 @@ import '../../domain/entities/download_task.dart';
 import '../../domain/entities/media_format.dart';
 import '../../domain/entities/source_analysis.dart';
 import '../providers/download_provider.dart';
+import '../providers/library_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/player_provider.dart';
 import '../providers/settings_provider.dart';
@@ -396,7 +397,9 @@ class _AppShellState extends State<AppShell> {
             Expanded(
               child: Scaffold(
                 appBar: AppBar(
-                  title: Text(_title(_index, l10n)),
+                  title: const BrandLogo(height: 24),
+                  titleSpacing: 16,
+                  toolbarHeight: 52,
                   actions: _actions(context),
                 ),
                 body: body,
@@ -409,7 +412,12 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title(_index, l10n)),
+        // The bar used to carry the screen's name in words, which the bar below
+        // already says. The logo takes that corner, and every action sits in
+        // one row instead of the bell alone on the far side.
+        title: const BrandLogo(height: 24),
+        titleSpacing: 16,
+        toolbarHeight: 52,
         actions: _actions(context),
       ),
       body: body,
@@ -457,7 +465,22 @@ class _AppShellState extends State<AppShell> {
 
   List<Widget> _actions(BuildContext context) {
     final NotificationProvider notifications = context.watch<NotificationProvider>();
+    final AppLocalizations l10n = AppLocalizations.of(context);
     return <Widget>[
+      IconButton(
+        tooltip: l10n.t('common.refresh'),
+        onPressed: () async {
+          final LibraryProvider library = context.read<LibraryProvider>();
+          await library.refresh();
+          await library.refreshHistory();
+        },
+        icon: const Icon(Icons.refresh),
+      ),
+      IconButton(
+        tooltip: l10n.t('nav.myFiles'),
+        onPressed: () => unawaited(_pushScreen(ExtraScreen.myFiles)),
+        icon: const Icon(Icons.video_library_outlined),
+      ),
       IconButton(
         tooltip: AppLocalizations.of(context).t('settings.notifications'),
         onPressed: () async {
