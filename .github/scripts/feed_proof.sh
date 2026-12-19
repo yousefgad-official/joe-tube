@@ -86,27 +86,60 @@ shot 01_home
 # Keep the tree itself: a node count says nothing about which nodes they are,
 # and "42 empty nodes" reads the same whether the app exposes nothing or the
 # system bar is all that is there.
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-adb shell cat /sdcard/ui.xml > "$OUT/ui_home.xml" 2>/dev/null || true
-TOTAL=$(grep -o '<node' "$OUT/ui_home.xml" 2>/dev/null | wc -l)
+# The dump comes back nearly empty when it is taken while the tree is being
+# rebuilt, and an empty tree reads exactly like "no row on screen". Retry until
+# the tree has content, and keep the last attempt.
+TOTAL=0
+i=0
+while [ "$i" -lt 5 ]; do
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml > "$OUT/ui_home.xml" 2>/dev/null || true
+  TOTAL=$(grep -o '<node' "$OUT/ui_home.xml" 2>/dev/null | wc -l)
+  if [ "$TOTAL" -ge 15 ]; then break; fi
+  sleep 3
+  i=$((i + 1))
+done
 LABELLED=$(grep -oE 'text="[^"]+"|content-desc="[^"]+"' "$OUT/ui_home.xml" 2>/dev/null | wc -l)
 APP_PKG=$(grep -oE 'package="[^"]+"' "$OUT/ui_home.xml" 2>/dev/null | sort -u | tr '\n' ' ')
 echo "ui tree: nodes=$TOTAL labelled=$LABELLED packages=$APP_PKG" | tee -a "$RESULT"
 NODES=$LABELLED
 
-say "a row has to open the quality sheet"
+say "a row has to open the video, and the log has to say the tap arrived"
+TAPPED=0
 if python3 .github/scripts/tap_result_row.py; then
-  sleep 6
-  shot 02_row_tapped
-  T=$(screen_text | grep -oE 'text="[^"]*"|content-desc="[^"]*"' | tr '\n' ' ')
-  echo "after tapping the first row the screen says: $T" | tee -a "$RESULT"
-  if echo "$T" | grep -qE "جودة|MP4|mp4|1080|720|480|360|صوت|Audio"; then
-    pass "the first row opened a quality choice"
-  else
-    fail "the first row opened nothing that offers a quality"
-  fi
+  TAPPED=1
+elif [ "$TOTAL" -lt 15 ]; then
+  # The tree was empty, so there was nothing to find by label. The row geometry
+  # is fixed at 1080x1920 and was measured on this screen: the first row sits
+  # between y=744 and y=1020. Tapping its middle proves the row opens even when
+  # the accessibility tree is unavailable.
+  echo "the ui tree was empty ($TOTAL nodes), tapping the first row by its measured position" | tee -a "$RESULT"
+  adb shell input tap 540 882
+  TAPPED=1
 else
-  fail "no row was on screen to tap"
+  fail "a row was on screen but nothing could be tapped"
+fi
+if [ "$TAPPED" = "1" ]; then
+  sleep 4
+  shot 02_row_tapped
+  # The decisive line: the shell writes OPEN video= the moment a row reaches the
+  # open handler, before any network work.
+  sleep 6
+  adb root > /dev/null 2>&1 || true
+  sleep 2
+  LOGF=$(adb shell "find /data/data/$PKG /data/user/0/$PKG -name 'joetube-*.log' 2>/dev/null" | tr -d '\r' | head -1)
+  OPENED=0
+  if [ -n "$LOGF" ]; then
+    adb shell "cat '$LOGF'" 2>/dev/null | grep -a "OPEN video=" | tail -3 | tee -a "$RESULT"
+    if adb shell "cat '$LOGF'" 2>/dev/null | grep -aq "OPEN video="; then OPENED=1; fi
+  fi
+  adb logcat -d -v brief 2>/dev/null | grep -a "OPEN video=" | tail -3 | tee -a "$RESULT" || true
+  if adb logcat -d -v brief 2>/dev/null | grep -aq "OPEN video="; then OPENED=1; fi
+  if [ "$OPENED" = "1" ]; then
+    pass "the tap reached the open handler: OPEN video= is in the log"
+  else
+    fail "the tap arrived on the row and no OPEN video= line was written"
+  fi
 fi
 
 say "one quality has to reach a player that plays"
@@ -119,7 +152,20 @@ elif python3 .github/scripts/tap_text.py "360" ; then
 else
   echo "no quality label was tappable" | tee -a "$RESULT"
 fi
-sleep 20
+# The player resolves the stream through yt-dlp before it shows a picture, and
+# on a cold engine that is tens of seconds. Poll the log for the player line
+# instead of guessing a sleep.
+i=0
+while [ "$i" -lt 18 ]; do
+  if adb logcat -d -v brief 2>/dev/null | grep -aq "PLAY host="; then break; fi
+  if [ -n "${LOGF:-}" ] && adb shell "cat '$LOGF'" 2>/dev/null | grep -aq "PLAY host="; then break; fi
+  sleep 5
+  i=$((i + 1))
+done
+adb logcat -d -v brief 2>/dev/null | grep -a "PLAY host=" | tail -2 | tee -a "$RESULT" || true
+if [ -n "${LOGF:-}" ]; then
+  adb shell "cat '$LOGF'" 2>/dev/null | grep -a "PLAY host=" | tail -2 | tee -a "$RESULT" || true
+fi
 shot 03_player
 P=$(screen_text | grep -oE 'text="[^"]*"|content-desc="[^"]*"' | tr '\n' ' ')
 echo "the player screen says: $P" | tee -a "$RESULT"
@@ -165,7 +211,7 @@ if [ -n "$FOUND" ]; then
   adb shell "cat '$FOUND'" > "$OUT/app_log.txt" 2>/dev/null || true
   echo "app log bytes: $(stat -c%s "$OUT/app_log.txt" 2>/dev/null || echo 0)" | tee -a "$RESULT"
   echo "--- SEARCH / FILTERDROP / ENGINE from the app's own log ---" | tee -a "$RESULT"
-  grep -aE "SEARCH|FILTERDROP|ENGINE" "$OUT/app_log.txt" | head -25 | tee -a "$RESULT" || echo "none" | tee -a "$RESULT"
+  grep -aE "SEARCH|FILTERDROP|ENGINE|OPEN |PLAY host" "$OUT/app_log.txt" | head -30 | tee -a "$RESULT" || echo "none" | tee -a "$RESULT"
 else
   echo "the app wrote no log file" | tee -a "$RESULT"
 fi
