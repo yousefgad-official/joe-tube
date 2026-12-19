@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The library index is small and painful to lose: a reinstall clears the
+     app's data while the downloaded files stay on the storage, which leaves a
+     full phone and an empty library. Naming the database is enough - with an
+     include present, nothing else is backed up. Media files stay out: they are
+     gigabytes and they are already on the phone. -->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+</full-backup-content>
