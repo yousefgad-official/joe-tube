@@ -373,6 +373,57 @@ else
   pass "no player error in the log"
 fi
 
+say "a restart keeps the queue: the database has to survive"
+adb shell am force-stop "$PKG"
+sleep 3
+adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || true
+sleep 12
+open_tool "التنزيلات"
+sleep 5
+shot 08_after_restart
+RESTART=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "after a restart the downloads screen says: $RESTART" | tee -a "$RESULT"
+if echo "$RESTART" | grep -qE "مكتمل|Completed"; then
+  pass "the finished download is still listed after a restart"
+else
+  fail "the download list is empty after a restart"
+fi
+if echo "$RESTART" | grep -qE "لا تنزيلات|No downloads"; then
+  fail "the queue says there are no downloads right after a restart"
+else
+  pass "the queue does not claim to be empty after a restart"
+fi
+adb logcat -d | grep -c "Could not open the local database" | tee -a "$RESULT" || true
+if adb logcat -d | grep -q "Could not open the local database"; then
+  fail "the database failed to open again on the second start"
+else
+  pass "the database opened on the second start too"
+fi
+
+say "every settings row opens something, never a blank screen"
+open_tool "الإعدادات"
+sleep 4
+ROUND=0
+BLANK=0
+for label in "بحث" "ريلز" "استكشف" "مركز الصوت" "قوائم التشغيل" "السجل" "المفضلة" "التخزين" "الخزنة" "البطارية" "المنظف"; do
+  ROUND=$((ROUND + 1))
+  if python3 .github/scripts/tap_text.py "$label" --min-y 120; then
+    sleep 4
+    COUNT=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
+    echo "settings -> $label: $COUNT text nodes" | tee -a "$RESULT"
+    if [ "$COUNT" -lt 2 ]; then
+      BLANK=$((BLANK + 1))
+      fail "the $label screen came up with almost nothing on it"
+      shot "blank_$ROUND"
+    fi
+    adb shell input keyevent KEYCODE_BACK || true
+    sleep 3
+  else
+    echo "MISS the settings row: $label" | tee -a "$RESULT"
+  fi
+done
+[ "$BLANK" -eq 0 ] && pass "every settings row opened a screen with content" || fail "$BLANK settings screens came up blank"
+
 say "the same for audio"
 adb shell input keyevent KEYCODE_BACK
 sleep 3
