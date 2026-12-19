@@ -103,6 +103,11 @@ jobs:
           cache: true
       - run: flutter config --enable-windows-desktop
       - run: flutter pub get
+      # The Android job analyses before it builds; this one used to build
+      # straight away, so a code error that Android caught in seconds still
+      # reached the Windows compiler and failed there twenty minutes later.
+      - name: Analyze before building
+        run: flutter analyze --fatal-infos
       - name: Build Windows release
         run: flutter build windows --release
       - name: Add yt-dlp to the Windows build
