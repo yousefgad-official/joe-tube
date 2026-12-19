@@ -1,6 +1,5 @@
 // copy: not-ui - the search queries sent to the source, not interface text
 import 'dart:convert';
-import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 
@@ -192,9 +191,8 @@ class FeedProvider extends ChangeNotifier {
         );
         if (!allowed) {
           _hiddenByFilter++;
-          developer.log(
+          debugPrint(
             'FILTERDROP "${v.title}" reason="${ContentFilter.instance.lastReason}"',
-            name: 'JOETUBE',
           );
           continue;
         }
@@ -216,16 +214,14 @@ class FeedProvider extends ChangeNotifier {
       notifyListeners();
       take(await _service.search(trimmed, limit: 12));
       AppLogger.instance.debug('search ms=${watch.elapsedMilliseconds} rows=${_searchItems.length}');
-      developer.log(
+      debugPrint(
         'SEARCH query="$trimmed" raw=$rawRows shown=${_searchItems.length} dropped=$_hiddenByFilter',
-        name: 'JOETUBE',
       );
     } catch (error) {
       // A failed search says so outside the app: raw=0 alone cannot tell a
       // network failure from an empty result set.
-      developer.log(
+      debugPrint(
         'SEARCHFAIL query="$trimmed" stage=search attempts=1 ms=${watch.elapsedMilliseconds} raw=$rawRows error="${error.toString().trim()}"',
-        name: 'JOETUBE',
       );
       _searchError = ErrorText.friendly(error);
       _searchErrorDetail = '${error.toString().trim()}\n\n${await Diagnostics.network()}';
@@ -287,9 +283,8 @@ class FeedProvider extends ChangeNotifier {
           _hiddenByFilter++;
           // Outside the app, so a run can read why a result was dropped
           // instead of inferring it from the code.
-          developer.log(
+          debugPrint(
             'FILTERDROP "${v.title}" reason="${ContentFilter.instance.lastReason}"',
-            name: 'JOETUBE',
           );
           continue;
         }
@@ -325,14 +320,12 @@ class FeedProvider extends ChangeNotifier {
         AppLogger.instance.debug('search rest ms=${watch.elapsedMilliseconds} raw=${rest.length}');
       }
       await _writeCache(trimmed, _items);
-      developer.log(
+      debugPrint(
         'SEARCH query="$trimmed" home=$home raw=$rawRows shown=${_items.length} dropped=$_hiddenByFilter',
-        name: 'JOETUBE',
       );
     } catch (error) {
-      developer.log(
+      debugPrint(
         'SEARCHFAIL query="$trimmed" home=$home attempts=1 ms=${watch.elapsedMilliseconds} raw=$rawRows error="${error.toString().trim()}"',
-        name: 'JOETUBE',
       );
       _error = ErrorText.friendly(error);
       _errorDetail = error.toString();
