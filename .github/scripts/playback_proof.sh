@@ -424,6 +424,48 @@ for label in "بحث" "ريلز" "استكشف" "مركز الصوت" "قوائ�
 done
 [ "$BLANK" -eq 0 ] && pass "every settings row opened a screen with content" || fail "$BLANK settings screens came up blank"
 
+say "a blocked domain is refused with a reason"
+open_tool "التنزيلات"
+sleep 4
+python3 .github/scripts/tap_text.py "example.com" || python3 .github/scripts/tap_text.py "الصق" || echo "MISS the link field"
+sleep 2
+adb shell input text "https://pornhub.com/x" || true
+sleep 2
+python3 .github/scripts/tap_text.py "افحص الرابط" || echo "MISS the check-link button"
+sleep 8
+shot 09_blocked_link
+BLOCKED=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "after a blocked link the screen says: $BLOCKED" | tee -a "$RESULT"
+if echo "$BLOCKED" | grep -qE "محجوب|ممنوع|blocked"; then
+  pass "a blocked domain is refused with a message"
+else
+  fail "a blocked domain was not refused on screen"
+fi
+if adb logcat -d | grep -q "FILTER blocked"; then
+  pass "the filter logged the refusal before any fetch"
+  adb logcat -d | grep "FILTER blocked" | tail -2 | tee -a "$RESULT"
+else
+  fail "the filter did not log a refusal"
+fi
+
+say "no adult token reaches the results"
+adb shell input keyevent KEYCODE_BACK || true
+sleep 2
+open_tool "بحث"
+python3 .github/scripts/tap_text.py "ابحث في" || echo "MISS the search field"
+sleep 2
+adb shell input text "sex" || true
+adb shell input keyevent 66 || true
+sleep 12
+shot 10_search_filtered
+RESULTS=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "search results for a blocked token: ${RESULTS:0:400}" | tee -a "$RESULT"
+if echo "$RESULTS" | grep -qiE "porn|xxx|nsfw|nude|sex tape|سكس|اباحي|إباحي"; then
+  fail "an adult result reached the screen"
+else
+  pass "no adult result reached the screen for that search"
+fi
+
 say "the same for audio"
 adb shell input keyevent KEYCODE_BACK
 sleep 3
