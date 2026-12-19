@@ -468,9 +468,12 @@ class DownloadEngine {
         updatedAt: DateTime.now(),
         speedBps: 0,
       );
-      await _repository.upsert(failed);
-      onChanged?.call(failed);
-      onFailed?.call(failed);
+      // A removed task stays removed, even when what it hit was a failure.
+      if (await _repository.byId(failed.id) != null) {
+        await _repository.upsert(failed);
+        onChanged?.call(failed);
+        onFailed?.call(failed);
+      }
     } finally {
       _running.remove(task.id);
       _pauseRequests.remove(task.id);
@@ -528,7 +531,9 @@ class DownloadEngine {
         updatedAt: DateTime.now(),
         clearError: true,
       );
-      await _repository.upsert(current);
+      if (!await _persistProgress(current)) {
+        throw const _CancelledException();
+      }
       onChanged?.call(current);
 
       try {
@@ -566,7 +571,9 @@ class DownloadEngine {
             final double seconds = window.elapsedMilliseconds / 1000;
             final double speed = seconds > 0 ? windowBytes / seconds : 0;
             current = current.copyWith(bytesDownloaded: written, speedBps: speed, updatedAt: now);
-            await _repository.upsert(current);
+            if (!await _persistProgress(current)) {
+              throw const _CancelledException();
+            }
             onChanged?.call(current);
           }
         }
@@ -631,6 +638,25 @@ class DownloadEngine {
     await _repository.upsert(completed);
     onChanged?.call(completed);
     return completed;
+  }
+
+  /// Writes progress only while the row is still there.
+  ///
+  /// A delete and a progress write can cross: the delete removes the row and the
+  /// write puts it back, and the finished download then sees a stored row and
+  /// marks it completed - a task the user deleted comes back, pointing at a file
+  /// that was deleted with it. Every write inside a running download goes
+  /// through here.
+  Future<bool> _persistProgress(DownloadTask task) async {
+    if (_cancelRequests.contains(task.id)) {
+      return false;
+    }
+    final DownloadTask? stored = await _repository.byId(task.id);
+    if (stored == null) {
+      return false;
+    }
+    await _repository.upsert(task);
+    return true;
   }
 
   Future<String> _sha256Of(File file) async {
