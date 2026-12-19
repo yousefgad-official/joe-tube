@@ -62,7 +62,15 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     setState(() => _searched = true);
-    await context.read<FeedProvider>().search(query);
+    final FeedProvider feed = context.read<FeedProvider>();
+    // The strip under the field decides which surface draws, and it sits on
+    // YouTube by default. Searching without switching to the search tab put the
+    // rows in the model and left the shelf on screen: the field looked broken
+    // even when twelve results had arrived.
+    if (feed.homeCategory != 0) {
+      await feed.loadHomeCategory(0);
+    }
+    await feed.search(query);
   }
 
   @override

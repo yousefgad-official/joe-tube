@@ -122,5 +122,12 @@ void main() {
 
     expect(opened, hasLength(1),
         reason: 'the whole row is the tap target, not only the 136-pixel thumbnail');
+
+    // Let the tree go before tearDown closes the database: the download provider
+    // keeps a background query running, and it throws after the test otherwise.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
   });
 }

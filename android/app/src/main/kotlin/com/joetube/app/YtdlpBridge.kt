@@ -325,7 +325,22 @@ class YtdlpBridge(private val context: Context) :
         when (call.method) {
             "version" -> pool.execute {
                 try {
-                    ok(result, versionRaw())
+                    // The warm-up calls this first thing after the first frame.
+                    // It used to skip initOnce(), so yt-dlp answered "instance
+                    // not initialized", the warm-up did nothing, and the first
+                    // search still paid the whole initialisation itself.
+                    initOnce()
+                    // initOnce already ran a version, so this returns it instead
+                    // of running yt-dlp a second time and keeping the pool busy.
+                    val known = engineVersion
+                    ok(
+                        result,
+                        if (known.isNotEmpty() && known != "unknown" && known != "timeout") {
+                            known
+                        } else {
+                            versionRaw()
+                        },
+                    )
                 } catch (t: Throwable) {
                     fail(result, t)
                 }
