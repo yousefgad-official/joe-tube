@@ -153,6 +153,44 @@ else
   fail "no search result was on screen to tap"
 fi
 
+say "the sheet has to offer real qualities, not just open"
+QD=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+echo "after the result tap the screen says: $QD" | tee -a "$RESULT"
+if echo "$QD" | grep -qE "جودة|الجودة|MP4|mp4|صوت|1080|720|480|360|Audio"; then
+  pass "a quality choice is on screen after the tap"
+else
+  fail "no quality choice appeared after tapping a result"
+fi
+
+say "with no network at all, a tap must still say something"
+ROOTED=""
+adb root > /dev/null 2>&1 || true
+sleep 3
+if adb shell id 2>/dev/null | grep -q "uid=0"; then
+  ROOTED=yes
+fi
+echo "root for the network cut: ${ROOTED:-no}" | tee -a "$RESULT"
+if [ -n "$ROOTED" ]; then
+  adb shell iptables -I OUTPUT -j DROP > /dev/null 2>&1 || true
+  sleep 1
+  python3 .github/scripts/tap_text.py "test" --min-y 420 --max-y 1600 --index 1 || echo "MISS a result with the network cut"
+  sleep 8
+  shot ui_h_offline
+  OD=$(screen_text | grep -o 'text="[^"]*"' | tr '\n' ' ')
+  echo "offline screen: $OD" | tee -a "$RESULT"
+  if echo "$OD" | grep -qE "خطأ|مش|فشل|تعذر|مفيش|لا يوجد|error|Error|failed"; then
+    pass "a network failure is said out loud, not swallowed"
+  else
+    fail "the app went quiet with the network cut"
+  fi
+  adb shell iptables -D OUTPUT -j DROP > /dev/null 2>&1 || true
+  sleep 2
+  adb shell input keyevent KEYCODE_BACK || true
+  sleep 2
+else
+  echo "the emulator would not give root, so the network cut was skipped" | tee -a "$RESULT"
+fi
+
 say "is something covering the screen"
 sleep 15
 shot ui_g_idle_a
