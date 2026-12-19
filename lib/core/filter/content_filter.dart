@@ -175,7 +175,6 @@ class ContentFilter {
     required String description,
     required int ageLimit,
     String query = '',
-    bool requireArabic = false,
   }) {
     if (!_enabled) {
       _lastReason = 'filter off';
@@ -197,10 +196,6 @@ class ContentFilter {
       }
     }
     final bool arabic = _arabic.hasMatch(text);
-    if (requireArabic && !_arabic.hasMatch('$title $uploader')) {
-      _lastReason = 'no Arabic in the title or the uploader';
-      return ContentVerdict.unknown;
-    }
     for (final String token in _safeTokens) {
       if (text.contains(token)) {
         _lastReason = 'known subject "$token"';
@@ -284,7 +279,6 @@ class ContentFilter {
     required String description,
     required int ageLimit,
     String query = '',
-    bool requireArabic = false,
   }) {
     return classify(
           webpageUrl: webpageUrl,
@@ -293,7 +287,6 @@ class ContentFilter {
           description: description,
           ageLimit: ageLimit,
           query: query,
-          requireArabic: requireArabic,
         ) !=
         ContentVerdict.blocked;
   }

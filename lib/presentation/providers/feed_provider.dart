@@ -274,7 +274,6 @@ class FeedProvider extends ChangeNotifier {
           description: v.description,
           ageLimit: v.ageLimit,
           query: trimmed,
-          requireArabic: home,
         );
         if (!allowed) {
           _hiddenByFilter++;
