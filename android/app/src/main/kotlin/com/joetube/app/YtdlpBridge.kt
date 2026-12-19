@@ -411,13 +411,25 @@ class YtdlpBridge(private val context: Context) :
                     result.error("bad_args", "url and dir are required", null)
                     return
                 }
+                val taskId = call.argument<String>("taskId") ?: url.hashCode().toString()
                 downloadPool.execute {
                     try {
-                        ok(result, download(url, dir, audioOnly, playlist))
+                        ok(result, download(url, dir, audioOnly, playlist, taskId))
                     } catch (t: Throwable) {
                         fail(result, t)
                     }
                 }
+            }
+
+            "cancelDownload" -> {
+                val taskId = call.argument<String>("taskId")
+                if (taskId.isNullOrBlank()) {
+                    result.error("bad_args", "taskId is required", null)
+                    return
+                }
+                val killed = YoutubeDL.getInstance().destroyProcessById(taskId)
+                Log.i(TAG, "CANCEL task=$taskId killed=$killed")
+                ok(result, killed)
             }
 
             else -> result.notImplemented()
@@ -987,17 +999,29 @@ class YtdlpBridge(private val context: Context) :
         return out
     }
 
-    private fun download(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
+    private fun download(
+        url: String,
+        dir: String,
+        audioOnly: Boolean,
+        playlist: Boolean,
+        taskId: String,
+    ): Map<String, Any?> {
         initOnce()
         enterCall()
         try {
-            return downloadInner(url, dir, audioOnly, playlist)
+            return downloadInner(url, dir, audioOnly, playlist, taskId)
         } finally {
             exitCall()
         }
     }
 
-    private fun downloadInner(url: String, dir: String, audioOnly: Boolean, playlist: Boolean): Map<String, Any?> {
+    private fun downloadInner(
+        url: String,
+        dir: String,
+        audioOnly: Boolean,
+        playlist: Boolean,
+        taskId: String,
+    ): Map<String, Any?> {
         // Same fallback the player uses: YouTube refuses a media URL for one
         // client and serves it for another, and yt-dlp reports that as a plain
         // non-zero exit. One attempt per client, stopping at the first success.
@@ -1010,7 +1034,10 @@ class YtdlpBridge(private val context: Context) :
             request.addOption("--newline")
             client?.let { request.addOption("--extractor-args", "youtube:player_client=$it") }
             val startedAt = System.currentTimeMillis()
-            val attempt = YoutubeDL.getInstance().execute(request) { progress, etaSeconds, line ->
+            // The id is how cancelDownload reaches this exact process: without
+            // it a cancel only stops the row that shows progress while yt-dlp
+            // keeps writing bytes to the phone.
+            val attempt = YoutubeDL.getInstance().execute(request, taskId) { progress, etaSeconds, line ->
                 val event = mapOf(
                     "url" to url,
                     "percent" to progress.toDouble(),

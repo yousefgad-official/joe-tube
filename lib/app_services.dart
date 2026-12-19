@@ -108,11 +108,14 @@ class AppServices {
           repository: this.downloadRepository,
           paths: this.paths,
           onCompleted: this.importService.registerDownload,
-          ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false}) async {
+          ytdlpCancel: ytdlp.cancelDownload,
+          ytdlpDownload: (String url, String directory,
+              {bool audioOnly = false, bool playlist = false, String? taskId}) async {
             // No account and no session: a download runs with what the site
             // gives an anonymous visitor.
             final YtdlpDownloadResult result =
-                await ytdlp.download(url, directory, audioOnly: audioOnly, playlist: playlist);
+                await ytdlp.download(url, directory,
+                    audioOnly: audioOnly, playlist: playlist, taskId: taskId);
             return YtdlpRunResult(
               exitCode: result.exitCode,
               path: result.path,

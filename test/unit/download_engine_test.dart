@@ -396,7 +396,7 @@ void main() {
           done.complete(task);
         }
       },
-      ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false}) async {
+      ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false, String? taskId}) async {
         calls.add('$url|$audioOnly|$directory');
         final File file = File('$directory/talk.mp4');
         await file.writeAsBytes(<int>[1, 2, 3, 4, 5]);
@@ -443,7 +443,7 @@ void main() {
           failedTask.complete(task);
         }
       },
-      ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false}) async =>
+      ytdlpDownload: (String url, String directory, {bool audioOnly = false, bool playlist = false, String? taskId}) async =>
           const YtdlpRunResult(
         exitCode: 1,
         path: '',

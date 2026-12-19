@@ -241,6 +241,7 @@ class YtdlpService {
     String directory, {
     bool audioOnly = false,
     bool playlist = false,
+    String? taskId,
   }) async {
     UrlGuard.requireAllowed(url);
     if (isDesktop) {
@@ -250,6 +251,7 @@ class YtdlpService {
         await _channel.invokeMethod<Map<dynamic, dynamic>>('download', <String, dynamic>{
       'url': url,
       'dir': directory,
+      'taskId': taskId,
       'audioOnly': audioOnly,
       'playlist': playlist,
     });
@@ -257,6 +259,21 @@ class YtdlpService {
       throw StateError('yt-dlp download returned nothing for $url');
     }
     return YtdlpDownloadResult.fromMap(map);
+  }
+
+  /// Kills the yt-dlp process behind a download. Without this the queue only
+  /// stops showing progress while the file keeps arriving.
+  Future<bool> cancelDownload(String taskId) async {
+    if (isDesktop) {
+      return false;
+    }
+    try {
+      final bool? killed =
+          await _channel.invokeMethod<bool>('cancelDownload', <String, dynamic>{'taskId': taskId});
+      return killed ?? false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 }
 
@@ -581,6 +598,7 @@ class DesktopYtdlp {
     String directory, {
     bool audioOnly = false,
     bool playlist = false,
+    String? taskId,
   }) async {
     final String template = '$directory${Platform.pathSeparator}%(title).80s [%(id)s].%(ext)s';
     final List<String> args = <String>[

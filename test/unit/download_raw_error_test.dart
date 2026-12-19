@@ -45,7 +45,7 @@ void main() {
           failed.complete(task);
         }
       },
-      ytdlpDownload: (String url, String dir, {bool audioOnly = false, bool playlist = false}) async =>
+      ytdlpDownload: (String url, String dir, {bool audioOnly = false, bool playlist = false, String? taskId}) async =>
           const YtdlpRunResult(exitCode: 1, path: '', output: '', error: raw),
     );
     addTearDown(engine.dispose);

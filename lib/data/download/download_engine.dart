@@ -21,7 +21,12 @@ typedef YtdlpDownload = Future<YtdlpRunResult> Function(
   String directory, {
   bool audioOnly,
   bool playlist,
+  String? taskId,
 });
+
+/// Stops the yt-dlp process itself, not just the row that shows it. Returns
+/// whether a running process was actually killed.
+typedef YtdlpCancel = Future<bool> Function(String taskId);
 
 /// What yt-dlp reported: exit code, the file it wrote, its output and its error.
 class YtdlpRunResult {
@@ -73,6 +78,7 @@ class DownloadEngine {
     Future<bool?> Function()? isMetered,
     HttpClient Function()? clientFactory,
     YtdlpDownload? ytdlpDownload,
+    YtdlpCancel? ytdlpCancel,
   })  : _repository = repository,
         _wifiOnly = wifiOnly,
         _isMetered = isMetered,
@@ -80,12 +86,14 @@ class DownloadEngine {
         _maxConcurrent = maxConcurrent.clamp(1, AppConstants.maxConcurrentDownloadsLimit),
         _speedLimitKbps = speedLimitKbps,
         _clientFactory = clientFactory ?? _defaultClient,
-        _ytdlpDownload = ytdlpDownload;
+        _ytdlpDownload = ytdlpDownload,
+        _ytdlpCancel = ytdlpCancel;
 
   final DownloadRepository _repository;
   final DownloadFileOrganizer _organizer;
   final HttpClient Function() _clientFactory;
   final YtdlpDownload? _ytdlpDownload;
+  final YtdlpCancel? _ytdlpCancel;
 
   DownloadTaskCallback? onChanged;
   Future<void> Function(DownloadTask task)? onCompleted;
@@ -326,6 +334,17 @@ class DownloadEngine {
   }
 
   Future<void> cancel(String taskId) async {
+    // Kill the process first. Marking the row cancelled while yt-dlp keeps
+    // writing bytes is worse than not cancelling at all: the user reads
+    // "cancelled" and the phone keeps spending data and disk.
+    final YtdlpCancel? kill = _ytdlpCancel;
+    if (kill != null && _running.containsKey(taskId)) {
+      try {
+        await kill(taskId);
+      } catch (error) {
+        AppLogger.instance.warning('Could not stop the yt-dlp process for $taskId', error);
+      }
+    }
     _cancelRequests.add(taskId);
     final DownloadTask? task = await _repository.byId(taskId);
     if (task == null) {
@@ -853,12 +872,24 @@ class DownloadEngine {
     if (download == null) {
       throw const YtdlpDownloadException('yt-dlp is not available on this device');
     }
-    final YtdlpRunResult result = await download(
-      task.url,
-      dir.path,
-      audioOnly: task.isAudioOnly,
-      playlist: _downloadPlaylists,
-    );
+    final YtdlpRunResult result;
+    try {
+      result = await download(
+        task.url,
+        dir.path,
+        audioOnly: task.isAudioOnly,
+        playlist: _downloadPlaylists,
+        taskId: task.id,
+      );
+    } catch (error) {
+      // Killing the process ends the call with an error. A cancel is not a
+      // failure: the row must say cancelled, or the user reads "failed" for
+      // something they asked to stop.
+      if (_cancelRequests.remove(task.id)) {
+        throw const _CancelledException();
+      }
+      rethrow;
+    }
     if (_cancelRequests.remove(task.id)) {
       throw const _CancelledException();
     }
