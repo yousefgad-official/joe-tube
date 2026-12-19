@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+
+import '../../core/utils/error_text.dart';
+import '../../core/utils/file_location.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -161,7 +164,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                   ),
                   TextButton(
                     onPressed: () async {
-                      final int freed = await storage.cleanTemporary();
+                      final int freed;
+                      try {
+                        freed = await storage.cleanTemporary();
+                      } catch (error) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(ErrorText.friendly(error))),
+                        );
+                        return;
+                      }
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(l10n.n('storage.cleanupDone', <String, Object>{
@@ -529,14 +540,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
                       // Shown as the file system reports it, with the doubled
                       // separators collapsed: "//files" is not a path anyone
                       // can retype into a file manager.
-                      // The published copy first: a path inside the app's own
-                      // folder is invisible to the phone's file manager, so
-                      // leading with it sent people looking in a place they
-                      // cannot open.
-                      content: SelectableText(
-                        (task.publicPath ?? '').isNotEmpty
-                            ? '${task.publicPath}\n\n${p.normalize(task.filePath!)}'
-                            : p.normalize(task.filePath!),
+                      content: _LocationBody(
+                        publicPath: task.publicPath,
+                        localPath: task.filePath,
                       ),
                       actions: <Widget>[
                         TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(l10n.t('common.close'))),
@@ -644,6 +650,48 @@ class _DownloadsScreenState extends State<DownloadsScreen> with SingleTickerProv
           );
         },
       ),
+    );
+  }
+}
+
+/// The two lines of the "where is the file" dialog, plus the note that says the
+/// file is inside the app when no public copy exists.
+class _LocationBody extends StatelessWidget {
+  const _LocationBody({required this.publicPath, required this.localPath});
+
+  final String? publicPath;
+  final String? localPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final ({String primary, String? secondary, String? noteKey}) lines =
+        FileLocation.describe(
+      publicPath: publicPath,
+      localPath: localPath,
+      android: Platform.isAndroid,
+    );
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final ThemeData theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SelectableText(lines.primary),
+        if (lines.secondary != null) ...<Widget>[
+          const SizedBox(height: 10),
+          SelectableText(
+            lines.secondary!,
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+        if (lines.noteKey != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Text(
+            l10n.t(lines.noteKey!),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ],
     );
   }
 }

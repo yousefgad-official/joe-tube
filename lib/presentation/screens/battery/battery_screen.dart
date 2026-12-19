@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/utils/error_text.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_localizations.dart';
@@ -142,7 +144,17 @@ class _BatteryScreenState extends State<BatteryScreen> {
                             child: TextButton(
                         onPressed: () async {
                           final StorageProvider storage = context.read<StorageProvider>();
-                          final int freed = await storage.cleanTemporary();
+                          final int freed;
+                          try {
+                            freed = await storage.cleanTemporary();
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(ErrorText.friendly(error))),
+                              );
+                            }
+                            return;
+                          }
                           if (!context.mounted) {
                             return;
                           }
