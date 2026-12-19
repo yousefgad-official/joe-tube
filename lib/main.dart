@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
@@ -12,6 +13,11 @@ import 'core/utils/logger.dart';
 Future<void> main() async {
   final Stopwatch boot = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
+  // The accessibility tree is what a screen reader reads and what Android's
+  // own UI automation sees. Left to its default it is built only when an
+  // accessibility service asks, so a phone with no reader installed exposes
+  // nothing: TalkBack users get silence, and any UI test sees an empty screen.
+  SemanticsBinding.instance.ensureSemantics();
   // ignore: avoid_print
   AppLogger.instance.debug('boot main_start');
 
