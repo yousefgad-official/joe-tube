@@ -181,6 +181,21 @@ class YtdlpService {
     return value ?? '';
   }
 
+  /// Starts the engine before anyone asks it something.
+  ///
+  /// The first call into yt-dlp pays for the Python runtime, ffmpeg and the
+  /// JavaScript check: measured at 36 seconds on a cold phone. Doing it while
+  /// the first frame is on screen turns that wait into background work instead
+  /// of a frozen first search.
+  Future<void> warmUp() async {
+    try {
+      await _channel.invokeMethod<String>('version');
+    } catch (error) {
+      // A warm-up that fails costs nothing: the first real call reports it.
+      AppLogger.instance.warning('Engine warm-up failed: $error');
+    }
+  }
+
   Future<List<YtdlpVideo>> search(String query, {int limit = 20}) async {
     if (isDesktop) {
       return DesktopYtdlp.instance.search(query, limit: limit);

@@ -262,7 +262,20 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool audio,
   }) {
     if (feed.loading && feed.items.isEmpty) {
-      return const <Widget>[Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
+      // The first search can take half a minute while the engine starts. A bare
+      // spinner says nothing; this says what is happening.
+      return <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: <Widget>[
+              const CircularProgressIndicator(),
+              const SizedBox(height: 12),
+              Text(l10n.t('home.preparing'), style: theme.textTheme.bodyMedium),
+            ],
+          ),
+        ),
+      ];
     }
     if (feed.error != null && feed.items.isEmpty) {
       return <Widget>[

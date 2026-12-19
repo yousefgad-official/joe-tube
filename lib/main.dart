@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -74,6 +75,10 @@ Future<void> main() async {
     AppLogger.instance.debug(
       'first frame ms=${boot.elapsedMilliseconds} semantics=${_semanticsHandle != null}',
     );
+    // yt-dlp costs about half a minute the first time it is touched (Python,
+    // ffmpeg, the JavaScript check). Starting it here spends that on the first
+    // screen instead of on the first search, which used to sit at 36 seconds.
+    unawaited(services.ytdlp.warmUp());
     // Android 13 and later drops every notification until POST_NOTIFICATIONS is
     // granted, so ask once, right after the first frame instead of at the moment
     // a download finishes (a post before the answer would be lost).
