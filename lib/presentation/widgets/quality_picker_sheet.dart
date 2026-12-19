@@ -85,18 +85,18 @@ class _QualityPickerSheetState extends State<QualityPickerSheet> {
                         style: theme.textTheme.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        l10n.t('downloads.selectQuality'),
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 2),
-                      // The network is a fact about the download, not a heading
-                      // for the list: it sits under the title, not beside it.
+                      // The network describes the video, so it belongs with the
+                      // title. "Choose a quality" heads the list below it.
                       Text(
                         l10n.t('downloads.network'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.t('downloads.selectQuality'),
+                        style: theme.textTheme.titleSmall,
                       ),
                     ],
                   ),
