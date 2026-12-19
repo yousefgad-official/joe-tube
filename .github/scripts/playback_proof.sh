@@ -92,6 +92,90 @@ adb shell am start -n "$PKG/com.joetube.app.MainActivity" > /dev/null 2>&1 || tr
 sleep 12
 shot 01_installed
 
+say "does the interface answer a tap at all"
+# A screen that renders is not a screen that works. Every tab is tapped and the
+# pixels before and after must differ; a frozen UI, a spinner covering the
+# content, or an overlay eating the touches all show up here.
+ui_diff() {
+  if command -v compare > /dev/null 2>&1; then
+    local d
+    d=$(compare -metric AE "$1" "$2" null: 2>&1 | tr -dc '0-9' | head -c 12)
+    d=${d:-0}
+    echo "$3: $d pixels differ" | tee -a "$RESULT"
+    [ "$d" -gt 2000 ] && return 0 || return 1
+  else
+    if cmp -s "$1" "$2"; then echo "$3: identical" | tee -a "$RESULT"; return 1; fi
+    echo "$3: differ" | tee -a "$RESULT"; return 0
+  fi
+}
+
+adb logcat -c 2>/dev/null || true
+adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tee -a "$RESULT" || true
+shot ui_a_home
+nav_tap "تشغيل"; shot ui_b_player
+nav_tap "الإعدادات"; shot ui_c_settings
+nav_tap "التنزيل"; shot ui_d_home
+if ui_diff "$OUT/ui_a_home.png" "$OUT/ui_b_player.png" "home -> player"; then
+  pass "the player tab answers a tap"
+else
+  fail "tapping the player tab changed nothing"
+fi
+if ui_diff "$OUT/ui_b_player.png" "$OUT/ui_c_settings.png" "player -> settings"; then
+  pass "the settings tab answers a tap"
+else
+  fail "tapping the settings tab changed nothing"
+fi
+if ui_diff "$OUT/ui_c_settings.png" "$OUT/ui_d_home.png" "settings -> home"; then
+  pass "the home tab answers a tap"
+else
+  fail "tapping the home tab changed nothing"
+fi
+
+say "a search result has to open when it is tapped"
+python3 .github/scripts/tap_text.py "ابحث" || echo "MISS the search field"
+sleep 2
+adb shell input text "test" || true
+sleep 1
+adb shell input keyevent 66 || true
+sleep 15
+shot ui_e_results
+RESULT_N=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
+echo "nodes with text after the search: $RESULT_N" | tee -a "$RESULT"
+if python3 .github/scripts/tap_text.py "test" --min-y 420 --max-y 1600 --index 1; then
+  sleep 6
+  shot ui_f_result_tapped
+  if ui_diff "$OUT/ui_e_results.png" "$OUT/ui_f_result_tapped.png" "result tap"; then
+    pass "tapping a search result opened something"
+  else
+    fail "tapping a search result changed nothing"
+  fi
+else
+  fail "no search result was on screen to tap"
+fi
+
+say "is something covering the screen"
+sleep 15
+shot ui_g_idle_a
+sleep 10
+shot ui_g_idle_b
+IDLE_N=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
+echo "text nodes after 25 seconds idle: $IDLE_N" | tee -a "$RESULT"
+if ui_diff "$OUT/ui_g_idle_a.png" "$OUT/ui_g_idle_b.png" "idle screen"; then
+  echo "the screen is still changing while nobody touches it" | tee -a "$RESULT"
+else
+  echo "the screen is settled while nobody touches it" | tee -a "$RESULT"
+fi
+[ "$IDLE_N" -ge 3 ] && pass "the screen shows content, not a bare spinner" || fail "the screen has almost no content after 25 seconds"
+
+say "the system log while tapping"
+adb logcat -d > "$OUT/logcat_ui.txt" 2>/dev/null || true
+if grep -qiE "ANR in com.joetube|Input dispatching timed out|Application Not Responding|FATAL EXCEPTION" "$OUT/logcat_ui.txt"; then
+  fail "the system reported the app as not responding"
+  grep -iE "ANR in com.joetube|Input dispatching timed out|FATAL EXCEPTION" "$OUT/logcat_ui.txt" | head -12 | tee -a "$RESULT"
+else
+  pass "no ANR or crash in the log while tapping"
+fi
+
 say "download a short clip inside the app"
 python3 .github/scripts/tap_text.py "يوتيوب" || echo "MISS the YouTube tab"
 sleep 6
