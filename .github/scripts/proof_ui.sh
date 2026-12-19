@@ -344,6 +344,23 @@ else
   fail "the filter did not log a refusal"
 fi
 
+say "an ordinary search has to return ordinary results"
+ensure_app
+open_tool "بحث"
+python3 .github/scripts/tap_text.py "ابحث في" || echo "MISS the search field"
+sleep 2
+adb shell input text "quran" || true
+adb shell input keyevent 66 || true
+sleep 14
+shot 11_search_quran
+ROWS=$(screen_text | grep -o 'text="[^"]\+"' | wc -l)
+echo "rows with text after searching quran: $ROWS" | tee -a "$RESULT"
+if [ "$ROWS" -ge 3 ]; then
+  pass "an ordinary search returned results ($ROWS rows)"
+else
+  fail "an ordinary search returned almost nothing ($ROWS rows)"
+fi
+
 say "no adult token reaches the results"
 ensure_app
 open_tool "بحث"
